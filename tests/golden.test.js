@@ -31,7 +31,11 @@ if (process.argv.includes('--write')) {
   const expected = JSON.parse(fs.readFileSync(EXPECTED_FILE, 'utf8'));
   for (const fileName of INPUTS) {
     const actual = describeState(fileName);
-    assert.deepStrictEqual(JSON.parse(actual.state), JSON.parse(expected[fileName].state), `${fileName}: estado migrado`);
+    assert.deepStrictEqual(
+      JSON.parse(actual.state),
+      JSON.parse(expected[fileName].state),
+      `${fileName}: estado migrado`,
+    );
     assert.strictEqual(actual.state, expected[fileName].state, `${fileName}: estado migrado (texto)`);
     assert.strictEqual(actual.totalXP, expected[fileName].totalXP, `${fileName}: XP`);
     assert.strictEqual(actual.level, expected[fileName].level, `${fileName}: nível`);

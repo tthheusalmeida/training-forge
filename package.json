@@ -5,6 +5,14 @@
   "description": "PWA de treino gamificado (sem build).",
   "scripts": {
     "start": "python3 -m http.server 8080 --directory app",
-    "test": "node tests/core.test.js"
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint app tests",
+    "test": "node tests/core.test.js && node tests/golden.test.js"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "prettier": "3.10.3"
   }
 }

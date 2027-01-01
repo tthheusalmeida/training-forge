@@ -1,0 +1,8 @@
+app/fonts/
+app/*.png
+tests/fixtures/
+docs/
+*.md
+shots/
+node_modules/
+package-lock.json

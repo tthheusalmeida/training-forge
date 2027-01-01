@@ -123,7 +123,10 @@ function describe(rule, mapNames) {
   return { key: JSON.stringify([context.map(normalizeText), declarations]), shape, selector: rule.selector };
 }
 
-const baseCss = childProcess.execFileSync('git', ['show', `${baseReference}:app/styles.css`], { cwd: ROOT, encoding: 'utf8' });
+const baseCss = childProcess.execFileSync('git', ['show', `${baseReference}:app/styles.css`], {
+  cwd: ROOT,
+  encoding: 'utf8',
+});
 const currentCss = fs.readFileSync(path.join(ROOT, 'app', 'styles.css'), 'utf8');
 
 const skipped = [...(deadCss.removed || []), ...(deadCss.changed || [])].map(normalizeText);
@@ -151,15 +154,20 @@ for (const rule of baseRules) {
   } else {
     const current = currentRules[position];
     if (!current || current.key !== rule.key) {
-      problems.push(`diferença na regra ${position}: antes "${rule.selector}", agora "${current ? current.selector : '(fim)'}"\n  ${rule.key}\n  ${current ? current.key : ''}`);
+      problems.push(
+        `diferença na regra ${position}: antes "${rule.selector}", agora "${current ? current.selector : '(fim)'}"\n  ${rule.key}\n  ${current ? current.key : ''}`,
+      );
       break;
     }
-    if (current.shape !== rule.shape) problems.push(`seletor com outra forma: "${rule.selector}" -> "${current.selector}"`);
+    if (current.shape !== rule.shape)
+      problems.push(`seletor com outra forma: "${rule.selector}" -> "${current.selector}"`);
     position += 1;
   }
 }
 if (!allowAdditions && !problems.length && position !== currentRules.length) {
-  problems.push(`há ${currentRules.length - position} regra(s) a mais, a partir de "${currentRules[position].selector}"`);
+  problems.push(
+    `há ${currentRules.length - position} regra(s) a mais, a partir de "${currentRules[position].selector}"`,
+  );
 }
 for (const entry of unusedSkips) problems.push(`tools/dead-css.json cita uma regra que não existe na base: ${entry}`);
 
