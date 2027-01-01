@@ -2449,6 +2449,9 @@ summary:active,
 /* ---------- movimento: tela de escolha e chegada ao último passo ---------- */
 .is-navigating-choice .onboarding-title {
   animation: stamp 420ms var(--motion-ease-stamp) both;
+  /* o carimbo amplia: parte da borda esquerda do texto, não do meio de um bloco da largura da tela */
+  width: fit-content;
+  transform-origin: left center;
 }
 .is-navigating-choice .onboarding > .onboarding-option,
 .is-navigating-choice .onboarding > .onboarding-link {

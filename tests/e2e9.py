@@ -513,6 +513,30 @@ with sync_playwright() as playwright:
     chk(shown == ['tempo'], 'M21 a cópia mantém a opção escolhida (%s)' % shown)
     context.close()
 
+    # ---- M22: o carimbo do título da tela de escolha não sai da tela ----
+    for width in (320, 390):
+        context, page = open_app(viewport=(width, 640), first_use=True)
+        page.reload()
+        page.wait_for_selector('.onboarding-title')
+        edges = page.evaluate("""() => {
+            const title = document.querySelector('.onboarding-title'), stamp = title.getAnimations()[0];
+            const range = document.createRange();
+            range.selectNodeContents(title);
+            stamp.pause();
+            let left = Infinity, right = 0, scroll = 0;
+            for (let time = 0; time <= 420; time += 10) {
+                stamp.currentTime = time;
+                const box = range.getBoundingClientRect();
+                left = Math.min(left, box.left);
+                right = Math.max(right, box.right);
+                scroll = Math.max(scroll, document.documentElement.scrollWidth);
+            }
+            return [left, right, scroll];
+        }""")
+        chk(edges[0] >= 0 and edges[1] <= width and edges[2] <= width,
+            'M22 %d px: título inteiro na tela durante o carimbo (esquerda, direita, rolagem: %s)' % (width, edges))
+        context.close()
+
     browser.close()
 
 chk(not ERRORS, 'sem erro no console %s' % ERRORS[:5])
