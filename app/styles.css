@@ -2256,3 +2256,25 @@ summary:active,
 .is-navigating-day-forward .screen > *:not(.date-bar) {
   animation: enter-from-right 200ms var(--motion-ease-out) both;
 }
+
+/* ---------- movimento: entrada e saída de folhas e do aviso de nível ---------- */
+.scrim:not(.is-leaving) {
+  animation: fade var(--motion-quick) ease-out;
+}
+.scrim.is-leaving .sheet * {
+  animation: none;
+}
+.level-up.is-leaving {
+  animation: fade-out 160ms var(--motion-ease-in) forwards;
+}
+.level-up.is-leaving * {
+  animation: none;
+}
+.level-up.is-leaving .level-up-box {
+  animation: box-leave 160ms var(--motion-ease-in) forwards;
+}
+@keyframes box-leave {
+  to {
+    transform: scale(0.9);
+  }
+}

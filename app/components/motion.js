@@ -20,7 +20,41 @@
     });
   }
 
+  /* A cópia que sai não pode ser achada nem acionada pelo app: perde ids, ações e nomes. */
+  var GHOST_REMOVED_ATTRIBUTES = ['id', 'data-action', 'name', 'for'];
+  /* Um pouco mais que a saída (170 ms): depois disso o fundo não bloqueia mais o toque. */
+  var GHOST_LIFETIME = 180;
+
+  /* Anima a saída de um fundo escuro (folha ou aviso de nível) numa cópia, sem atrasar o app:
+     quem chama remove ou redesenha o original logo em seguida. O fundo da cópia segura o toque
+     enquanto sai; o conteúdo fica inerte. */
+  function leaveWithGhost(element) {
+    if (!element || prefersReducedMotion()) return;
+    var ghost = element.cloneNode(true),
+      descendants = Array.prototype.slice.call(ghost.querySelectorAll('*'));
+    [ghost].concat(descendants).forEach(function (node) {
+      GHOST_REMOVED_ATTRIBUTES.forEach(function (attribute) {
+        node.removeAttribute(attribute);
+      });
+    });
+    /* o app põe "animation: none" no que é redesenhado aberto, o que mataria a saída */
+    ghost.removeAttribute('style');
+    Array.prototype.forEach.call(ghost.children, function (child) {
+      child.removeAttribute('style');
+      child.setAttribute('inert', '');
+    });
+    ghost.setAttribute('data-ghost', '');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.classList.add('is-leaving');
+    document.body.appendChild(ghost);
+    if (element.firstElementChild) ghost.firstElementChild.scrollTop = element.firstElementChild.scrollTop;
+    setTimeout(function () {
+      ghost.remove();
+    }, GHOST_LIFETIME);
+  }
+
   var ForjaComponents = (window.ForjaComponents = window.ForjaComponents || {});
   ForjaComponents.prefersReducedMotion = prefersReducedMotion;
   ForjaComponents.restartAnimation = restartAnimation;
+  ForjaComponents.leaveWithGhost = leaveWithGhost;
 })();

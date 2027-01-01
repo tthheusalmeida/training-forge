@@ -9,6 +9,7 @@
   var today = window.ForjaComponents.today;
   var prefersReducedMotion = window.ForjaComponents.prefersReducedMotion;
   var restartAnimation = window.ForjaComponents.restartAnimation;
+  var leaveWithGhost = window.ForjaComponents.leaveWithGhost;
   var hasData = window.ForjaStorage.hasData;
   var KEY_BACKUP_SNOOZE = window.ForjaStorage.KEY_BACKUP_SNOOZE;
   var KEY_CORRUPT = window.ForjaStorage.KEY_CORRUPT;
@@ -175,8 +176,7 @@
   /* navigationKind: 'tab' | 'day-back' | 'day-forward' | 'step-forward' | 'step-back' | 'choice' | 'arrival' | null */
   var effects = [],
     navigationKind = null,
-    previousBars = {},
-    closing = false;
+    previousBars = {};
   function navigationClassName() {
     if (!navigationKind) return '';
     return navigationKind === 'tab' ? 'is-navigating ' : 'is-navigating-' + navigationKind + ' ';
@@ -253,6 +253,8 @@
     openerSelector = null;
     restoreFocus(selector);
   }
+  /* A cópia que está saindo (data-ghost) não conta como aviso aberto. */
+  var LEVEL_UP_SELECTOR = '.level-up:not([data-ghost])';
   function render() {
     if (context.view !== 'hoje') context.backupShown = null;
     var scrollTop = window.scrollY,
@@ -276,14 +278,20 @@
               : context.view === 'sobre'
                 ? viewAbout()
                 : viewSettings()) + renderTabBar();
+    /* Toda folha que fecha (X, Esc, fundo, salvar, excluir, escolher) sai pelo mesmo caminho. */
+    if (hadSheet && !context.sheet) leaveWithGhost(queryElement('.scrim', context.layer));
     context.layer.innerHTML = context.sheet ? sheetHtml() : '';
     window.scrollTo(0, scrollTop);
     afterRender();
-    lockBg(!!context.sheet || !!queryElement('.level-up'));
+    lockBg(!!context.sheet || !!queryElement(LEVEL_UP_SELECTOR));
     var sheetElement = queryElement('.sheet', context.layer);
     if (sheetElement) {
       sheetElement.setAttribute('tabindex', '-1');
-      if (hadSheet) sheetElement.style.animation = 'none'; // redesenhar o sheet aberto não repete a entrada
+      if (hadSheet) {
+        // redesenhar o sheet aberto não repete a entrada
+        sheetElement.style.animation = 'none';
+        sheetElement.parentElement.style.animation = 'none';
+      }
       if (!hadSheet) {
         var firstField =
           context.sheet && (context.sheet.name === 'activity' || context.sheet.name === 'habitDefinition')
@@ -460,7 +468,10 @@
   }
   function closeLevelUp(button) {
     var overlay = button.closest('.level-up');
-    if (overlay) overlay.remove();
+    if (overlay) {
+      leaveWithGhost(overlay);
+      overlay.remove();
+    }
     if (!context.sheet) lockBg(false);
     var selector = levelUpOpenerSelector;
     levelUpOpenerSelector = null;
@@ -497,21 +508,9 @@
     }
   }
   function closeSheet() {
-    var scrim = queryElement('.scrim', context.layer);
-    if (scrim && !prefersReducedMotion() && !closing) {
-      closing = true;
-      scrim.classList.add('is-leaving');
-      setTimeout(function () {
-        closing = false;
-        context.sheet = null;
-        render();
-        if (pendingRoll) checkDay();
-      }, 170);
-    } else if (!closing) {
-      context.sheet = null;
-      render();
-      if (pendingRoll) checkDay();
-    }
+    context.sheet = null;
+    render();
+    if (pendingRoll) checkDay();
   }
   /* Virada de dia com o app aberto: se o usuário via "hoje", acompanha; se foi para outro dia de propósito, mantém. */
   function checkDay() {
@@ -778,7 +777,7 @@
         weekday: element.dataset.weekday ? +element.dataset.weekday : undefined,
       };
       render();
-      var field = queryElement('.sheet input');
+      var field = queryElement('.sheet input', context.layer);
       if (field && (context.sheet.name === 'habit' || context.sheet.name === 'weight')) {
         try {
           field.focus({ preventScroll: true });
@@ -1707,7 +1706,7 @@
   );
   document.addEventListener('keydown', function (event) {
     lastTouch = Date.now();
-    var overlay = queryElement('.level-up');
+    var overlay = queryElement(LEVEL_UP_SELECTOR);
     if (event.key === 'Escape') {
       if (overlay) {
         var closeButton = queryElement('button', overlay);
@@ -1921,7 +1920,7 @@
   /* Nova versão do app: recarrega sozinho, mas só quando é seguro (sem sheet aberta nem toque recente). */
   function tryUpdate() {
     if (!updatePending) return;
-    if (context.onboarding || context.sheet || queryElement('.level-up') || Date.now() - lastTouch < 5000 || closing) {
+    if (context.onboarding || context.sheet || queryElement(LEVEL_UP_SELECTOR) || Date.now() - lastTouch < 5000) {
       setTimeout(tryUpdate, 4000);
       return;
     }
