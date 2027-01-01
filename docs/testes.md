@@ -28,7 +28,7 @@ bash tests/run-e2e.sh e2e8         # uma
 | `e2e5.py` | 8128 | cache, renomear, 320 px, rótulos |
 | `e2e6.py` | 8131 | Progresso |
 | `e2e7.py` | 8135 | dados fictícios sem perda, backup, validação, alvos de toque, 320 px, folhas, dia passado |
-| `e2e8.py` | 8140 | patentes, Sobre, primeiro uso, estado vazio, apagar/restaurar, atualização do service worker e uso sem internet (usa `git` para montar a versão antiga) |
+| `e2e8.py` | 8140 | patentes, Sobre, primeiro uso, estado vazio, apagar/restaurar, duas abas, atualização do service worker e uso sem internet (usa `git` para montar a versão antiga) |
 
 Os testes que não são do primeiro uso chamam `skip_onboarding(page)` (`tests/seed.py`). Screenshots vão para `shots/` (ignorado pelo git). `tests/fixtures/v1-backup.json` é um backup do formato antigo.
 

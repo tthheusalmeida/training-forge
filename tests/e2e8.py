@@ -424,6 +424,113 @@ with sync_playwright() as playwright:
     chk(page.locator('.tab-bar').count() == 1 and page.evaluate(KEY) is not None, 'W7 válido: o app abre com o backup')
     context.close()
 
+    # ---- D1: duas abas. Uma aba desatualizada nunca grava por cima da outra ----
+    def second_tab(context, muted):
+        page = context.new_page()
+        page.on('pageerror', lambda error: ERRORS.append('pageerror: ' + str(error)))
+        page.on('console', lambda message: ERRORS.append(message.text) if message.type == 'error' else None)
+        if muted:  # sem o evento "storage": prova a trava na hora de agir e de gravar
+            page.add_init_script("window.addEventListener('storage', event => event.stopImmediatePropagation(), true)")
+        page.goto(URL)
+        page.wait_for_selector('.screen')
+        wait(page)
+        return page
+
+    def use_app_in(page):
+        choose(page, 'example')
+        skip_all(page)
+        page.click('[data-action=toggleSet][data-index="0"] >> nth=0')
+        wait(page)
+        return page.evaluate(KEY)
+
+    for muted in (False, True):
+        label = 'D1 %s evento storage: ' % ('sem' if muted else 'com')
+
+        # concluir o passo a passo numa aba antiga
+        context, first = open_app(first_use=True)
+        stale = second_tab(context, muted)
+        choose(stale, 'empty')
+        for _ in range(3):
+            press(stale, 'next')
+        saved = use_app_in(first)
+        wait(stale, 600)
+        if muted:
+            press(stale, 'next')
+            wait(stale, 600)
+        chk(first.evaluate(KEY) == saved and stale.locator('.tab-bar').count() == 1,
+            label + 'concluir na aba antiga recarrega e não grava')
+        context.close()
+
+        # importar na tela de primeiro uso de uma aba antiga
+        context, first = open_app(first_use=True)
+        stale = second_tab(context, muted)
+        stale.set_input_files('#import-file',
+                              files=[dict(name='bom.json', mimeType='application/json', buffer=default_text.encode())])
+        wait(stale, 600)
+        saved = use_app_in(first)
+        wait(stale, 600)
+        if muted:
+            stale.click('[data-action=confirmImport]')
+            wait(stale, 600)
+        chk(first.evaluate(KEY) == saved and stale.locator('.tab-bar').count() == 1
+            and stale.locator('.sheet').count() == 0, label + 'importar na aba antiga recarrega e não grava')
+        context.close()
+
+        # restaurar a cópia anterior numa aba antiga
+        context, first = open_app(first_use=True)
+        first.evaluate("text => localStorage.setItem('forja.v1.prev', text)", default_text)
+        first.reload()
+        first.wait_for_selector('.screen')
+        stale = second_tab(context, muted)
+        stale.click('[data-sheet=restore]')
+        wait(stale)
+        saved = use_app_in(first)
+        wait(stale, 600)
+        if muted:
+            stale.click('[data-action=confirmRestore]')
+            wait(stale, 600)
+        chk(first.evaluate(KEY) == saved and stale.locator('.tab-bar').count() == 1
+            and first.evaluate("localStorage.getItem('forja.v1.prev')") == default_text,
+            label + 'restaurar na aba antiga recarrega e não grava')
+        context.close()
+
+        # app principal já aberto em outra aba: "Apagar tudo" não é desfeito
+        context, first = open_app()
+        first.click('[data-action=toggleSet][data-index="0"] >> nth=0')
+        wait(first)
+        stale = second_tab(context, muted)
+        tab(first, 3)
+        first.click('[data-action=openSheet][data-sheet=wipe]')
+        wait(first)
+        first.click('[data-action=confirmWipe]')
+        wait(first, 600)
+        wait(stale, 600)
+        if muted:
+            stale.reload()  # dispara "pagehide", que gravaria o estado antigo
+            stale.wait_for_selector('.screen')
+            wait(stale)
+        chk(first.evaluate(KEY) is None and stale.locator('[data-action=chooseStart]').count() == 2,
+            label + 'aba antiga não desfaz "Apagar tudo"')
+        context.close()
+
+        # app principal já aberto em outra aba: uma importação não é desfeita
+        context, first = open_app()
+        stale = second_tab(context, muted)
+        tab(first, 3)
+        first.set_input_files('#import-file', files=[dict(name='v1.json', mimeType='application/json',
+                                                          buffer=fixture.encode())])
+        wait(first, 600)
+        first.click('[data-action=confirmImport]')
+        wait(first, 600)
+        saved = first.evaluate(KEY)
+        wait(stale, 600)
+        if muted:
+            stale.click('[data-action=toggleSet][data-index="0"] >> nth=0')
+            wait(stale, 600)
+        chk(first.evaluate(KEY) == saved and stale.evaluate('Object.keys(window.__forja.state.logs).length') > 0,
+            label + 'aba antiga não desfaz a importação')
+        context.close()
+
     # ---- C2 e C3: instalar a v10, publicar a versão nova e abrir sem internet ----
     def app_at_v10(folder):
         archive = subprocess.run(['git', 'archive', '--format=tar', '4953d71', 'app'], cwd=ROOT, check=True,

@@ -50,10 +50,14 @@
   context.corrupt = false;
   context.persisted = null;
   var dirty = false;
+  /* Texto que esta aba leu ou gravou por último: se o gravado mudou, outra aba mexeu. */
+  var lastSeenStoredText = null,
+    isReloading = false;
   function load() {
     var rawText = null;
     try {
       rawText = localStorage.getItem(STORAGE_KEY);
+      lastSeenStoredText = rawText;
     } catch (error) {
       context.memoryOnly = true;
       return Forja.defaultState(today());
@@ -82,11 +86,23 @@
     return Forja.defaultState(today());
   }
   var saveTimer = null;
+  /* Aba desatualizada nunca grava por cima: recarrega e lê o que a outra aba deixou. */
+  function reloadIfChangedElsewhere() {
+    if (isReloading) return true;
+    if (context.memoryOnly || readStorage(STORAGE_KEY) === lastSeenStoredText) return false;
+    isReloading = true;
+    clearTimeout(saveTimer);
+    location.reload();
+    return true;
+  }
   function write() {
     if (context.onboarding) return true; // primeiro uso: só grava no "Concluir"
     if (context.corrupt && !dirty) return true; // nada novo para gravar: preserva o texto original
+    if (reloadIfChangedElsewhere()) return false;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(context.appState));
+      var text = JSON.stringify(context.appState);
+      localStorage.setItem(STORAGE_KEY, text);
+      lastSeenStoredText = text;
       return true;
     } catch (error) {
       context.memoryOnly = true;
@@ -1495,6 +1511,7 @@
     dirty = false;
     try {
       localStorage.removeItem(STORAGE_KEY);
+      lastSeenStoredText = null;
       localStorage.removeItem(KEY_REAL_DATA);
     } catch (error) {
       context.memoryOnly = true;
@@ -1600,13 +1617,14 @@
   }
   document.addEventListener('click', function (event) {
     var element = event.target.closest('[data-action]');
-    if (!element) return;
+    if (!element || reloadIfChangedElsewhere()) return;
     var handler = actions[element.dataset.action];
     if (!handler) return;
     if (element.tagName === 'A' && element.getAttribute('href') === '#') event.preventDefault();
     handler(element, event);
   });
   document.addEventListener('change', function (event) {
+    if (reloadIfChangedElsewhere()) return;
     var element = event.target,
       field = element.dataset && element.dataset.field;
     if (element.id === 'import-file' && element.files && element.files[0]) {
@@ -1947,6 +1965,9 @@
       if (context.view === 'ajustes') render();
     });
     window.addEventListener('pagehide', flushSave);
+    window.addEventListener('storage', function (event) {
+      if (event.key === STORAGE_KEY || event.key === null) reloadIfChangedElsewhere();
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flushSave();
       else {
