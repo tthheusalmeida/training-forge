@@ -112,6 +112,7 @@ with sync_playwright() as p:
     chk(4, 'Jiu-jitsu' in t0 or 'JIU-JITSU' in t0.upper(), 'Hoje mostra novo nome')
     for i in (1, 2, 3):
         tab(pg, i); alltxt.append(txt(pg))
+    tab(pg, 0); pg.click('.hdone[data-k=ice]'); pg.wait_for_timeout(300)   # o botão de histórico só aparece com algum registro
     tab(pg, 1); pg.click('[data-a=ptab2][data-k=rotina]'); pg.click('[data-a=sheet][data-t=hist]'); pg.wait_for_selector('.sheet'); alltxt.append(pg.inner_text('.sheet')); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     chk(4, not any(re.search(r'\bluta\b', x, re.I) for x in alltxt), 'nenhuma aba/Histórico mostra "Luta" após renomear')
     chk(4, 'M14.5 17.5' in pg.evaluate("(function(){window.__forja.setView('hoje');return document.querySelector('.hrow[data-k=fight] .ico').innerHTML})()"), 'ícone trocado para espadas')

@@ -147,6 +147,14 @@
     if (typeof v !== 'number' || !isFinite(v) || v < min || v > max) return def;
     return v;
   }
+  /* Limites aceitos, usados por migrate e pela interface. */
+  var RANGE = {
+    w0: [20, 400], wg: [20, 400], bf0: [1, 80], bfg: [1, 80], height: [50, 260], months: [1, 24],
+    water: [0.1, 20], protein: [1, 1000], sleep: [1, 24], steps: [100, 200000],
+    kg: [20, 400], bf: [0.1, 80], waist: [20, 300]
+  };
+  function inRange(key, v) { return typeof v === 'number' && isFinite(v) && v >= RANGE[key][0] && v <= RANGE[key][1]; }
+  function ranged(v, def, key) { return numIn(v, def, RANGE[key][0], RANGE[key][1]); }
   function strOr(v, def) { return typeof v === 'string' ? v : def; }
   function validate(j) {
     if (!isObj(j)) return 'o arquivo não é um backup do Forja.';
@@ -308,15 +316,16 @@
     var o = { v: 2 };
     o.settings = {
       start: typeof st.start === 'string' && DATE_RE.test(st.start) ? st.start : ds.start,
-      months: Math.round(numIn(st.months, 6, 1, 24)),
-      w0: numIn(st.w0, ds.w0, 20, 400), wg: numIn(st.wg, ds.wg, 20, 400), bf0: numIn(st.bf0, ds.bf0, 1, 80), bfg: numIn(st.bfg, ds.bfg, 1, 80), height: numIn(st.height, ds.height, 50, 260),
-      habits: { water: numIn(hb.water, ds.habits.water, 0.1, 20), protein: numIn(hb.protein, ds.habits.protein, 1, 1000), sleep: numIn(hb.sleep, ds.habits.sleep, 1, 24), steps: numIn(hb.steps, ds.habits.steps, 100, 200000) },
+      months: Math.round(ranged(st.months, 6, 'months')),
+      w0: ranged(st.w0, ds.w0, 'w0'), wg: ranged(st.wg, ds.wg, 'wg'), bf0: ranged(st.bf0, ds.bf0, 'bf0'), bfg: ranged(st.bfg, ds.bfg, 'bfg'), height: ranged(st.height, ds.height, 'height'),
+      habits: { water: ranged(hb.water, ds.habits.water, 'water'), protein: ranged(hb.protein, ds.habits.protein, 'protein'), sleep: ranged(hb.sleep, ds.habits.sleep, 'sleep'), steps: ranged(hb.steps, ds.habits.steps, 'steps') },
       schedule: normSchedule(st.schedule, ds.schedule),
       notif: { on: !!nt.on, items: normReminders(nt.items) },
       habitDefs: normHabitDefs(st.habitDefs),
       exArchive: normExArchive(st.exArchive),
       icsSeq: Math.round(numIn(st.icsSeq, 0, 0, 1e6)), icsAt: typeof st.icsAt === 'string' && DATE_RE.test(st.icsAt) ? st.icsAt : null
     };
+    if (st.demo === true) o.settings.demo = true;   // dados de exemplo: nunca viram cópia de segurança
     /* v1 -> v2: a luta vira a primeira atividade (configuração e lembrete antigos são herdados) */
     if (Array.isArray(st.activities)) o.settings.activities = normActivities(st.activities);
     else {
@@ -345,8 +354,8 @@
     var byDay = {};
     (Array.isArray(s.weights) ? s.weights : []).forEach(function (w) {
       if (!isObj(w) || typeof w.d !== 'string' || !DATE_RE.test(w.d)) return;
-      var kg = numIn(w.kg, undefined, 20, 400); if (kg === undefined) return;
-      var x = { d: w.d, kg: kg }, bf = numIn(w.bf, undefined, 0.1, 80), wa = numIn(w.waist, undefined, 20, 300);
+      var kg = ranged(w.kg, undefined, 'kg'); if (kg === undefined) return;
+      var x = { d: w.d, kg: kg }, bf = ranged(w.bf, undefined, 'bf'), wa = ranged(w.waist, undefined, 'waist');
       if (bf !== undefined) x.bf = bf; if (wa !== undefined) x.waist = wa;
       var old = byDay[w.d];   // pesagem repetida: vale a última, sem perder gordura/cintura já lidas
       if (old) ['bf', 'waist'].forEach(function (k) { if (x[k] === undefined && old[k] !== undefined) x[k] = old[k]; });
@@ -529,13 +538,18 @@
     while (rem >= costOf(l)) { rem -= costOf(l); l++; }
     return { level: l, cur: rem, need: costOf(l), pct: rem / costOf(l) };
   }
+  var RANKS = [[1, 'NOVATO'], [5, 'APRENDIZ'], [10, 'GUERREIRO'], [20, 'VETERANO'], [30, 'MESTRE'], [40, 'LENDA']];
   function rankOf(level) {
-    if (level >= 40) return 'LENDA';
-    if (level >= 30) return 'MESTRE';
-    if (level >= 20) return 'VETERANO';
-    if (level >= 10) return 'GUERREIRO';
-    if (level >= 5) return 'APRENDIZ';
-    return 'NOVATO';
+    for (var i = RANKS.length - 1; i > 0; i--) if (level >= RANKS[i][0]) break;
+    return RANKS[i][1];
+  }
+  /* Próxima patente e o XP que falta para ela; null na última. */
+  function nextRank(total) {
+    var L = levelInfo(total), next = RANKS.filter(function (r) { return r[0] > L.level; })[0];
+    if (!next) return null;
+    var xp = -L.cur;
+    for (var l = L.level; l < next[0]; l++) xp += costOf(l);
+    return { level: next[0], name: next[1], xp: xp };
   }
 
   /* Sequência: dias com atividade; descanso agendado e o dia de hoje ainda vazio não quebram. */
@@ -554,6 +568,26 @@
       d = addDays(d, -1);
     }
     return s;
+  }
+
+  /* Resumo de um estado, para comparar o arquivo importado com o que está no aparelho. */
+  function backupSummary(state) {
+    var m = xpMap(state), days = Object.keys(m).filter(function (d) { return m[d] > 0; }).sort();
+    return { days: days.length, weights: state.weights.length, last: days.length ? days[days.length - 1] : null };
+  }
+  /* O arquivo parece ser o errado: vazio, com menos dias ou com último registro mais antigo. */
+  function backupLooksOlder(file, here) {
+    return file.days === 0 || file.days < here.days || (!!here.last && (!file.last || file.last < here.last));
+  }
+
+  /* Aviso de backup em Hoje: 7 dias com XP e último backup há mais de 14 dias (ou nenhum).
+     "Lembrar em 7 dias" guarda a data do adiamento. Nunca no exemplo. */
+  function backupDue(state, today, last, snoozed, map) {
+    if (state.settings.demo) return false;
+    if (snoozed) { var since = diffDays(today, snoozed); if (since >= 0 && since < 7) return false; }
+    if (last && diffDays(today, last) <= 14) return false;
+    map = map || xpMap(state);
+    return Object.keys(map).filter(function (d) { return map[d] > 0; }).length >= 7;
   }
 
   /* Pesos: inclui o peso inicial no dia de início. */
@@ -932,11 +966,11 @@
   }
 
   var api = {
-    history: history, periodRange: periodRange, defaultPeriod: defaultPeriod, archiveExercise: archiveExercise, normExArchive: normExArchive,
+    backupSummary: backupSummary, backupLooksOlder: backupLooksOlder, RANGE: RANGE, inRange: inRange, backupDue: backupDue, history: history, periodRange: periodRange, defaultPeriod: defaultPeriod, archiveExercise: archiveExercise, normExArchive: normExArchive,
     XP: XP, HABITS: HABITS, iso: iso, parse: parse, addDays: addDays, diffDays: diffDays, wday: wday, weekStart: weekStart, q: q,
     defaultPlan: defaultPlan, defaultState: defaultState, defaultReminders: defaultReminders, migrate: migrate, RUN: RUN,
     programWeek: programWeek, runText: runText, workoutFor: workoutFor, actIdsAt: actIdsAt, activityById: findAct, dayActivities: dayActivities, habitKeys: habitKeys, buildIcs: buildIcs, ACT_ICONS: ACT_ICONS, LIMITS: LIMITS, defaultActivity: defaultActivity, normActivities: normActivities, habitValues: habitValues, habitDone: habitDone,
-    dayBreakdown: dayBreakdown, xpMap: xpMap, totalXP: totalXP, levelInfo: levelInfo, rankOf: rankOf, costOf: costOf, streak: streak,
+    dayBreakdown: dayBreakdown, xpMap: xpMap, totalXP: totalXP, levelInfo: levelInfo, rankOf: rankOf, nextRank: nextRank, costOf: costOf, streak: streak,
     weightSeries: weightSeries, lastWith: lastWith, weightSlope: weightSlope, weeksToGoal: weeksToGoal,
     sessionsOf: sessionsOf, lastSession: lastSession, currentExercise: currentExercise, exerciseToday: exerciseToday, setLabel: setLabel,
     plannedSets: plannedSets, parseNum: parseNum, validate: validate, runWeek: runWeek, runsBefore: runsBefore, workLoad: workLoad, freeze: freeze, stampDay: stampDay, scheduleAt: scheduleAt, editSchedule: editSchedule, weightFit: weightFit, doneSetsOfPlan: doneSetsOfPlan, countSets: countSets, seedDemo: seedDemo, logOf: logOf

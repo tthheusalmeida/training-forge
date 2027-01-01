@@ -605,4 +605,63 @@ t('history: desempenho com 400 dias e 20 exercícios (< 50 ms)', () => {
   assert.ok(ms < 50, 'history levou ' + ms + ' ms'); assert.strictEqual(h.strength.length, 20); assert.strictEqual(h.days.length, 182);
 });
 
+t('migrate: marca de exemplo é preservada e idempotente', () => {
+  const s = F.seedDemo('2026-12-31'); s.settings.demo = true;
+  const m = F.migrate(JSON.parse(JSON.stringify(s)), '2026-12-31');
+  assert.strictEqual(m.settings.demo, true);
+  assert.deepStrictEqual(F.migrate(JSON.parse(JSON.stringify(m)), '2026-12-31'), m);
+  assert.strictEqual(F.migrate({ settings: {} }, '2026-12-31').settings.demo, undefined);
+  assert.strictEqual(F.migrate({ settings: { demo: 'sim' } }, '2026-12-31').settings.demo, undefined);
+});
+
+t('aviso de backup', () => {
+  const s = F.defaultState('2026-12-01'), T = '2026-12-31';
+  for (let i = 1; i <= 6; i++) s.logs['2026-12-0' + i] = { h: { ice: true } };
+  assert.strictEqual(F.backupDue(s, T, null, null), false, '6 dias');
+  s.logs['2026-12-07'] = {}; // log sem registro não conta
+  assert.strictEqual(F.backupDue(s, T, null, null), false);
+  s.logs['2026-12-07'] = { h: { ice: true } };
+  assert.strictEqual(F.backupDue(s, T, null, null), true, '7 dias sem backup');
+  assert.strictEqual(F.backupDue(s, T, '2026-12-17', null), false, 'backup há 14 dias');
+  assert.strictEqual(F.backupDue(s, T, '2026-12-16', null), true, 'backup há 15 dias');
+  assert.strictEqual(F.backupDue(s, T, null, '2026-12-25'), false, 'adiado há 6 dias');
+  assert.strictEqual(F.backupDue(s, T, null, '2026-12-24'), true, 'adiamento vencido');
+  s.settings.demo = true;
+  assert.strictEqual(F.backupDue(s, T, null, null), false, 'nunca no exemplo');
+});
+
+t('limites de números: mesmos para a interface e para migrate', () => {
+  assert.ok(F.inRange('kg', 20) && F.inRange('kg', 400) && !F.inRange('kg', 19.9) && !F.inRange('kg', 721) && !F.inRange('kg', NaN));
+  assert.ok(F.inRange('bf', 0.1) && !F.inRange('bf', 0) && !F.inRange('bf', 81));
+  assert.ok(F.inRange('waist', 20) && !F.inRange('waist', 301));
+  assert.ok(!F.inRange('wg', 6) && F.inRange('wg', 65) && !F.inRange('months', 25) && !F.inRange('steps', 99));
+  Object.keys(F.RANGE).forEach(k => assert.ok(F.RANGE[k][0] < F.RANGE[k][1], k));
+  const m = F.migrate({ settings: { wg: 6, habits: { water: 50 } }, weights: [{ d: '2026-12-01', kg: 721 }, { d: '2026-12-02', kg: 400, bf: 81, waist: 300 }] }, '2026-12-31');
+  assert.strictEqual(m.settings.wg, 65); assert.strictEqual(m.settings.habits.water, 3);
+  assert.deepStrictEqual(m.weights, [{ d: '2026-12-02', kg: 400, waist: 300 }]);
+});
+
+t('resumo do backup: dias com XP, pesagens e último registro', () => {
+  const s = F.defaultState('2026-12-01');
+  assert.deepStrictEqual(F.backupSummary(s), { days: 0, weights: 0, last: null });
+  s.logs['2026-12-02'] = { h: { ice: true } }; s.logs['2026-12-09'] = {}; s.weights.push({ d: '2026-12-05', kg: 70 });
+  assert.deepStrictEqual(F.backupSummary(s), { days: 2, weights: 1, last: '2026-12-05' });
+  const x = (days, last) => ({ days, weights: 0, last });
+  assert.ok(F.backupLooksOlder(x(0, null), x(0, null)));
+  assert.ok(F.backupLooksOlder(x(1, '2026-12-05'), x(2, '2026-12-05')));
+  assert.ok(F.backupLooksOlder(x(3, '2026-12-04'), x(2, '2026-12-05')));
+  assert.ok(!F.backupLooksOlder(x(2, '2026-12-05'), x(2, '2026-12-05')));
+  assert.ok(!F.backupLooksOlder(x(1, '2026-12-05'), x(0, null)));
+});
+
+t('próxima patente e XP que falta', () => {
+  assert.deepStrictEqual([1, 4, 5, 9, 10, 20, 30, 39, 40, 99].map(F.rankOf), ['NOVATO', 'NOVATO', 'APRENDIZ', 'APRENDIZ', 'GUERREIRO', 'VETERANO', 'MESTRE', 'MESTRE', 'LENDA', 'LENDA']);
+  assert.deepStrictEqual(F.nextRank(0), { level: 5, name: 'APRENDIZ', xp: 650 + 800 + 950 + 1100 });
+  assert.strictEqual(F.nextRank(700).xp, 650 + 800 + 950 + 1100 - 700);
+  assert.strictEqual(F.levelInfo(F.nextRank(700).xp + 700).level, 5);
+  let cum = 0; for (let l = 1; l < 40; l++) cum += F.costOf(l);
+  assert.strictEqual(F.nextRank(cum), null);
+  assert.strictEqual(F.nextRank(cum - 1).name, 'LENDA');
+});
+
 console.log('\n' + n + ' testes passaram');
