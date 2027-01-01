@@ -26,7 +26,7 @@ Fontes locais (woff2): **Anton** (títulos grandes), **Barlow Condensed** (rótu
 ## Componentes
 `.card`, `.btn` (com variações), `.seg` (controle segmentado), `.chip`, bottom sheets (`#layer`), barra de abas inferior, **cabeçalho global `#mini`** (amarelo, fixo: "NV n • PATENTE", barra de XP, XP atual/necessário, chama da sequência). O cabeçalho global aparece em todas as telas; **não existe mais o herói grande "FORJA / NÍVEL"**. O texto da meta fica no subtítulo de Progresso. O cabeçalho é um botão que abre o sheet "Como funciona" (tabela de XP, sequência, patente), também disponível em Ajustes.
 
-- **Sheets**: todo sheet tem um X de 44 px (`.sheetx`, "Fechar") preso no canto superior direito; os botões de cancelar/fechar existentes continuam.
+- **Sheets**: todo sheet tem um cabeçalho fixo e opaco (`.sheethead`) com um X de 44 px (`.sheetx`, "Fechar") à direita e nada tocável ao lado; os botões de cancelar/fechar existentes continuam.
 - **Hoje**: dia passado mostra a faixa amarela "Editando dia anterior" com "Voltar para hoje"; a linha do XP tem o atalho "Hábitos N/M"; avisos de exemplo e de backup usam `.notebox`.
 - **Toque**: quando o desenho é menor que 44 px (`.switch`, "Ver vídeo", "Hábitos N/M"), só a área clicável é ampliada.
 
