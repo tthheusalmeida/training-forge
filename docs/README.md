@@ -12,6 +12,7 @@ Um arquivo por assunto. Quem trabalha com agente: comece por `../CLAUDE.md`, que
 | `progresso.md` | Aba Progresso: `Forja.history`, abas, gráficos, acessibilidade |
 | `design.md` | Tokens, tipografia, componentes, animações, acessibilidade |
 | `testes.md` | Como rodar e escrever testes |
+| `casos-de-teste.md` | Casos de teste e comportamento (Dado/Quando/Então) e o que cada um cobre |
 | `deploy-pwa.md` | Vercel, instalação, cache, notificações |
 | `decisoes.md` | Decisões tomadas e por quê |
 | `backlog.md` | O que ficou de fora e próximos passos |

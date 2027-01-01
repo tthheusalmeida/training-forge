@@ -1,5 +1,7 @@
 # Testes
 
+Casos de teste e comportamento (Dado/Quando/Então) e o que cada um cobre: `docs/casos-de-teste.md`.
+
 ## Lógica e travas (Node)
 ```
 npm test              # core.test.js, golden.test.js, naming.test.js, files.test.js
