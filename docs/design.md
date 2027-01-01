@@ -29,7 +29,8 @@ Fontes locais (woff2): **Anton** (títulos grandes), **Barlow Condensed** (rótu
 - **Selo de patente** (`components/rank-badge.js`): ícone original por família (Júnior círculo turquesa, Intermediário escudo violeta, Sênior hexágono vermelho, com o número da classe; Grande Cavaleiro escudo com asas e gema; Rei Mago coroa dourada) e sempre 3 estrelas ao lado (acesa cheia e dourada; apagada um pouco menor e de fundo claro com contorno marrom; em `small` e `medium` o contorno é mais grosso para aparecer). Tamanhos `small`, `medium`, `large`.
 - **Folhas**: cabeçalho fixo e opaco com um X de 44 px ("Fechar") e nada tocável ao lado.
 - **Sobre**: cartões recolhíveis (`details`), alvo de 44 px.
-- **Primeiro uso**: sem cabeçalho nem barra de abas; botões no fluxo da página (o teclado não os cobre).
+- **Primeiro uso**: sem cabeçalho nem barra de abas; botões no fluxo da página (o teclado não os cobre). Barra de 4 segmentos (feitos turquesa, atual vermelho), quadro por passo com título, mapa da semana e um cartão por hábito.
+- **Logo e ícones**: saem de `design/logo-original.png` com `python tools/make-icons.py` (precisa do Pillow). A abertura (`index.html`, `components/splash.js`) usa um redesenho do logo em SVG, para animar explosão, bigorna, chama e faíscas separadamente; é a única animação contínua (a chama) e dura só enquanto a abertura está na tela. Trocar o logo exige refazer esse SVG.
 - **Hoje**: dia passado mostra a faixa "Editando dia anterior"; a linha do XP tem o atalho "Hábitos N/M"; avisos usam `.note-box`.
 - **Toque**: quando o desenho é menor que 44 px, só a área clicável é ampliada.
 

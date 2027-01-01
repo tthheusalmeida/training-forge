@@ -11,7 +11,7 @@ Scripts clássicos, sem módulos: a ordem no `index.html` é a ordem de carga, e
 | `core.js` | **Lógica pura**, sem DOM. `window.Forja` no navegador e `module.exports` no Node |
 | `context.js` | `window.ForjaContext`: o estado que telas e `app.js` compartilham |
 | `storage.js` | `window.ForjaStorage`: chaves e acesso ao `localStorage` |
-| `components/` | `window.ForjaComponents`: funções que devolvem HTML (`format`, `icon`, `field`, `stepper`, `switch-row`, `segmented-tabs`, `card`, `sheet`, `tab-bar`, `charts`, `rank-badge`) e, em `motion`, o que o JavaScript precisa para animar (`prefersReducedMotion`, `restartAnimation`, `leaveWithGhost`) |
+| `components/` | `window.ForjaComponents`: funções que devolvem HTML (`format`, `splash`, `icon`, `field`, `stepper`, `switch-row`, `segmented-tabs`, `card`, `sheet`, `tab-bar`, `charts`, `rank-badge`) e, em `motion`, o que o JavaScript precisa para animar (`prefersReducedMotion`, `restartAnimation`, `leaveWithGhost`) |
 | `screens/` | `window.ForjaScreens`: `common`, `today`, `progress`, `plan`, `settings`, `sheets`, `about`, `onboarding` |
 | `app.js` | Gravação, render, ações, eventos, notificações e início |
 | `styles.css` | Tema e componentes |
