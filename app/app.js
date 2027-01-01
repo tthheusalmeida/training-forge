@@ -238,6 +238,24 @@
   function chevronEffect(exerciseId, isOpening) {
     return exerciseEffect(exerciseId, ' .chevron', isOpening ? 'is-turning-open' : 'is-turning-closed');
   }
+  function animateSection(element) {
+    if (element.classList.contains('is-active')) return;
+    animateChosenSegment(element);
+    effects.push({ selector: '.screen', className: 'is-switching-section' });
+  }
+  /* Gravação sem redesenho: o campo pisca e o leitor de tela ouve "Salvo". */
+  function confirmFieldSaved(field) {
+    restartAnimation(field, 'flash');
+    announce('Salvo');
+  }
+  /* Concluir comemora; desfazer só volta ao estado anterior. */
+  function celebrateHabit(key, isUndoing) {
+    if (isUndoing) return;
+    effects = [
+      { selector: '.habit-done[data-key="' + key + '"]', className: 'stamp' },
+      { selector: '.habit-row[data-key="' + key + '"]', className: 'flash' },
+    ];
+  }
   function captureFocus() {
     var element = document.activeElement;
     if (
@@ -752,10 +770,7 @@
       var key = element.dataset.key,
         goals = context.appState.settings.habits,
         targets = { water: goals.water * 1000, protein: goals.protein, sleep: goals.sleep, steps: goals.steps }[key];
-      effects = [
-        { selector: '.habit-done[data-key="' + key + '"]', className: 'stamp' },
-        { selector: '.habit-row[data-key="' + key + '"]', className: 'flash' },
-      ];
+      celebrateHabit(key, Forja.habitDone(context.appState, context.date, key));
       commit(function () {
         var log = logFor(context.date);
         log.h = log.h || {};
@@ -776,10 +791,8 @@
     completeActivity: function (element) {
       var id = element.dataset.key,
         activity = Forja.activityById(context.appState, id);
-      effects = [
-        { selector: '.habit-done[data-key="' + id + '"]', className: 'stamp' },
-        { selector: '.habit-row[data-key="' + id + '"]', className: 'flash' },
-      ];
+      var previous = (context.appState.logs[context.date] || {}).acts;
+      celebrateHabit(id, !!(previous && previous[id] && previous[id].done));
       commit(function () {
         var log = logFor(context.date);
         log.acts = log.acts || {};
@@ -923,7 +936,7 @@
       );
     },
     selectProgressTab: function (element) {
-      animateChosenSegment(element);
+      animateSection(element);
       context.progressTab = element.dataset.key;
       render();
     },
@@ -954,7 +967,7 @@
       render();
     },
     selectPlanTab: function (element) {
-      animateChosenSegment(element);
+      animateSection(element);
       context.planTab = element.dataset.key;
       render();
     },
@@ -1219,6 +1232,7 @@
       var moved = workout.ex[index];
       workout.ex[index] = workout.ex[target];
       workout.ex[target] = moved;
+      effects = [{ selector: '.plan-exercise[data-id="' + moved.id + '"]', className: 'flash' }];
       save();
       render();
     },
@@ -1714,11 +1728,14 @@
       else delete context.appState.settings.name;
       element.value = name;
       save();
+      confirmFieldSaved(element);
       return;
     }
     if (key === 'start') {
-      if (/^\d{4}-\d\d-\d\d$/.test(element.value)) context.appState.settings.start = element.value;
+      var isValidDate = /^\d{4}-\d\d-\d\d$/.test(element.value);
+      if (isValidDate) context.appState.settings.start = element.value;
       save();
+      if (isValidDate) confirmFieldSaved(element);
       return;
     }
     var target =
@@ -1734,6 +1751,7 @@
     if (path[0] === 'settings' && Forja.GOAL_KEYS.indexOf(key) >= 0 && !element.value.trim()) {
       target[key] = null;
       save();
+      confirmFieldSaved(element);
       return;
     }
     if (!Forja.inRange(key, value)) {
@@ -1755,6 +1773,7 @@
     }
     target[key] = key === 'months' ? Math.round(value) : value;
     save();
+    confirmFieldSaved(element);
   });
   document.addEventListener(
     'pointerdown',
@@ -2052,6 +2071,7 @@
         })
         .catch(function () {});
     }
+    if (context.onboarding) navigationKind = 'choice';
     render();
     checkReminders();
     setInterval(function () {

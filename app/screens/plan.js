@@ -139,6 +139,8 @@
         html +=
           '<div class="plan-exercise' +
           (group ? ' is-superset' : '') +
+          '" data-id="' +
+          escapeHtml(exercise.id) +
           '"><span class="plan-exercise-order">' +
           escapeHtml(exercise.o) +
           '</span><div><div class="plan-exercise-name">' +
