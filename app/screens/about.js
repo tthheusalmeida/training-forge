@@ -62,18 +62,35 @@
     );
   }
 
+  /* Uma linha da lista: conquistadas com todas as estrelas, a atual destacada, as próximas apagadas. */
+  function rankListItem(index, current) {
+    var isCurrent = index === current.index,
+      isEarned = index < current.index,
+      filledStars = isEarned ? Forja.STARS_PER_RANK : isCurrent ? current.filledStars : 0,
+      status = '';
+    if (isEarned) status = ' • concluída';
+    if (isCurrent) status = ' • <b>você está aqui</b>';
+    return (
+      '<li class="about-rank' +
+      (isCurrent ? ' is-current" aria-current="step' : isEarned ? ' is-earned' : '') +
+      '">' +
+      rankBadge({ rankIndex: index, filledStars: filledStars, size: 'medium', decorative: true }) +
+      '<div><div class="setting-title">' +
+      escapeHtml(Forja.rankByIndex(index).name) +
+      '</div><div class="small">a partir do nível ' +
+      Forja.rankStartLevel(index) +
+      status +
+      (isCurrent
+        ? '<span class="screen-reader-only">, ' + filledStars + ' de ' + Forja.STARS_PER_RANK + ' estrelas</span>'
+        : '') +
+      '</div></div></li>'
+    );
+  }
+
   function rankListCard() {
-    var items = '';
-    for (var index = 0; index < Forja.RANK_COUNT; index++) {
-      items +=
-        '<li class="about-rank">' +
-        rankBadge({ rankIndex: index, filledStars: 0, size: 'medium', decorative: true }) +
-        '<div><div class="setting-title">' +
-        escapeHtml(Forja.rankByIndex(index).name) +
-        '</div><div class="small">a partir do nível ' +
-        Forja.rankStartLevel(index) +
-        '</div></div></li>';
-    }
+    var current = Forja.rankInfo(Forja.levelInfo(totalNow()).level),
+      items = '';
+    for (var index = 0; index < Forja.RANK_COUNT; index++) items += rankListItem(index, current);
     return aboutCard(
       'ranks',
       'Patentes e estrelas',
