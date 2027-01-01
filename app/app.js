@@ -39,6 +39,7 @@
   var viewAbout = window.ForjaScreens.viewAbout;
   var ONBOARDING_STEP_COUNT = window.ForjaScreens.ONBOARDING_STEP_COUNT;
   var viewOnboarding = window.ForjaScreens.viewOnboarding;
+  var refreshOnboardingPreview = window.ForjaScreens.refreshOnboardingPreview;
   var createDraft = window.ForjaScreens.createDraft;
   var collectDraft = window.ForjaScreens.collectDraft;
   var resetStep = window.ForjaScreens.resetStep;
@@ -592,6 +593,13 @@
     render();
   }
   /* ---------- ações ---------- */
+  /* Primeiro uso: o resumo da meta e o mapa da semana acompanham o que é preenchido. */
+  ['input', 'change'].forEach(function (eventName) {
+    document.addEventListener(eventName, function (event) {
+      if (context.onboarding && context.onboarding.draft && event.target.closest('[data-draft]'))
+        refreshOnboardingPreview(context.onboarding.draft, context.root);
+    });
+  });
   /* Blocos recolhíveis (<details>) abrem e fecham animando a altura. */
   document.addEventListener('click', function (event) {
     var summary = event.target.closest('summary');
