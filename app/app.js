@@ -423,6 +423,10 @@
   }
   function popText(text) {
     announce(text);
+    /* um aviso por vez: o novo substitui o anterior */
+    queryAllElements('.pop').forEach(function (previous) {
+      previous.remove();
+    });
     var element = document.createElement('div');
     element.className = 'pop';
     element.setAttribute('aria-hidden', 'true');
@@ -434,10 +438,13 @@
   }
   function showLevelUp(level, levelBefore) {
     var rank = Forja.rankInfo(level),
-      isNewRank = rank.index > Forja.rankInfo(levelBefore).index,
+      rankBefore = Forja.rankInfo(levelBefore),
+      isNewRank = rank.index > rankBefore.index,
+      isNewStar = rank.filledStars > rankBefore.filledStars,
       userName = context.appState.settings.name,
       overlay = document.createElement('div');
-    overlay.className = 'level-up';
+    overlay.className =
+      'level-up' + (isNewRank ? ' is-new-rank' : '') + (isNewRank || isNewStar ? ' has-new-badge' : '');
     overlay.innerHTML =
       '<div class="level-up-box" role="alertdialog" aria-label="Novo nível"><div class="caption" style="color:var(--ink)">SUBIU DE NÍVEL</div><div class="level-up-title">NÍVEL ' +
       level +
@@ -479,6 +486,7 @@
   }
   function closeLevelUp(button) {
     var overlay = button.closest('.level-up');
+    var hasNewBadge = !!overlay && overlay.classList.contains('has-new-badge');
     if (overlay) {
       leaveWithGhost(overlay);
       overlay.remove();
@@ -487,6 +495,7 @@
     var selector = levelUpOpenerSelector;
     levelUpOpenerSelector = null;
     restoreFocus(selector);
+    if (hasNewBadge) restartAnimation(queryElement('.compact-header-rank', context.mini), 'stamp');
   }
   /* Dias passados guardam o retrato das metas da época; hoje e o futuro sempre usam as metas atuais. */
   function stampDate(isoDate) {
@@ -560,6 +569,11 @@
   });
   var actions = {
     nav: function (element) {
+      /* já na Sobre: só volta ao topo; redesenhar fecharia os cartões que a pessoa abriu */
+      if (context.view === 'sobre' && element.dataset.view === 'sobre') {
+        window.scrollTo(0, 0);
+        return;
+      }
       if (context.view !== element.dataset.view) navigationKind = 'tab';
       context.view = element.dataset.view;
       context.backupShown = null;

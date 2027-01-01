@@ -2358,3 +2358,27 @@ summary:active,
     transform: translate(-50%, 0);
   }
 }
+
+/* ---------- movimento: patente nova (até 850 ms, "Continuar" já utilizável) ---------- */
+.level-up.is-new-rank:not(.is-leaving) .rank-icon {
+  animation: rank-stamp var(--motion-ceremony) var(--motion-ease-stamp) 150ms both;
+}
+.level-up.is-new-rank:not(.is-leaving) .level-up-new-rank {
+  animation: rank-stamp 250ms var(--motion-ease-stamp) 600ms both;
+}
+@keyframes rank-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.8) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* com movimento reduzido o "+XP" continua visível, parado */
+@media (prefers-reduced-motion: reduce) {
+  .pop {
+    opacity: 1;
+  }
+}
