@@ -14,6 +14,7 @@
 - Corrida: voltar uma semana do programa após 14 dias sem correr.
 
 ## Conhecidos e aceitos
+- Depois de rolar a tela, nada indica a data em edição: a faixa "Editando dia anterior" sai junto com o topo e o cabeçalho `#mini` não mostra a data.
 - Texto "0 de 0" quando todos os hábitos estão desligados; "Dia de descanso" pouco específico.
 - Resumo do Plano mostra "+N" sem detalhar.
 - Feedback visual do sheet de lembretes é discreto.

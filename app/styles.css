@@ -354,3 +354,7 @@ details.nums summary{min-height:44px;display:flex;align-items:center;font-family
 /* X de fechar: gruda no topo do sheet sem ocupar linha própria */
 .sheet .sheetx{position:sticky;top:0;z-index:2;flex:none;align-self:flex-end;margin-bottom:calc(-44px - var(--sp4))}
 #sheet-title{padding-right:52px;min-height:28px}
+/* dia passado em destaque */
+.datebar.past{background:var(--yellow-l);border:2px solid var(--ink);border-radius:4px;padding:var(--sp2)}
+.past-tag{font-size:15px;color:var(--red-d)}
+.datebar.past .btn{margin:var(--sp1) auto 0;padding:0 var(--sp2)}

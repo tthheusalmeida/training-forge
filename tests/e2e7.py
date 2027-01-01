@@ -269,6 +269,23 @@ with sync_playwright() as p:
     chk(pg.eval_on_selector('.screen .card .h2', 'e=>e.textContent') == '<b>Novo</b>' and '<i>x</i>' in pg.inner_text('.screen .card >> nth=0'), 'D10.3 treino renomeado aparece, com escape')
     ctx.close()
 
+    # ---- D5: dia passado ----
+    def contrast(pg, sel):
+        return pg.eval_on_selector(sel, """e=>{function rgb(s){return s.match(/[\\d.]+/g).slice(0,3).map(Number)}function L(c){var a=c.map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return .2126*a[0]+.7152*a[1]+.0722*a[2]}
+          var b=e;while(b&&getComputedStyle(b).backgroundColor==='rgba(0, 0, 0, 0)')b=b.parentElement;var x=L(rgb(getComputedStyle(e).color)),y=L(rgb(getComputedStyle(b).backgroundColor));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}""")
+    for vp in ((390, 844), (320, 640)):
+        ctx, pg = mk(vp=vp); tab(pg, 0)
+        chk(pg.locator('.datebar.past').count() == 0 and pg.locator('.past-tag').count() == 0, 'D5 hoje sem faixa')
+        pg.click('[data-a=day][data-d="-1"]'); wait(pg, 700)
+        bt = pg.locator('.datebar.past .btn'); bb = bt.bounding_box()
+        chk('EDITANDO DIA ANTERIOR' in pg.inner_text('.datebar').upper() and bb['height'] >= 44, 'D5 %d faixa e botão >= 44 px' % vp[0])
+        cs = [contrast(pg, s) for s in ('.past-tag', '.datebar .small', '.datebar .d', '.datebar .btn')]
+        chk(min(cs) >= 4.5, 'D5 %d contraste %s' % (vp[0], ['%.1f' % c for c in cs]))
+        chk(pg.evaluate('document.documentElement.scrollWidth<=%d' % vp[0]) and bt.evaluate('e=>e.scrollWidth<=e.clientWidth') and bb['height'] <= 52, 'D5 %d sem quebra' % vp[0])
+        bt.click(); wait(pg); chk(pg.locator('.datebar.past').count() == 0 and 'HOJE' in pg.inner_text('.datebar').upper(), 'D5 %d volta para hoje' % vp[0])
+        chk(pg.eval_on_selector('#mini', 'e=>e.textContent.indexOf("Editando")<0'), 'D5 mini sem mudança')
+        ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
