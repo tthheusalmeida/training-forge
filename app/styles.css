@@ -361,3 +361,5 @@ details.nums summary{min-height:44px;display:flex;align-items:center;font-family
 /* atalho para os hábitos: área de toque de 44 px sem alterar a linha */
 .hlink{color:var(--red-d);font-weight:700;white-space:nowrap;padding:27px 4px 3px}
 .datebar.past .btn{position:relative}
+/* veredito do Resumo em caixa normal */
+.verdict:not(.sm){text-transform:none;font-size:19px}

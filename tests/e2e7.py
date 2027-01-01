@@ -306,6 +306,14 @@ with sync_playwright() as p:
         chk(pg.locator('.hlink').count() == 0, 'P9 %d oculto sem hábitos' % vp[0])
         ctx.close()
 
+    # ---- D8: veredito em caixa normal ----
+    ctx, pg = mk(vp=(320, 640)); demo(pg); tab(pg, 1); pg.click('[data-a=ptab2][data-k=resumo]'); wait(pg, 900)
+    v = pg.eval_on_selector('.verdict:not(.sm)', 'e=>{var c=getComputedStyle(e);return [c.textTransform,c.fontSize,Math.round(e.getBoundingClientRect().height/parseFloat(c.lineHeight))]}')
+    chk(v[0] == 'none' and v[1] == '19px' and v[2] <= 4, 'D8 Resumo em caixa normal, %s linhas a 320 px' % v[2])
+    pg.click('[data-a=ptab2][data-k=rotina]'); wait(pg, 900)
+    chk(pg.eval_on_selector('.verdict.sm', 'e=>{var c=getComputedStyle(e);return c.textTransform+c.fontSize}') == 'uppercase19px', 'D8 veredito da Rotina inalterado')
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
