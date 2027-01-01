@@ -338,3 +338,6 @@ details.nums summary{min-height:44px;display:flex;align-items:center;font-family
 .legend .hc{display:inline-block;width:14px;height:14px;border:1px solid var(--ink);border-radius:2px}
 .legend .hc.l0{background:transparent;border-color:var(--line)}.legend .hc.l1{background:var(--yellow-l)}.legend .hc.l2{background:var(--yellow)}.legend .hc.l3{background:var(--gold)}.legend .hc.l4{background:var(--red)}
 .ba td{white-space:nowrap}
+
+/* ---- rodada de melhorias 1 (somente adições) ---- */
+.pbody{display:flex;flex-direction:column;gap:var(--sp4)}

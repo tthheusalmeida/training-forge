@@ -102,6 +102,14 @@ with sync_playwright() as p:
     ctx.close()
     ctx, pg = mk(); demo(pg); tab(pg, 0); chk(pg.locator('.notebox.bkp').count() == 0, 'P2 nunca no exemplo'); ctx.close()
 
+    # ---- D1: 16 px entre cartões ----
+    ctx, pg = mk(); demo(pg); tab(pg, 1)
+    for k in ('resumo', 'corpo', 'forca', 'rotina'):
+        pg.click('[data-a=ptab2][data-k=%s]' % k); wait(pg, 700)
+        gaps = pg.evaluate("(function(){var c=[].slice.call(document.querySelector('.pbody').children),o=[];for(var i=1;i<c.length;i++)o.push(c[i].offsetTop-c[i-1].offsetTop-c[i-1].offsetHeight);return o})()")
+        chk(all(g == 16 for g in gaps), 'D1 %s: 16 px entre cartões %s' % (k, gaps))
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
