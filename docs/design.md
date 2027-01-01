@@ -30,7 +30,7 @@ Fontes locais (woff2): **Anton** (títulos grandes), **Barlow Condensed** (rótu
 - **Folhas**: cabeçalho fixo e opaco com um X de 44 px ("Fechar") e nada tocável ao lado.
 - **Sobre**: cartões recolhíveis (`details`), alvo de 44 px.
 - **Primeiro uso**: sem cabeçalho nem barra de abas; botões no fluxo da página (o teclado não os cobre). Barra de 4 segmentos (feitos turquesa, atual vermelho), quadro por passo com título, mapa da semana e um cartão por hábito.
-- **Logo e ícones**: saem de `design/logo-original.png` com `python tools/make-icons.py` (precisa do Pillow). A abertura (`index.html`, `components/splash.js`) usa um redesenho do logo em SVG, para animar explosão, bigorna, chama e faíscas separadamente; é a única animação contínua (a chama) e dura só enquanto a abertura está na tela. Trocar o logo exige refazer esse SVG.
+- **Logo e ícones**: saem de `design/logo-original.png` com `python tools/make-icons.py` (precisa do Pillow). A abertura (`index.html`, `components/splash.js`) usa um redesenho do logo em SVG, para animar explosão, bigorna, martelo, chama e faíscas separadamente. Entra e sai só com movimento (sem transparência): impacto, tremor, carimbo das letras e três faixas diagonais na saída. A chama é a única animação contínua e dura só enquanto a abertura está na tela. A tela de escolha cabe inteira, sem rolagem: o logo ocupa o espaço que sobra. Trocar o logo exige refazer esse SVG.
 - **Hoje**: dia passado mostra a faixa "Editando dia anterior"; a linha do XP tem o atalho "Hábitos N/M"; avisos usam `.note-box`.
 - **Toque**: quando o desenho é menor que 44 px, só a área clicável é ampliada.
 

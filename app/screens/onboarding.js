@@ -358,7 +358,7 @@
       );
     }
     return (
-      '<div class="screen onboarding"><h1 id="onboarding-title" class="onboarding-title" tabindex="-1">Bem-vindo à Forja</h1>' +
+      '<div class="screen onboarding is-choice"><h1 id="onboarding-title" class="onboarding-title" tabindex="-1">Bem-vindo à Forja</h1>' +
       '<img class="onboarding-hero" src="logo.png" alt="" width="480" height="474" decoding="sync">' +
       '<p class="onboarding-tagline">Seu treino vira progresso.</p>' +
       option('example', 'swords', 'Começar com o treino de exemplo', 'Treinos prontos, sem histórico', [

@@ -2,9 +2,9 @@
    Aparece uma vez por abertura do app: recargas automáticas (atualização, outra aba) não repetem. */
 (function () {
   'use strict';
-  var VISIBLE_TIME = 1700;
+  var VISIBLE_TIME = 2300;
   var VISIBLE_TIME_REDUCED = 500;
-  var LEAVE_TIME = 400;
+  var LEAVE_TIME = 750;
   var SHOWN_KEY = 'forja.splash';
 
   var splash = document.getElementById('splash');

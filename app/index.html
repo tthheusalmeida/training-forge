@@ -20,48 +20,77 @@
   </head>
   <body>
     <div id="splash" class="splash" aria-hidden="true">
-      <svg class="splash-logo" viewBox="0 0 1024 1024" aria-hidden="true">
-        <path
-          class="splash-burst"
-          d="M512 50 573 208 671 127 686 252 857 166 773 337 870 364 820 450 977 512 819 573 913 679 773 687 840 840 687 770 665 855 512 800 360 855 338 769 183 840 237 727 110 678 204 573 51 511 204 450 128 353 251 337 167 166 338 252 363 150 450 208Z"
-        />
-        <g class="splash-anvil">
+      <div class="splash-layer is-ink"></div>
+      <div class="splash-layer is-red"></div>
+      <div class="splash-layer is-paper"></div>
+      <div class="splash-stage">
+        <svg class="splash-logo" viewBox="0 0 1024 1024" aria-hidden="true">
           <path
-            class="splash-anvil-body"
-            d="M187 652 322 633 328 618 343 615 345 605 415 594 657 558 781 595Q788 600 785 610L783 638Q780 646 766 650C700 665 645 705 637 760C635 800 672 828 713 845Q724 850 724 862L723 893Q722 899 715 901L657 916C600 905 548 915 531 949L461 972Q452 975 445 970L315 901Q308 897 308 890V862Q310 854 320 852L370 842C393 826 397 798 389 767C315 765 243 732 191 678Q178 662 187 652Z"
+            class="splash-burst"
+            d="M512 50 573 208 671 127 686 252 857 166 773 337 870 364 820 450 977 512 819 573 913 679 773 687 840 840 687 770 665 855 512 800 360 855 338 769 183 840 237 727 110 678 204 573 51 511 204 450 128 353 251 337 167 166 338 252 363 150 450 208Z"
           />
-          <path class="splash-anvil-top" d="M345 608 657 561 778 598 458 657Z" />
-          <path class="splash-anvil-top" d="M191 658 340 640Q395 665 401 697C330 702 240 683 191 658Z" />
-          <path class="splash-anvil-shade" d="M191 668C245 695 330 712 401 705L396 765C315 763 238 727 191 668Z" />
+          <g class="splash-anvil">
+            <path
+              class="splash-anvil-body"
+              d="M187 652 322 633 328 618 343 615 345 605 415 594 657 558 781 595Q788 600 785 610L783 638Q780 646 766 650C700 665 645 705 637 760C635 800 672 828 713 845Q724 850 724 862L723 893Q722 899 715 901L657 916C600 905 548 915 531 949L461 972Q452 975 445 970L315 901Q308 897 308 890V862Q310 854 320 852L370 842C393 826 397 798 389 767C315 765 243 732 191 678Q178 662 187 652Z"
+            />
+            <path class="splash-anvil-top" d="M345 608 657 561 778 598 458 657Z" />
+            <path class="splash-anvil-top" d="M191 658 340 640Q395 665 401 697C330 702 240 683 191 658Z" />
+            <path class="splash-anvil-shade" d="M191 668C245 695 330 712 401 705L396 765C315 763 238 727 191 668Z" />
+            <path
+              class="splash-anvil-line"
+              d="M458 657 778 598M458 657 455 785M343 625 458 668M333 632Q400 660 401 700L394 765M315 858 445 930 524 905M445 930V968M655 882 716 866M655 882 657 913M389 767Q440 770 470 805C497 840 485 890 450 925M524 905Q522 870 560 845M600 840Q640 850 655 882"
+            />
+          </g>
+          <g class="splash-flame">
+            <path
+              class="splash-flame-outer"
+              d="M532 209C515 240 515 270 550 303C590 345 607 385 602 425Q600 442 596 450C617 446 628 420 628 382C655 415 665 455 662 505C657 575 595 617 512 617C430 617 367 565 367 492C367 450 385 428 400 405C420 373 428 350 415 330C442 340 457 372 452 412C474 410 484 385 478 348C467 290 470 250 532 209Z"
+            />
+            <path
+              class="splash-flame-inner"
+              d="M520 397C555 430 560 470 552 518C566 511 575 500 579 490C592 515 592 545 585 562C573 595 545 607 512 607C462 607 432 575 432 535C432 505 445 485 458 470C455 495 462 508 475 517C468 480 528 462 520 397Z"
+            />
+          </g>
           <path
-            class="splash-anvil-line"
-            d="M458 657 778 598M458 657 455 785M343 625 458 668M333 632Q400 660 401 700L394 765M315 858 445 930 524 905M445 930V968M655 882 716 866M655 882 657 913M389 767Q440 770 470 805C497 840 485 890 450 925M524 905Q522 870 560 845M600 840Q640 850 655 882"
-          />
-        </g>
-        <g class="splash-flame">
-          <path
-            class="splash-flame-outer"
-            d="M532 209C515 240 515 270 550 303C590 345 607 385 602 425Q600 442 596 450C617 446 628 420 628 382C655 415 665 455 662 505C657 575 595 617 512 617C430 617 367 565 367 492C367 450 385 428 400 405C420 373 428 350 415 330C442 340 457 372 452 412C474 410 484 385 478 348C467 290 470 250 532 209Z"
+            class="splash-spark is-first"
+            d="M323 348Q331 388 364 397Q331 407 323 448Q314 407 282 397Q314 388 323 348Z"
           />
           <path
-            class="splash-flame-inner"
-            d="M520 397C555 430 560 470 552 518C566 511 575 500 579 490C592 515 592 545 585 562C573 595 545 607 512 607C462 607 432 575 432 535C432 505 445 485 458 470C455 495 462 508 475 517C468 480 528 462 520 397Z"
+            class="splash-spark is-second"
+            d="M633 264Q639 296 665 303Q639 310 633 342Q626 310 600 303Q626 296 633 264Z"
           />
-        </g>
-        <path
-          class="splash-spark is-first"
-          d="M323 348Q331 388 364 397Q331 407 323 448Q314 407 282 397Q314 388 323 348Z"
-        />
-        <path
-          class="splash-spark is-second"
-          d="M633 264Q639 296 665 303Q639 310 633 342Q626 310 600 303Q626 296 633 264Z"
-        />
-        <path
-          class="splash-spark is-third"
-          d="M719 469Q724 495 745 501Q724 507 719 534Q713 507 692 501Q713 495 719 469Z"
-        />
-      </svg>
-      <p class="splash-name">FORJA</p>
+          <path
+            class="splash-spark is-third"
+            d="M719 469Q724 495 745 501Q724 507 719 534Q713 507 692 501Q713 495 719 469Z"
+          />
+          <ellipse class="splash-shockwave" cx="512" cy="930" rx="330" ry="70" />
+          <g class="splash-strike is-first">
+            <path pathLength="1" d="M430 590 250 560" />
+            <path pathLength="1" d="M440 560 300 430" />
+            <path pathLength="1" d="M480 545 420 370" />
+            <path pathLength="1" d="M545 545 610 370" />
+            <path pathLength="1" d="M585 560 730 440" />
+            <path pathLength="1" d="M595 590 780 570" />
+          </g>
+          <g class="splash-strike is-second">
+            <path pathLength="1" d="M430 590 250 560" />
+            <path pathLength="1" d="M440 560 300 430" />
+            <path pathLength="1" d="M480 545 420 370" />
+            <path pathLength="1" d="M545 545 610 370" />
+            <path pathLength="1" d="M585 560 730 440" />
+            <path pathLength="1" d="M595 590 780 570" />
+          </g>
+          <g class="splash-hammer">
+            <path class="splash-hammer-handle" d="M540 508 900 352Q925 345 934 366Q942 390 920 400L562 560Z" />
+            <path
+              class="splash-hammer-head"
+              d="M440 440 545 405 625 595 520 635Q500 640 492 622L425 465Q420 448 440 440Z"
+            />
+          </g>
+        </svg>
+        <p class="splash-name"><span>F</span><span>O</span><span>R</span><span>J</span><span>A</span></p>
+      </div>
     </div>
     <script src="components/splash.js"></script>
     <div id="app"></div>

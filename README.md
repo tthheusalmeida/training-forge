@@ -3,7 +3,7 @@
 App de treino gamificado (PWA) para acompanhar séries, cargas, corridas, atividades (luta, natação, o que você fizer), hábitos e peso, com XP, nível, patente, sequência, projeção para a meta e evolução histórica. Tema mangá colorido. Dados só no aparelho.
 
 ## O que o app faz
-- **Abertura:** ao abrir o app, o logo (bigorna e chama) se monta com animação; um toque pula. Não repete nas recargas automáticas e respeita **reduzir movimento**.
+- **Abertura:** ao abrir o app, uma cena de forja (a bigorna cai, o martelo bate, a chama acende) termina com faixas diagonais que abrem o app; um toque pula. Não repete nas recargas automáticas e respeita **reduzir movimento**.
 - **Primeiro uso:** você escolhe **começar com o treino de exemplo** (treinos A/B/C, corrida e luta, sem histórico) ou **começar do zero** (tudo em branco). Um passo a passo de 4 telas (você, meta, semana, hábitos) preenche nome, peso, metas e agenda; tudo é opcional. Cada passo tem barra de progresso e quadro próprio, a meta mostra um resumo ao vivo, a semana tem um mapa dos 7 dias e cada hábito é um cartão com ícone. Também dá para importar um backup.
 - **Hoje:** treino do dia, corrida, atividades, hábitos e peso, com um toque.
 - **Progresso:** resumo, corpo, força e rotina.
