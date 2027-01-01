@@ -338,3 +338,32 @@ details.nums summary{min-height:44px;display:flex;align-items:center;font-family
 .legend .hc{display:inline-block;width:14px;height:14px;border:1px solid var(--ink);border-radius:2px}
 .legend .hc.l0{background:transparent;border-color:var(--line)}.legend .hc.l1{background:var(--yellow-l)}.legend .hc.l2{background:var(--yellow)}.legend .hc.l3{background:var(--gold)}.legend .hc.l4{background:var(--red)}
 .ba td{white-space:nowrap}
+
+/* ---- rodada de melhorias 1 (somente adições) ---- */
+.pbody{display:flex;flex-direction:column;gap:var(--sp4)}
+/* alvos de toque de 44 px sem mudar o desenho */
+.switch::after{content:"";position:absolute;top:-8px;bottom:-8px;left:-2px;right:-2px}
+.tip{padding-bottom:2px}
+.tip a{position:relative;padding-bottom:28px}
+.exh{position:relative}   /* o cabeçalho seguinte fica por cima da área do link */
+/* telas estreitas (320 px): sem cortes nem pontos ovais */
+.dots10{align-items:center}
+.dot{flex:1 1 0;min-width:0;min-height:0;max-width:26px;height:auto;aspect-ratio:1}
+.dot svg{max-width:80%;height:auto}
+@media (max-width:340px){.hbody .v{white-space:normal}.hrow{grid-template-columns:minmax(0,1fr) 88px}.dots10{gap:4px}}
+/* cabeçalho fixo e opaco do sheet, com o X dentro: nada tocável fica ao lado nem por baixo */
+.sheet{padding-top:0;scroll-padding-top:64px}
+.sheethead{position:sticky;top:0;z-index:2;flex:none;display:flex;justify-content:flex-end;margin:0 calc(-1 * var(--sp4)) calc(-1 * var(--sp2));padding:var(--sp2) var(--sp4) 6px;background:var(--card);border-radius:10px 10px 0 0}
+.sheet .sheethead .grab{position:absolute;left:50%;top:var(--sp3);margin:0 0 0 -24px}
+/* dia passado em destaque */
+.datebar.past{background:var(--yellow-l);border:2px solid var(--ink);border-radius:4px;padding:var(--sp2)}
+.past-tag{font-size:15px;color:var(--red-d)}
+.datebar.past .btn{margin:var(--sp1) auto 0;padding:0 var(--sp2)}
+/* atalho para os hábitos: área de toque de 44 px sem alterar a linha */
+.hlink{color:var(--red-d);font-weight:700;white-space:nowrap;padding:27px 4px 3px}
+.datebar.past .btn{position:relative}
+/* veredito do Resumo em caixa normal */
+.verdict:not(.sm){text-transform:none;font-size:19px}
+/* cabeçalho global tocável, com o mesmo desenho */
+button.mini-in{width:100%;margin:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
+button.mini-in:focus-visible{outline-offset:-4px}

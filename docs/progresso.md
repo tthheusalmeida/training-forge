@@ -4,10 +4,10 @@ Tela `viewProgresso` em `app/app.js`; dados de `F.history` em `app/core.js`.
 
 ## Estrutura
 A aba abre em **Resumo** e tem quatro seções (`progTab`: `resumo`, `corpo`, `forca`, `rotina`), no mesmo controle segmentado `.seg`.
-- **Resumo**: frase de veredito + até 3 destaques (▲/▼ em texto, não só cor) + "Antes × agora". Cabe nos primeiros ~844 px sem rolar.
-- **Corpo**: peso em largura total com datas d/m, meta e projeção; trechos sem medição há mais de 14 dias tracejados; gordura e cintura como séries com marcadores próprios (círculo, quadrado, triângulo).
+- **Resumo**: frase de veredito + até 3 destaques (▲/▼ em texto, não só cor) + "Antes × agora". Cabe nos primeiros ~844 px sem rolar. O veredito aparece em caixa normal (o da Rotina, `.verdict.sm`, segue em caixa alta).
+- **Corpo**: peso em largura total com datas d/m, meta e projeção; trechos sem medição há mais de 14 dias tracejados; gordura e cintura como séries com marcadores próprios (círculo, quadrado, triângulo). No peso com mais de 12 pontos, só o primeiro e o último têm raio 5; os demais, 2,5.
 - **Força**: todos os exercícios já treinados, com sparkline, melhor marca, variação no período e "PR". Toque abre sheet `exhist` com gráfico e tabela de sessões. Métrica = carga de trabalho (kg), repetições (peso corporal) ou segundos.
-- **Rotina**: aderência semanal contando treinos **completos** com parcial visível ("3 de 4 completos (+1 parcial)"), mapa de dias (até 26 semanas, cor = XP do dia), corrida, banhos gelados, XP por semana e por dia, e "Ver histórico completo".
+- **Rotina**: aderência semanal contando treinos **completos** com parcial visível ("3 de 4 completos (+1 parcial)"), mapa de dias (até 26 semanas, cor = XP do dia), corrida, banhos gelados, XP por semana e por dia, e "Ver histórico completo" (botão secundário, oculto sem registros). Os cartões de cada seção têm 16 px entre si (`.pbody`).
 - Período nas três últimas: **4 semanas • 3 meses • Tudo** (`progPer`; padrão `F.defaultPeriod`: Tudo se houver até 90 dias de dados, senão 3 meses). Aba e período ficam só em memória; nada novo no `localStorage`.
 
 ## Núcleo (`core.js`)

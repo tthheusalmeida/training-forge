@@ -22,7 +22,7 @@
   function dayLabel(d) { var p = F.parse(d); return DOW[p.getDay()] + ', ' + p.getDate() + ' de ' + MON[p.getMonth()]; }
   function shortDate(d) { var p = F.parse(d); return p.getDate() + '/' + (p.getMonth() + 1); }
 
-  var KEY_CORRUPT = KEY + '.corrupt', KEY_PREV = KEY + '.prev', KEY_PREV_AT = KEY + '.prevAt', KEY_BKP = KEY + '.lastBackup';
+  var KEY_CORRUPT = KEY + '.corrupt', KEY_PREV = KEY + '.prev', KEY_PREV_AT = KEY + '.prevAt', KEY_BKP = KEY + '.lastBackup', KEY_REAL = KEY + '.real', KEY_SNOOZE = KEY + '.bkpSnooze';   // .real: dados de antes do exemplo
   var memoryOnly = false, corrupt = false, dirty = false, persisted = null, S;
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -56,8 +56,14 @@
   /* Cópia de segurança de uma geração, antes de importar, carregar exemplo, apagar ou restaurar. */
   function hasData(st) { return Object.keys(st.logs).length > 0 || st.weights.length > 0; }
   function snapshotPrev() {
-    if (memoryOnly || !hasData(S)) return true;
-    if (!lsSet(KEY_PREV, JSON.stringify(S))) return false;
+    if (memoryOnly) return true;
+    var text = null;
+    if (S.settings.demo) {   // o exemplo nunca vira cópia: guarda os dados reais de antes dele
+      var real = lsGet(KEY_REAL);
+      try { if (real && hasData(JSON.parse(real))) text = real; } catch (e) { }
+    } else if (hasData(S)) text = JSON.stringify(S);
+    if (text === null) return true;
+    if (!lsSet(KEY_PREV, text)) return false;
     lsSet(KEY_PREV_AT, today());
     return true;
   }
@@ -202,7 +208,7 @@
   }
   function runCard(swap) {
     var l = S.logs[date] || {}, r = l.run || {};
-    return '<div class="card"><div class="row" style="align-items:flex-start;gap:8px">' + ic('flame', 22) + '<h2 class="h2 grow">Corrida do dia • semana ' + F.runWeek(S, date) + '</h2></div>' + timeLine('run') +
+    return '<div class="card"><div class="row" style="align-items:flex-start;gap:8px">' + ic('flame', 22) + '<h2 class="h2 grow">Corrida do dia • semana\u00a0' + F.runWeek(S, date) + '</h2></div>' + timeLine('run') +
       '<p style="margin:12px 0;font-size:17px;line-height:1.4">' + esc(F.runText(S, date)) + '</p>' +
       '<div class="grid2" style="margin-bottom:12px"><div class="field"><label for="runmin">Minutos</label><input id="runmin" data-f="runmin" inputmode="decimal" value="' + (r.min || '') + '" placeholder="30"></div><div class="field"><label for="runkm">Quilômetros</label><input id="runkm" data-f="runkm" inputmode="decimal" value="' + (r.km ? String(r.km).replace('.', ',') : '') + '" placeholder="opcional"></div></div>' +
       '<button class="btn ' + (r.done ? 'yellow' : '') + '" data-a="runDone">' + (r.done ? ic('check', 20, INK, 3) + 'Corrida concluída +' + F.XP.run + ' XP' : 'Concluir corrida +' + F.XP.run + ' XP') + '</button>' + (swap || '') + '</div>';
@@ -217,12 +223,18 @@
     var swap = '<button class="btn ghost sm" data-a="sheet" data-t="wk" style="margin-top:12px">Trocar treino do dia</button>';
     if (key && S.plan[key] && key !== 'R') {
       var w = S.plan[key];
-      var h = '<div class="card"><div class="row" style="gap:8px;align-items:flex-start">' + ic('swords', 22) + '<h2 class="h2 grow">Treino do dia: ' + esc(w.sub) + ' (' + key + ')</h2></div>' + timeLine('train');
+      var h = '<div class="card"><div class="row" style="gap:8px;align-items:flex-start">' + ic('swords', 22) + '<div class="grow"><h2 class="h2">' + esc(w.name) + '</h2><div class="small">' + esc(w.sub) + '</div></div></div>' + timeLine('train');
       var dn = F.doneSetsOfPlan(S, date, key), tot = F.plannedSets(S, key);
       h += '<div class="row between small" style="margin:8px 0 12px"><span>' + dn + ' de ' + tot + ' séries</span><span>' + (bd.complete ? 'Treino completo: +' + F.XP.workout + ' XP' : 'Completar: +' + F.XP.workout + ' XP') + '</span></div><div class="bar sm" style="margin-bottom:12px"><i data-bk="wk" class="' + (dn ? '' : 'z') + '" style="width:' + (tot ? dn / tot * 100 : 0).toFixed(0) + '%"></i></div>';
       var firstOpen = null;
       w.ex.forEach(function (e) { if (firstOpen === null && F.exerciseToday(S, e, date).done < e.sets) firstOpen = e.id; });
-      w.ex.forEach(function (e) { if (openOv[date + e.id] === undefined && e.id === firstOpen) openOv[date + e.id] = true; h += exBlock(e, key); });
+      var first = w.ex.filter(function (e) { return e.id === firstOpen; })[0];
+      w.ex.forEach(function (e) {
+        /* o próximo exercício abre junto com o par do superset; o que foi fechado à mão fica fechado */
+        var pair = first && first.g && e.g === first.g && F.exerciseToday(S, e, date).done < e.sets;
+        if (openOv[date + e.id] === undefined && (e.id === firstOpen || pair)) openOv[date + e.id] = true;
+        h += exBlock(e, key);
+      });
       h += '<div class="small" style="margin-top:8px">Toque numa série para marcar. Toque numa série feita para ajustar repetições e carga.</div>' + swap + '</div>';
       return h + extra;
     }
@@ -245,7 +257,7 @@
       return '<div class="hrow' + (o.done ? ' done' : '') + '" data-k="' + o.k + '">' +
         (o.tap ? '<button class="hmain" data-a="sheet" data-t="' + o.tap + '" data-k="' + o.k + '" aria-label="Ajustar ' + o.name + '">' + main + '</button>' : '<div class="hmain">' + main + '</div>') + btn(o) + '</div>';
     }
-    var html = '<div class="card"><h2 class="h2" style="margin-bottom:4px">Hábitos do dia</h2>';
+    var html = '<div class="card" id="habitos"><h2 class="h2" style="margin-bottom:4px">Hábitos do dia</h2>';
     function num1(v, t) { return Math.min(100, v / t * 100); }
     var d = function (k) { return F.habitDone(S, date, k); };
     var keys = F.habitKeys(S);
@@ -272,11 +284,27 @@
     return html;
   }
 
+  /* Decidido ao entrar em Hoje: aparecer ou sumir no redesenho de um toque moveria o alvo sob o dedo. */
+  var bkpShow = null;
+  function backupNotice(map) {
+    var last = lsGet(KEY_BKP);
+    if (bkpShow === null) bkpShow = F.backupDue(S, today(), last, lsGet(KEY_SNOOZE), map);
+    if (!bkpShow || S.settings.demo) return '';
+    return '<div class="notebox bkp">Seus registros só existem neste aparelho. ' + (last ? 'Último backup em ' + shortDate(last) + '/' + last.slice(0, 4) + '.' : 'Você ainda não exportou um backup.') +
+      '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm grow" data-a="export">Exportar agora</button><button class="btn ghost sm grow" data-a="bkpSnooze">Lembrar em 7 dias</button></div></div>';
+  }
+
+  function habitsLink() {
+    var bd = F.dayBreakdown(S, date);
+    return bd.habitTotal ? ' • <a href="#" class="hlink" data-a="goHabits">Hábitos ' + bd.habits.length + '/' + bd.habitTotal + '</a>' : '';
+  }
+
   function viewHoje() {
     var map = F.xpMap(S), isToday = date === today();
     var h = '<div class="screen">';
-    h += '<div class="datebar"><button class="iconbtn" data-a="day" data-d="-1" aria-label="Dia anterior">' + ic('left', 22) + '</button><div class="d">' + (isToday ? 'Hoje • ' : '') + dayLabel(date) + '<div class="small" style="font-family:var(--body);text-transform:none;font-weight:400">+' + num(F.dayBreakdown(S, date).total, 0) + ' XP no dia' + (isToday ? '' : ' • <a href="#" data-a="goToday" style="color:var(--red-d);font-weight:700">voltar para hoje</a>') + '</div></div><button class="iconbtn" data-a="day" data-d="1" aria-label="Próximo dia"' + (date >= today() ? ' disabled' : '') + '>' + ic('right', 22) + '</button></div>';
-    h += workoutCard() + habitsCard();
+    h += '<div class="datebar' + (isToday ? '' : ' past') + '"><button class="iconbtn" data-a="day" data-d="-1" aria-label="Dia anterior">' + ic('left', 22) + '</button><div class="d">' + (isToday ? 'Hoje • ' : '') + dayLabel(date) + '<div class="small" style="font-family:var(--body);text-transform:none;font-weight:400">+' + num(F.dayBreakdown(S, date).total, 0) + ' XP no dia' + habitsLink() + '</div>' + (isToday ? '' : '<div class="past-tag">Editando dia anterior</div><button class="btn sm" data-a="goToday">Voltar para hoje</button>') + '</div><button class="iconbtn" data-a="day" data-d="1" aria-label="Próximo dia"' + (date >= today() ? ' disabled' : '') + '>' + ic('right', 22) + '</button></div>';
+    if (S.settings.demo) h += '<div class="notebox demo">Dados de exemplo. O que você marcar aqui não é guardado.<button class="btn ghost sm" style="margin-top:8px;width:100%" data-a="demoExit">Voltar aos meus dados</button></div>';
+    h += workoutCard() + backupNotice(map) + habitsCard();
     if (corrupt) h += '<div class="notebox" role="alert">Seus dados salvos não puderam ser lidos. Guardamos uma cópia do texto original neste aparelho (baixe em Ajustes, Seus dados). Você pode importar um backup ou começar do zero; nada é apagado até você registrar algo novo.</div>';
     if (memoryOnly) h += '<div class="notebox">Este navegador não permite guardar dados. O que você registrar vale só até fechar a página.</div>';
     return h + '</div>';
@@ -380,7 +408,12 @@
       line += '<line x1="' + X(a.d).toFixed(1) + '" y1="' + Y(a.v).toFixed(1) + '" x2="' + X(p.d).toFixed(1) + '" y2="' + Y(p.v).toFixed(1) + '" stroke="' + sr.col + '" stroke-width="3" stroke-linecap="round"' + (p.gap ? ' stroke-dasharray="3 6" data-gap' : '') + '/>';
     });
     if (o.proj) line += '<line data-proj x1="' + X(o.proj.d0).toFixed(1) + '" y1="' + Y(o.proj.v0).toFixed(1) + '" x2="' + X(o.proj.d1).toFixed(1) + '" y2="' + Y(o.proj.v1).toFixed(1) + '" stroke="' + sr.col + '" stroke-width="2.5" stroke-dasharray="3 5"/>';
-    o.pts.forEach(function (p) { line += marker(sr.shape, X(p.d), Y(p.v), sr.col, 'data-pt data-series="' + o.key + '" data-d="' + p.d + '"', o.pts.length > 40 ? 2 : o.pts.length > 12 ? 3.5 : 5); });
+    o.pts.forEach(function (p, k) {
+      var r = o.pts.length > 40 ? 2 : o.pts.length > 12 ? 3.5 : 5;
+      /* peso com muitos pontos: só o primeiro e o último em destaque, para a linha aparecer */
+      if (o.thin && o.pts.length > 12) r = k === 0 || k === o.pts.length - 1 ? 5 : 2.5;
+      line += marker(sr.shape, X(p.d), Y(p.v), sr.col, 'data-pt data-series="' + o.key + '" data-d="' + p.d + '"', r);
+    });
     var lp = o.pts[o.pts.length - 1];
     if (lp) line += '<text x="' + Math.min(W - R - 2, Math.max(L + 2, X(lp.d))).toFixed(1) + '" y="' + (Y(lp.v) - 10).toFixed(1) + '" text-anchor="' + (X(lp.d) > W - 40 ? 'end' : 'middle') + '" font-size="14" font-weight="700">' + num(lp.v, o.dec == null ? 1 : o.dec) + '</text>';
     return svgHead('chart line', W + ' ' + H, o.title, o.desc) + g + line + '</svg>';
@@ -494,7 +527,7 @@
     var dl = pts.length >= 2 ? Math.round((last.v - first.v) * 10) / 10 : null;
     var title = 'Curva de ' + sr.name.toLowerCase() + ' de ' + fmtD(H.range.from) + ' a ' + fmtD(H.range.to);
     var desc = pts.length ? pts.length + (pts.length === 1 ? ' medição' : ' medições') + ', de ' + num(first.v) + ' a ' + num(last.v) + ' ' + sr.unit + (goal != null ? ', meta ' + num(goal) + ' ' + sr.unit : '') : 'Sem medições no período';
-    var chart = pts.length ? lineChart({ key: k, pts: pts, x0: x0, x1: x1, goal: goal, proj: proj, title: title, desc: desc, dec: 1 }) : '';
+    var chart = pts.length ? lineChart({ key: k, thin: k === 'kg', pts: pts, x0: x0, x1: x1, goal: goal, proj: proj, title: title, desc: desc, dec: 1 }) : '';
     var sum = !pts.length ? 'Nenhuma medição neste período. Escolha um período maior.' : dl === null ? 'Uma medição no período: ' + num(last.v) + ' ' + sr.unit + ' em ' + fmtD(last.d) + '. Registre em outro dia para ver a curva.' :
       trend(0, dl, sr.unit) + ' no período (' + fmtD(first.d) + ' a ' + fmtD(last.d) + ')' + (k === 'kg' && b.slope !== null ? '; tendência ' + trend(0, b.slope, 'kg/sem', 2) : '') + (goal != null && last.v > goal ? '; faltam ' + num(last.v - goal) + ' ' + sr.unit : '');
     if (pts.length) h += chartBox(chart, sum, ['Data', sr.name + ' (' + sr.unit + ')'], pts.map(function (p) { return [fmtD(p.d), num(p.v)]; }));
@@ -595,7 +628,7 @@
     else if (progTab === 'forca') h += progForca(H);
     else h += progRotina(H, map);
     h += '</div>';
-    if (progTab === 'rotina') h += '<button class="btn" data-a="sheet" data-t="hist">[ Ver histórico completo → ]</button>';
+    if (progTab === 'rotina' && Object.keys(map).some(function (d) { return map[d] > 0; })) h += '<button class="btn ghost" data-a="sheet" data-t="hist">Ver histórico completo</button>';
     return h + '</div>';
   }
 
@@ -642,7 +675,7 @@
 
   /* ---------- AJUSTES ---------- */
   function viewAjustes() {
-    var st = S.settings, n = st.notif, h = '<div class="screen">' + smallHead('AJUSTES', 'Lembretes, metas e backup');
+    var st = S.settings, n = st.notif, h = '<div class="screen">' + smallHead('AJUSTES', 'Lembretes, metas e backup') + '<button class="btn ghost" data-a="sheet" data-t="how" data-k="aj">Como funciona</button>';
     var granted = perm === 'granted', denied = perm === 'denied', unsup = perm === 'unsupported';
     h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Notificações</h2>';
     h += '<div class="set-row"><div class="grow"><div class="t">Receber lembretes</div><div class="small" style="color:' + (granted ? '#3f8f4f' : denied ? '#a82a14' : 'var(--muted)') + '">' + (unsup ? 'Este navegador não suporta notificações' : granted ? 'Permitido neste aparelho' : denied ? 'Bloqueado nas configurações do navegador' : 'Toque para permitir') + '</div></div><button class="switch ' + (n.on && granted ? 'on' : '') + '" role="switch" aria-checked="' + (n.on && granted) + '" aria-label="Receber lembretes" data-a="notifMain"><i></i></button></div>';
@@ -653,8 +686,8 @@
       h += '<div class="set-row"><button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-a="sheet" data-t="rem" data-id="' + it.id + '"><div class="t">' + esc(it.label) + '</div><div class="small">' + days + ' • ' + it.time + (it.id === 'train' || it.id === 'run' ? ' • aviso ' + (it.lead || 0) + ' min antes' : '') + '</div></button><button class="switch ' + (it.on ? 'on' : '') + '" role="switch" aria-checked="' + it.on + '" aria-label="' + esc(it.label) + '" data-a="remOn" data-id="' + it.id + '"><i></i></button></div>';
     });
     h += '<div class="row" style="margin-top:12px"><button class="btn ghost sm grow" data-a="testNotif">Testar notificação</button></div>';
-    h += '<div class="row" style="margin-top:12px"><button class="btn ghost sm grow" data-a="exportIcs">Exportar lembretes (.ics)</button></div><div class="small" style="margin-top:8px">Com o app fechado, quem avisa é o calendário do celular: importe o arquivo .ics nele. Push de servidor continua sendo a próxima etapa.' + (st.icsAt ? ' Último arquivo gerado em ' + shortDate(st.icsAt) + '/' + st.icsAt.slice(0, 4) + '; exporte de novo se mudar a rotina.' : '') + '</div>';
-    h += '<div class="notebox" style="margin-top:12px">Os lembretes aparecem quando o app está aberto ou foi aberto há pouco. Para receber com o app totalmente fechado é preciso um servidor de push (próxima etapa). No iPhone, adicione o app à Tela de Início antes de ativar.</div></div>';
+    h += '<div class="row" style="margin-top:12px"><button class="btn ghost sm grow" data-a="exportIcs">Exportar lembretes (.ics)</button></div><div class="small" style="margin-top:8px">No iPhone, adicione o app à Tela de Início antes de ativar.' + (st.icsAt ? ' Último arquivo gerado em ' + shortDate(st.icsAt) + '/' + st.icsAt.slice(0, 4) + '; exporte de novo se mudar a rotina.' : '') + '</div>';
+    h += '<div class="notebox" style="margin-top:12px">Os lembretes aparecem só com o app aberto ou aberto há pouco. Para ser avisado com o app fechado, importe o arquivo de calendário (.ics) no celular.</div></div>';
     h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Atividades</h2><p class="small" style="margin:0 0 8px">Natação, futebol, yoga ou o que você fizer além do treino. Cada uma tem dias, horário, aviso e XP próprios.</p>';
     if (!st.activities.length) h += '<div class="empty">Nenhuma atividade cadastrada.</div>';
     st.activities.forEach(function (a) {
@@ -728,9 +761,9 @@
       var goal = { water: num(cfg.water) + ' L', protein: cfg.protein + ' g', sleep: cfg.sleep + ' h', steps: num(cfg.steps, 0) }[k];
       h = '<h2 class="h2">' + T[0] + '</h2><div class="small">Meta do dia: ' + goal + '</div>' + field('hv', T[0] + ' (' + T[1] + ')', dec(T[2]), 'inputmode="decimal"') + '<div class="quick">' + T[3].map(function (q) { return '<button data-a="habAdd" data-k="' + k + '" data-d="' + q[1] + '">' + q[0] + '</button>'; }).join('') + '</div><button class="btn" data-a="habSave" data-k="' + k + '">Salvar</button>';
     } else if (s.t === 'weight') {
-      var wt = S.weights.filter(function (w) { return w.d === date; })[0] || {}, lw = F.weightSeries(S).slice(-1)[0];
-      h = '<h2 class="h2">Peso • ' + dayLabel(date) + '</h2><div class="small">Pese em jejum, depois de ir ao banheiro. Olhe a média da semana, não o dia.</div>' +
-        '<div class="grid3">' + field('wk', 'Peso (kg)', dec(wt.kg || lw.kg), 'inputmode="decimal"') + field('wb', 'Gordura (%)', dec(wt.bf || ''), 'inputmode="decimal" placeholder="opcional"') + field('ww', 'Cintura (cm)', dec(wt.waist || ''), 'inputmode="decimal" placeholder="opcional"') + '</div><button class="btn" data-a="weightSave">Salvar +' + F.XP.weigh + ' XP</button>' + (wt.kg ? '<button class="btn danger" data-a="weightDel">Remover registro</button>' : '');
+      var wt = S.weights.filter(function (w) { return w.d === date; })[0] || {}, lw = S.weights[S.weights.length - 1] || {};
+      h = '<h2 class="h2">Peso • ' + dayLabel(date) + '</h2><div class="small">Pese em jejum, depois de ir ao banheiro. Olhe a média da semana, não o dia. Gordura e cintura são opcionais.</div>' +
+        '<div class="grid3">' + field('wk', 'Peso (kg)', dec(wt.kg || lw.kg), 'inputmode="decimal" placeholder="' + dec(S.settings.w0) + '"') + field('wb', 'Gordura (%)', dec(wt.bf || ''), 'inputmode="decimal" placeholder="–"') + field('ww', 'Cintura (cm)', dec(wt.waist || ''), 'inputmode="decimal" placeholder="–"') + '</div><div id="wterr" class="small" role="alert" style="color:var(--red-d)" hidden></div><button class="btn" data-a="weightSave">Salvar +' + F.XP.weigh + ' XP</button>' + (wt.kg ? '<button class="btn danger" data-a="weightDel">Remover registro</button>' : '');
     } else if (s.t === 'wk') {
       var cur2 = F.workoutFor(S, date);
       function opt(k, lab) { return '<button class="btn ' + (cur2 === k ? 'yellow' : 'ghost') + '" data-a="setWk" data-k="' + (k || '') + '">' + lab + '</button>'; }
@@ -749,7 +782,9 @@
       h = '<h2 class="h2">Remover exercício?</h2><p class="small">' + esc(xe ? xe.n : '') + ' sai do treino. As séries que você já registrou continuam guardadas no histórico.</p><button class="btn danger" data-a="exDel" data-id="' + s.id + '">Remover</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'restore') {
       var pa = lsGet(KEY_PREV_AT);
-      h = '<h2 class="h2">Restaurar versão anterior?</h2><p class="small">Volta para a cópia guardada automaticamente' + (pa ? ' em ' + shortDate(pa) : '') + '. Os dados de agora ficam guardados no lugar, então dá para desfazer.</p><button class="btn" data-a="restoreGo">Restaurar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
+      var after = ' Os dados de agora ficam guardados no lugar, então dá para desfazer.';
+      if (S.settings.demo) after = ' Os dados de exemplo são descartados.' + (hasData(realState()) ? ' Os seus, de antes do exemplo, ficam guardados no lugar, então dá para desfazer.' : '');
+      h = '<h2 class="h2">Restaurar versão anterior?</h2><p class="small">Volta para a cópia guardada automaticamente' + (pa ? ' em ' + shortDate(pa) : '') + '.' + after + '</p><button class="btn" data-a="restoreGo">Restaurar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'importErr') {
       h = '<h2 class="h2">' + esc(s.title || 'Não foi possível importar') + '</h2><p class="small">' + esc(s.msg) + (s.title ? '' : ' Seus dados atuais não foram alterados.') + '</p><button class="btn ghost" data-a="closeSheet">Fechar</button>';
     } else if (s.t === 'bkptext') {
@@ -787,15 +822,23 @@
         h += '<button class="hab" style="grid-template-columns:1fr auto" data-a="pickDay" data-d="' + d + '"><div><div class="n">' + dayLabel(d) + '</div><div class="small">' + (parts.join(' • ') || 'sem registro') + '</div></div><span class="chip y">+' + num(b.total, 0) + ' XP</span></button>';
       });
       h += '<button class="btn ghost" data-a="closeSheet">Fechar</button>';
+    } else if (s.t === 'how') {
+      var tot = totalNow(), lvl = F.levelInfo(tot).level, nr = F.nextRank(tot), X = F.XP;
+      h = '<h2 class="h2">Como funciona</h2><p class="small">Patente atual: <b>' + F.rankOf(lvl) + '</b> (nível ' + lvl + ').' +
+        (nr ? ' Próxima: <b>' + nr.name + '</b> no nível ' + nr.level + ', faltam ' + num(nr.xp, 0) + ' XP.' : '') + '</p>' +
+        tblHTML(['Ação', 'XP'], [['Série concluída', X.set], ['Treino completo (bônus)', '+' + X.workout], ['Corrida concluída', X.run], ['Atividade', 'o XP de cada uma'], ['Hábito concluído', X.habit], ['Todos os hábitos do dia (2 ou mais ativos)', '+' + X.allHabits], ['Pesagem', X.weigh]]) +
+        '<h3 class="h3">Sequência</h3><p class="small">Conta os dias seguidos com XP. Dia de descanso agendado e o dia de hoje ainda vazio não quebram. Perder uma atividade que não conta para a sequência também não.</p><button class="btn ghost" data-a="closeSheet">Fechar</button>';
     } else if (s.t === 'demo') {
       h = '<h2 class="h2">Dados de exemplo</h2><p class="small">Isto substitui o que você registrou por 9 semanas de dados fictícios, só para ver o app cheio. Exporte um backup antes se já tem dados seus.</p><button class="btn" data-a="demoGo">Carregar exemplo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'wipe') {
-      h = '<h2 class="h2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes serão removidos deste aparelho. Isso não pode ser desfeito.</p><button class="btn danger" data-a="wipeGo">Apagar tudo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
+      h = '<h2 class="h2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes saem deste aparelho. Se houver registros, uma cópia fica em Ajustes, Restaurar versão anterior, até a próxima importação, exclusão ou exemplo.</p><button class="btn danger" data-a="wipeGo">Apagar tudo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'import') {
-      h = '<h2 class="h2">Importar backup?</h2><p class="small">O backup substitui o que está neste aparelho.</p><button class="btn" data-a="importGo">Importar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
+      var line = function (x) { return x.days + (x.days === 1 ? ' dia' : ' dias') + ' com registro, ' + x.weights + (x.weights === 1 ? ' pesagem' : ' pesagens') + (x.last ? ', último em ' + shortDate(x.last) + '/' + x.last.slice(0, 4) : ''); };
+      h = '<h2 class="h2">Importar backup?</h2><p class="small">O backup substitui o que está neste aparelho.</p><p class="small"><b>Arquivo:</b> ' + line(s.file) + '.<br><b>Neste aparelho:</b> ' + line(s.here) + '.</p>' +
+        (F.backupLooksOlder(s.file, s.here) ? '<div class="notebox" role="alert">Atenção: o arquivo parece ter menos registros, ou mais antigos, que este aparelho.</div>' : '') + '<button class="btn" data-a="importGo">Importar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     }
     h = h.replace('<h2 class="h2">', '<h2 class="h2" id="sheet-title">');
-    return '<div class="scrim" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="grab"></div>' + h + '</div></div>';
+    return '<div class="scrim" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheethead"><div class="grab"></div><button type="button" class="iconbtn sheetx" data-a="closeSheet" aria-label="Fechar">' + ic('x', 22) + '</button></div>' + h + '</div></div>';
   }
 
   /* ---------- render ---------- */
@@ -811,12 +854,12 @@
   }
   function captureFocus() {
     var el = document.activeElement;
-    if (!el || el === document.body || !(root.contains(el) || layer.contains(el))) return null;
+    if (!el || el === document.body || !(root.contains(el) || layer.contains(el) || (mini && mini.contains(el)))) return null;
     return selFor(el);
   }
   function restoreFocus(sel) {
     if (!sel) return false;
-    var el = null; try { el = $(sel, layer) || $(sel, root); } catch (e) { }
+    var el = null; try { el = $(sel, layer) || $(sel, root) || $(sel); } catch (e) { }
     if (el && el !== document.activeElement) { try { el.focus({ preventScroll: true }); } catch (e) { } }
     return !!el;
   }
@@ -826,6 +869,7 @@
     restoreFocus(sel);
   }
   function render() {
+    if (view !== 'hoje') bkpShow = null;
     var y = window.scrollY, fsel = captureFocus(), hadSheet = !!$('.sheet', layer);
     prevBars = {};
     $$('[data-bk]', root).forEach(function (el) { prevBars[view + '|' + date + '|' + el.dataset.bk] = el.style.width; });
@@ -838,6 +882,7 @@
     var sh = $('.sheet', layer);
     if (sh) {
       sh.setAttribute('tabindex', '-1');
+      if (hadSheet) sh.style.animation = 'none';   // redesenhar o sheet aberto não repete a entrada
       if (!hadSheet) { var f1 = (sheet && (sheet.t === 'act' || sheet.t === 'hdef')) ? $('#an, #hn', sh) : null; if (f1) f1.focus({ preventScroll: true }); else if (!(sheet && (sheet.t === 'hab' || sheet.t === 'weight'))) sh.focus({ preventScroll: true }); }
       else restoreFocus(fsel);
     } else if (hadSheet) restoreOpener();
@@ -887,6 +932,7 @@
     $('.mxp', mini).textContent = num(L.cur, 0) + ' / ' + num(L.need, 0);
     $('.mbar i', mini).style.width = Math.max(0, Math.min(100, L.pct * 100)).toFixed(1) + '%';
     $('.mst b', mini).textContent = heroInfo.st;
+    $('.mini-in', mini).setAttribute('aria-label', 'Nível ' + L.level + ', ' + F.rankOf(L.level) + ', ' + num(L.cur, 0) + ' de ' + num(L.need, 0) + ' XP, sequência de ' + heroInfo.st + (heroInfo.st === 1 ? ' dia' : ' dias') + '. Como funciona');
   }
   function onScroll() {
     var h = $('.hero', root);
@@ -962,7 +1008,7 @@
     lastToday = t; pendingRoll = false;
     F.freeze(S, t); save();
     if (was) date = t;
-    navFx = false;
+    bkpShow = null; navFx = false;
     render();
   }
 
@@ -973,8 +1019,12 @@
     if (sw2 && !sw2.classList.contains('on') && !sw2.dataset.touched && !layer.querySelector('[data-a="actSave"]').dataset.id) { sw2.classList.add('on'); sw2.setAttribute('aria-checked', 'true'); }
   });
   var A = {
-    nav: function (el) { if (view !== el.dataset.v) navFx = true; view = el.dataset.v; sheet = null; window.scrollTo(0, 0); render(); },
+    nav: function (el) { if (view !== el.dataset.v) navFx = true; view = el.dataset.v; bkpShow = null; sheet = null; window.scrollTo(0, 0); render(); },
     day: function (el) { var d = F.addDays(date, +el.dataset.d); if (d > today()) return; date = d; navFx = true; render(); },
+    goHabits: function () {   // rola até o cartão, deixando o título abaixo do cabeçalho fixo
+      var c = $('#habitos'); if (!c) return;
+      window.scrollTo({ top: c.getBoundingClientRect().top + window.scrollY - ((mini && mini.offsetHeight) || 44) - 8, behavior: RM ? 'auto' : 'smooth' });
+    },
     goToday: function () { date = today(); navFx = true; render(); },
     pickDay: function (el) { if (el.dataset.d > today()) return; date = el.dataset.d; view = 'hoje'; navFx = true; sheet = null; window.scrollTo(0, 0); render(); },
     toggleEx: function (el) { var k = date + el.dataset.id; openOv[k] = !openOv[k]; if (openOv[k]) fx = [{ sel: '.ex[data-id="' + el.dataset.id + '"]', cls: 'opening' }]; render(); },
@@ -986,7 +1036,7 @@
         var l = logFor(date); l.sets = l.sets || {}; var arr = l.sets[id] || []; while (arr.length < e.sets) arr.push(null);
         arr[i] = { r: x.targets[i], l: e.kind === 'tempo' ? 0 : x.load }; l.sets[id] = arr;
         var xx = F.exerciseToday(S, e, date);
-        if (xx.done === e.sets) { var key = F.workoutFor(S, date), nxt = null; if (S.plan[key]) S.plan[key].ex.forEach(function (o) { if (nxt === null && F.exerciseToday(S, o, date).done < o.sets) nxt = o.id; }); openOv[date + id] = false; if (nxt) openOv[date + nxt] = true; }
+        if (xx.done === e.sets) { var key = F.workoutFor(S, date), nxt = null; if (S.plan[key]) S.plan[key].ex.forEach(function (o) { if (nxt === null && F.exerciseToday(S, o, date).done < o.sets) nxt = o.id; }); openOv[date + id] = false; var ne = nxt && F.currentExercise(S, nxt); if (ne && !(e.g && ne.g === e.g && openOv[date + nxt] === false)) openOv[date + nxt] = true; }
       });
     },
     setSave: function () {
@@ -1034,11 +1084,21 @@
     scrim: function (el, ev) { if (ev.target === el) closeSheet(); },
     closeSheet: closeSheet,
     nudge: function (el) { var inp = $('#' + el.dataset.for); if (!inp) return; var v = F.parseNum(inp.value, false) || 0; v = Math.max(0, Math.round((v + +el.dataset.d) * 100) / 100); inp.value = dec(v); },
-    habAdd: function (el) { var inp = $('#hv'), v = F.parseNum(inp.value, el.dataset.k !== 'sleep') || 0; v = Math.max(0, Math.round((v + +el.dataset.d) * 100) / 100); inp.value = dec(v); },
-    habSave: function (el) { var k = el.dataset.k, v = readNum('hv', k !== 'sleep'); if (isNaN(v)) v = 0; sheet = null; commit(function () { var l = logFor(date); l.h = l.h || {}; l.h[k] = v; if (l.hp) delete l.hp[k]; }); },
+    habAdd: function (el) {   // soma e salva na hora; o sheet continua aberto
+      var k = el.dataset.k, v = Math.max(0, Math.round(((readNum('hv', k !== 'sleep') || 0) + +el.dataset.d) * 100) / 100);
+      commit(function () { setHabit(k, v); });
+      announce('Total: ' + num(v) + ' ' + { water: 'ml', protein: 'g', sleep: 'horas', steps: 'passos' }[k]);
+    },
+    habSave: function (el) { var k = el.dataset.k, v = readNum('hv', k !== 'sleep'); if (isNaN(v)) v = 0; sheet = null; commit(function () { setHabit(k, v); }); },
     weightSave: function () {
-      var kg = readNum('wk', false), bf = readNum('wb', false), wa = readNum('ww', false); if (!(kg > 20 && kg < 400)) return; sheet = null;
-      commit(function () { S.weights = S.weights.filter(function (w) { return w.d !== date; }); var o = { d: date, kg: Math.round(kg * 10) / 10 }; if (bf > 0) o.bf = bf; if (wa > 0) o.waist = wa; S.weights.push(o); S.weights.sort(function (a, b) { return a.d < b.d ? -1 : 1; }); });
+      var kg = readNum('wk', false), bf = readNum('wb', false), wa = readNum('ww', false);
+      var bad = [['wk', 'kg', kg, 'Peso', true], ['wb', 'bf', bf, 'Gordura', false], ['ww', 'waist', wa, 'Cintura', false]].filter(function (c) { return (c[4] || $('#' + c[0]).value.trim()) && !F.inRange(c[1], c[2]); })[0];
+      if (bad) {
+        var err = $('#wterr', layer), r = F.RANGE[bad[1]];
+        err.textContent = bad[3] + ': digite um número de ' + num(r[0]) + ' a ' + num(r[1]) + '.'; err.hidden = false; $('#' + bad[0]).focus(); return;
+      }
+      sheet = null;
+      commit(function () { S.weights = S.weights.filter(function (w) { return w.d !== date; }); var o = { d: date, kg: Math.round(kg * 10) / 10 }; if (!isNaN(bf)) o.bf = bf; if (!isNaN(wa)) o.waist = wa; S.weights.push(o); S.weights.sort(function (a, b) { return a.d < b.d ? -1 : 1; }); });
     },
     weightDel: function () { sheet = null; commit(function () { S.weights = S.weights.filter(function (w) { return w.d !== date; }); }); },
     setWk: function (el) { var k = el.dataset.k || null; sheet = null; commit(function () { logFor(date).wk = k; }); },
@@ -1144,9 +1204,10 @@
     export: function () {
       flushSave();
       var text = JSON.stringify(S, null, 1);
-      if (download('forja-backup-' + today() + '.json', text, 'application/json')) { lsSet(KEY_BKP, today()); announce('Backup exportado.'); render(); }
+      if (download('forja-backup-' + today() + '.json', text, 'application/json')) { if (!S.settings.demo) lsSet(KEY_BKP, today()); bkpShow = null; announce('Backup exportado.'); render(); }
       else { sheet = { t: 'bkptext', title: 'Backup como texto', text: text }; render(); }
     },
+    bkpSnooze: function () { lsSet(KEY_SNOOZE, today()); bkpShow = null; announce('Aviso de backup adiado por 7 dias.'); render(); },
     exportIcs: function () {
       var txt = icsText();
       if (!txt) { popText('Ligue um lembrete'); return; }
@@ -1173,31 +1234,54 @@
       try { ns = F.migrate(pendingImport, today()); F.xpMap(ns); F.weightSeries(ns); F.streak(ns, today()); F.levelInfo(F.totalXP(ns)); ns.plan.A.ex.forEach(function (e) { F.exerciseToday(ns, e, today()); }); }
       catch (e) { pendingImport = null; sheet = { t: 'importErr', msg: 'O arquivo tem dados que o app não consegue ler.' }; render(); return; }
       if (!snapshotPrev()) { sheet = { t: 'importErr', msg: 'Não há espaço para guardar uma cópia de segurança antes de importar.' }; render(); return; }
-      pendingImport = null; replaceState(ns); announce('Backup importado.');
+      pendingImport = null; leaveDemo(ns); announce('Backup importado.');
     },
     restoreGo: function () {
       var raw = lsGet(KEY_PREV), ns;
       try { var j = JSON.parse(raw), err = F.validate(j); if (err) throw new Error(err); ns = F.migrate(j, today()); }
       catch (e) { sheet = { t: 'importErr', msg: 'A cópia anterior não pôde ser lida.' }; render(); return; }
       if (!snapshotPrev()) { sheet = { t: 'importErr', msg: 'Não há espaço para guardar os dados de agora antes de restaurar.' }; render(); return; }
-      replaceState(ns); announce('Versão anterior restaurada.');
+      leaveDemo(ns); announce('Versão anterior restaurada.');
     },
     demoGo: function () {
-      if (!snapshotPrev()) { sheet = { t: 'importErr', msg: 'Não há espaço para guardar uma cópia de segurança antes de carregar o exemplo.' }; render(); return; }
-      var ns = F.seedDemo(today()); ns.settings.notif.on = false; replaceState(ns);
+      /* já no exemplo: .real e prev continuam com os dados de antes */
+      if (!S.settings.demo && !(lsSet(KEY_REAL, JSON.stringify(S)) && snapshotPrev())) { sheet = { t: 'importErr', title: 'Não foi possível carregar o exemplo', msg: 'Não há espaço para guardar uma cópia de segurança antes de carregar o exemplo.' }; render(); return; }
+      var ns = F.seedDemo(today()); ns.settings.notif.on = false; ns.settings.demo = true;
+      window.scrollTo(0, 0); replaceState(ns);   // o aviso do exemplo fica no topo de Hoje
+    },
+    demoExit: function () {
+      var raw = lsGet(KEY_REAL), ns;
+      try { ns = raw ? F.migrate(JSON.parse(raw), today()) : F.defaultState(today()); }
+      catch (e) { sheet = { t: 'importErr', title: 'Não foi possível voltar', msg: 'Os dados guardados antes do exemplo não puderam ser lidos.' }; render(); return; }
+      leaveDemo(ns); announce('Você voltou aos seus dados.');
     },
     wipeGo: function () {
       if (!snapshotPrev()) { sheet = { t: 'importErr', msg: 'Não há espaço para guardar uma cópia de segurança antes de apagar.' }; render(); return; }
-      replaceState(F.defaultState(today()));
+      leaveDemo(F.defaultState(today()));
     },
     install: function () { if (!deferredPrompt) return; deferredPrompt.prompt(); deferredPrompt.userChoice.then(function () { deferredPrompt = null; render(); }); },
     lvlClose: function (el) { closeLevelUp(el); }
   };
+  function setHabit(k, v) { var l = logFor(date); l.h = l.h || {}; l.h[k] = v; if (l.hp) delete l.hp[k]; }
   var pendingImport = null;
-  function replaceState(ns) {
-    S = ns; dirty = true; corrupt = false; sheet = null; date = today(); lastToday = date; view = 'hoje'; openOv = {};
-    flushSave(); seenTotal = null; seenLevel = null; render();
+  /* Estado real do aparelho: no exemplo, o de antes dele (sem a cópia, vazio). */
+  function realState() {
+    if (!S.settings.demo) return S;
+    try { var raw = lsGet(KEY_REAL); if (raw) return F.migrate(JSON.parse(raw), today()); } catch (e) { }
+    return F.defaultState(today());
   }
+  function openImport(j) {
+    try { sheet = { t: 'import', file: F.backupSummary(F.migrate(j, today())), here: F.backupSummary(realState()) }; pendingImport = j; }
+    catch (e) { pendingImport = null; sheet = { t: 'importErr', msg: 'O arquivo tem dados que o app não consegue ler.' }; }
+    render();
+  }
+  function replaceState(ns) {
+    S = ns; dirty = true; corrupt = false; bkpShow = null; sheet = null; date = today(); lastToday = date; view = 'hoje'; openOv = {};
+    var ok = flushSave(); seenTotal = null; seenLevel = null; render();
+    return ok;
+  }
+  /* Troca o estado e só então descarta os dados guardados de antes do exemplo. */
+  function leaveDemo(ns) { if (replaceState(ns)) { try { localStorage.removeItem(KEY_REAL); } catch (e) { } } }
   function download(name, text, mime) {
     try {
       var a = document.createElement('a');
@@ -1234,7 +1318,7 @@
         var j = null, err = null;
         try { j = JSON.parse(rd.result); err = F.validate(j); } catch (e) { err = 'o arquivo não é um JSON válido.'; }
         if (err) { announce('Arquivo inválido'); sheet = { t: 'importErr', msg: 'Arquivo inválido: ' + err }; render(); }
-        else { pendingImport = j; sheet = { t: 'import' }; render(); }
+        else openImport(j);
       };
       rd.onerror = function () { sheet = { t: 'importErr', msg: 'Não foi possível ler o arquivo.' }; render(); };
       rd.readAsText(file); el.value = ''; return;
@@ -1242,11 +1326,21 @@
     if (!f) return;
     var v = F.parseNum(el.value, f === 'h.protein' || f === 'h.steps' || f === 'runmin');
     if (f === 'runmin' || f === 'runkm') { var l = logFor(date); l.run = l.run || {}; l.run[f === 'runmin' ? 'min' : 'km'] = isNaN(v) ? 0 : v; save(); return; }
-    var p = f.split('.');
-    if (p[0] === 's') {
-      if (p[1] === 'start') { if (/^\d{4}-\d\d-\d\d$/.test(el.value)) S.settings.start = el.value; }
-      else if (v > 0) S.settings[p[1]] = p[1] === 'months' ? Math.max(1, Math.min(24, Math.round(v))) : v;
-    } else if (p[0] === 'h' && v > 0) S.settings.habits[p[1]] = v;
+    var p = f.split('.'), key = p[1];
+    if (key === 'start') { if (/^\d{4}-\d\d-\d\d$/.test(el.value)) S.settings.start = el.value; save(); return; }
+    var target = p[0] === 's' ? S.settings : p[0] === 'h' ? S.settings.habits : null;
+    if (!target) return;
+    var card = el.closest('.card'), old = $('.ferr', card);
+    if (old) old.remove();
+    if (!F.inRange(key, v)) {   // mesmo limite de migrate: senão o valor voltaria ao padrão na próxima abertura
+      el.value = dec(target[key]);
+      var msg = document.createElement('div');
+      msg.className = 'small ferr'; msg.setAttribute('role', 'alert'); msg.style.cssText = 'color:var(--red-d);margin-top:8px';
+      msg.textContent = card.querySelector('label[for="' + el.id + '"]').textContent + ': use um número de ' + num(F.RANGE[key][0]) + ' a ' + num(F.RANGE[key][1]) + '. O valor anterior foi mantido.';
+      card.appendChild(msg);
+      return;
+    }
+    target[key] = key === 'months' ? Math.round(v) : v;
     save();
   });
   document.addEventListener('pointerdown', function () { lastTouch = Date.now(); }, true);
@@ -1345,7 +1439,7 @@
   function init() {
     root = $('#app'); layer = $('#layer'); mini = $('#mini');
     if (mini) {
-      mini.innerHTML = '<div class="mini-in"><span class="mlv"></span><span class="bar sm mbar"><i></i></span><span class="mxp"></span><span class="mst">' + ic('flame', 16, '#d03a20', 1.8, '#d03a20') + '<b></b></span></div>';
+      mini.innerHTML = '<button type="button" class="mini-in" data-a="sheet" data-t="how" data-k="mini"><span class="mlv"></span><span class="bar sm mbar"><i></i></span><span class="mxp"></span><span class="mst">' + ic('flame', 16, '#d03a20', 1.8, '#d03a20') + '<b></b></span></button>';
       window.addEventListener('scroll', onScroll, { passive: true });
     }
     readPerm();
