@@ -199,6 +199,23 @@ with sync_playwright() as p:
         chk(not covered, 'D3 %d o link não cobre o "+" nem o cabeçalho seguinte %s' % (vp[0], covered))
         ctx.close()
 
+    # ---- D6: 320 px sem cortes ----
+    FIT = "(l)=>l.filter(e=>e.scrollWidth>e.clientWidth+0.5).map(e=>e.textContent)"
+    ctx, pg = mk(vp=(320, 640)); tab(pg, 0)
+    chk(not pg.eval_on_selector_all('.hbody .v, .hdone, .hdone .l', FIT), 'D6 hábitos e botões inteiros %s' % pg.eval_on_selector_all('.hbody .v, .hdone, .hdone .l', FIT))
+    addWeight(pg, '72,1'); closeLevel(pg)
+    chk('72,1 kg' in pg.inner_text('.hrow[data-k=weight]').replace('\n', ' ').replace('72,1 KG', '72,1 kg') and not pg.eval_on_selector_all('.hdone, .hdone .l', FIT), 'D6 "72,1 kg" inteiro')
+    chk(pg.evaluate('document.documentElement.scrollWidth<=320'), 'D6 sem rolagem horizontal em Hoje')
+    pg.click('.hrow[data-k=weight] [data-a=sheet]'); wait(pg)
+    chk(pg.get_attribute('#wb', 'placeholder') == '–' and 'Gordura e cintura são opcionais.' in pg.inner_text('.sheet'), 'D6 placeholders do sheet de peso'); pg.keyboard.press('Escape'); wait(pg)
+    demo(pg); tab(pg, 1); pg.click('[data-a=ptab2][data-k=rotina]'); wait(pg, 900)
+    for vp in ((320, 640), (390, 844)):
+        pg.set_viewport_size({'width': vp[0], 'height': vp[1]}); wait(pg)
+        d = pg.eval_on_selector_all('.dot', 'l=>l.map(e=>[e.getBoundingClientRect().width,e.getBoundingClientRect().height,e.getBoundingClientRect().right])')
+        chk(len(d) == 10 and all(abs(w - h) < 0.6 and r <= vp[0] - 16 for w, h, r in d), 'D6 %d pontos circulares %s' % (vp[0], d[-1]))
+        chk(pg.evaluate('document.documentElement.scrollWidth<=%d' % vp[0]), 'D6 %d sem rolagem horizontal' % vp[0])
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

@@ -208,7 +208,7 @@
   }
   function runCard(swap) {
     var l = S.logs[date] || {}, r = l.run || {};
-    return '<div class="card"><div class="row" style="align-items:flex-start;gap:8px">' + ic('flame', 22) + '<h2 class="h2 grow">Corrida do dia • semana ' + F.runWeek(S, date) + '</h2></div>' + timeLine('run') +
+    return '<div class="card"><div class="row" style="align-items:flex-start;gap:8px">' + ic('flame', 22) + '<h2 class="h2 grow">Corrida do dia • semana\u00a0' + F.runWeek(S, date) + '</h2></div>' + timeLine('run') +
       '<p style="margin:12px 0;font-size:17px;line-height:1.4">' + esc(F.runText(S, date)) + '</p>' +
       '<div class="grid2" style="margin-bottom:12px"><div class="field"><label for="runmin">Minutos</label><input id="runmin" data-f="runmin" inputmode="decimal" value="' + (r.min || '') + '" placeholder="30"></div><div class="field"><label for="runkm">Quilômetros</label><input id="runkm" data-f="runkm" inputmode="decimal" value="' + (r.km ? String(r.km).replace('.', ',') : '') + '" placeholder="opcional"></div></div>' +
       '<button class="btn ' + (r.done ? 'yellow' : '') + '" data-a="runDone">' + (r.done ? ic('check', 20, INK, 3) + 'Corrida concluída +' + F.XP.run + ' XP' : 'Concluir corrida +' + F.XP.run + ' XP') + '</button>' + (swap || '') + '</div>';
@@ -749,8 +749,8 @@
       h = '<h2 class="h2">' + T[0] + '</h2><div class="small">Meta do dia: ' + goal + '</div>' + field('hv', T[0] + ' (' + T[1] + ')', dec(T[2]), 'inputmode="decimal"') + '<div class="quick">' + T[3].map(function (q) { return '<button data-a="habAdd" data-k="' + k + '" data-d="' + q[1] + '">' + q[0] + '</button>'; }).join('') + '</div><button class="btn" data-a="habSave" data-k="' + k + '">Salvar</button>';
     } else if (s.t === 'weight') {
       var wt = S.weights.filter(function (w) { return w.d === date; })[0] || {}, lw = S.weights[S.weights.length - 1] || {};
-      h = '<h2 class="h2">Peso • ' + dayLabel(date) + '</h2><div class="small">Pese em jejum, depois de ir ao banheiro. Olhe a média da semana, não o dia.</div>' +
-        '<div class="grid3">' + field('wk', 'Peso (kg)', dec(wt.kg || lw.kg), 'inputmode="decimal" placeholder="' + dec(S.settings.w0) + '"') + field('wb', 'Gordura (%)', dec(wt.bf || ''), 'inputmode="decimal" placeholder="opcional"') + field('ww', 'Cintura (cm)', dec(wt.waist || ''), 'inputmode="decimal" placeholder="opcional"') + '</div><div id="wterr" class="small" role="alert" style="color:var(--red-d)" hidden></div><button class="btn" data-a="weightSave">Salvar +' + F.XP.weigh + ' XP</button>' + (wt.kg ? '<button class="btn danger" data-a="weightDel">Remover registro</button>' : '');
+      h = '<h2 class="h2">Peso • ' + dayLabel(date) + '</h2><div class="small">Pese em jejum, depois de ir ao banheiro. Olhe a média da semana, não o dia. Gordura e cintura são opcionais.</div>' +
+        '<div class="grid3">' + field('wk', 'Peso (kg)', dec(wt.kg || lw.kg), 'inputmode="decimal" placeholder="' + dec(S.settings.w0) + '"') + field('wb', 'Gordura (%)', dec(wt.bf || ''), 'inputmode="decimal" placeholder="–"') + field('ww', 'Cintura (cm)', dec(wt.waist || ''), 'inputmode="decimal" placeholder="–"') + '</div><div id="wterr" class="small" role="alert" style="color:var(--red-d)" hidden></div><button class="btn" data-a="weightSave">Salvar +' + F.XP.weigh + ' XP</button>' + (wt.kg ? '<button class="btn danger" data-a="weightDel">Remover registro</button>' : '');
     } else if (s.t === 'wk') {
       var cur2 = F.workoutFor(S, date);
       function opt(k, lab) { return '<button class="btn ' + (cur2 === k ? 'yellow' : 'ghost') + '" data-a="setWk" data-k="' + (k || '') + '">' + lab + '</button>'; }
