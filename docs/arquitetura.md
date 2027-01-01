@@ -3,37 +3,47 @@
 Sem build, sem framework, sem dependências de runtime. Tudo é servido como arquivo estático.
 
 ## Arquivos (`app/`)
+Scripts clássicos, sem módulos: a ordem no `index.html` é a ordem de carga, e o `CORE` do `sw.js` lista os mesmos arquivos (`tests/files.test.js` confere).
+
 | Arquivo | Papel |
 |---|---|
-| `index.html` | Casca: `#app` (tela), `#mini` (cabeçalho compacto global), `#layer` (sheets/overlays), `#live` (aria-live) |
-| `core.js` | **Lógica pura**, sem DOM. Exposta como `window.Forja` no navegador e `module.exports` no Node |
-| `app.js` | UI: estado `S`, render por string, ações, sheets, notificações, persistência |
+| `index.html` | Casca: `#app` (tela), `#compact-header` (cabeçalho global), `#layer` (folhas), `#live-region` (aria-live) |
+| `core.js` | **Lógica pura**, sem DOM. `window.Forja` no navegador e `module.exports` no Node |
+| `context.js` | `window.ForjaContext`: o estado que telas e `app.js` compartilham |
+| `storage.js` | `window.ForjaStorage`: chaves e acesso ao `localStorage` |
+| `components/` | `window.ForjaComponents`: funções que devolvem HTML (`format`, `icon`, `field`, `stepper`, `switch-row`, `segmented-tabs`, `card`, `sheet`, `tab-bar`, `charts`, `rank-badge`) |
+| `screens/` | `window.ForjaScreens`: `common`, `today`, `progress`, `plan`, `settings`, `sheets`, `about`, `onboarding` |
+| `app.js` | Gravação, render, ações, eventos, notificações e início |
 | `styles.css` | Tema e componentes |
 | `sw.js` | Service worker (cache versionado, `notificationclick`, gancho de `push`) |
-| `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` | PWA |
-| `fonts/` | Anton, Barlow, Barlow Condensed (woff2 locais) |
+| `manifest.webmanifest`, ícones, `fonts/` | PWA e fontes locais |
 
-## Fluxo de render (`app.js`)
-1. Estado global `S` (veja `dados.md`) e variáveis de UI em memória: `view` (hoje/progresso/plano/ajustes), `date` (dia visto), `sheet` (modal aberto), `progTab`, `progPer`, `bodySer`, `planTab`.
-2. `render()` monta o HTML da tela por template string (`viewHoje`, `viewProgresso`, `viewPlano`, `viewAjustes` + `tabbar`) e substitui `innerHTML` de `#app`; depois `afterRender()` anima barras e contadores, aplica efeitos pendentes (`fx`), atualiza o `#mini` e restaura o foco.
-3. Eventos: **delegação de clique** em um único listener. Elementos com `data-a="nome"` chamam `A.nome(el, ev)`; argumentos vão em `data-*`.
-4. Mudanças de dados passam por `commit(fn, opts)`: guarda XP antes, executa `fn`, salva (debounce), renderiza, mostra "+XP", confete e subida de nível.
-5. Sheets (modais de baixo) são renderizadas em `#layer` por `sheetHTML()`: `sheet = {t: 'tipo', ...}`. Fecham com animação (`closeSheet`), prendem o foco e marcam o fundo como `inert`.
+## Fluxo de render
+1. O estado salvo é `context.appState` (veja `dados.md`); o de tela também fica em `context`: `view` (hoje/progresso/plano/ajustes/sobre), `date`, `sheet`, `progressTab`, `progressPeriod`, `bodySeries`, `planTab`, `onboarding` (primeiro uso).
+2. `render()` monta o HTML por texto (`viewToday`, `viewProgress`, `viewPlan`, `viewSettings`, `viewAbout` + `renderTabBar`, ou `viewOnboarding`) e troca o `innerHTML` de `#app`; depois `afterRender()` anima barras e contadores, atualiza o cabeçalho e restaura o foco.
+3. Eventos: **delegação de clique** em um listener. `data-action="nome"` chama `actions.nome(elemento, evento)`; argumentos vão em `data-*`.
+4. Mudanças de dados passam por `commit(change, options)`: guarda o XP, executa, salva (com atraso curto), redesenha, mostra "+XP", confete e subida de nível.
+5. Folhas: `context.sheet = {name, ...}`, desenhadas em `#layer` por `sheetHtml()` dentro de `sheetFrame`; prendem o foco e deixam o fundo `inert`.
+
+## Primeiro uso
+Só quando `localStorage['forja.v1']` não existe e o armazenamento funciona. Enquanto aberto, nada é gravado (`write`, `checkDay`, `checkReminders` e `tryUpdate` não fazem nada); só "Concluir" grava. `screens/onboarding.js` desenha e monta o estado; `app.js` grava.
 
 ## Convenções
-- Todo texto do usuário em HTML passa por `esc()`.
-- Números no formato brasileiro via `F.parseNum`; exibição com vírgula.
-- Datas são strings `YYYY-MM-DD` locais (`F.iso`, `F.parse`, `F.addDays`, `F.diffDays`). Nunca `toISOString()` para data local.
+- Nomes completos; Prettier; componente só para o que se repete.
+- Todo texto do usuário em HTML passa por `escapeHtml()`.
+- Números no formato brasileiro via `Forja.parseNumber`; exibição com vírgula.
+- Datas são textos `YYYY-MM-DD` locais (`Forja.toIsoDate`, `parseIsoDate`, `addDays`, `differenceInDays`). Nunca `toISOString()` para data local.
 - Sem dias futuros editáveis.
-- Animações só via classes CSS + `fx`; respeitam `prefers-reduced-motion` (`RM`).
+- Animações só por classes CSS; respeitam `prefers-reduced-motion`.
 
 ## Persistência
-Chaves de `localStorage`: `forja.v1` (estado, apesar do nome o formato é `v: 2`), `forja.v1.prev` (cópia antes de operações destrutivas), `forja.v1.corrupt` (texto ilegível preservado), `forja.v1.real` (dados de antes do exemplo), mais a data do último backup e a do adiamento do aviso (`forja.v1.bkpSnooze`). Detalhes em `dados.md`.
+Chaves de `localStorage`: `forja.v1` (estado, apesar do nome o formato é `v: 2`), `forja.v1.prev` (cópia antes de operações destrutivas), `forja.v1.corrupt` (texto ilegível preservado), `forja.v1.real` (dados de antes dos dados fictícios), mais a data do último backup e a do adiamento do aviso (`forja.v1.bkpSnooze`). Detalhes em `dados.md`.
 
 ## Service worker
 Precache atômico versionado (`CACHE`), cache-first, recarga automática quando seguro. **Aumente `CACHE` a cada entrega.** Detalhes em `deploy-pwa.md`.
 
 ## Onde colocar código novo
 - Regra, cálculo, validação, migração: `core.js` + teste em `tests/core.test.js`.
-- Tela, sheet, ação de clique: `app.js` (+ CSS em `styles.css`, só adições).
-- Fluxo de ponta a ponta: novo `tests/e2eN.py`.
+- Tela: `screens/`. Peça repetida: `components/`. Ação de clique: `app.js`. CSS: `styles.css` (acrescentar).
+- Arquivo novo: `index.html` e `CORE` do `sw.js`.
+- Fluxo de ponta a ponta: `tests/e2eN.py`.

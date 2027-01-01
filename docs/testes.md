@@ -1,37 +1,49 @@
 # Testes
 
-## Lógica (Node, sem dependências)
+Casos de teste e comportamento (Dado/Quando/Então) e o que cada um cobre: `docs/casos-de-teste.md`.
+
+## Lógica e travas (Node)
 ```
-node tests/core.test.js        # 52 testes: XP, nível, sequência, progressão, corrida, migração v1→v2, .ics, validação, history
+npm test              # core.test.js, golden.test.js, naming.test.js, files.test.js
+npm run lint
+npm run format:check
 ```
+- `core.test.js`: XP, nível, patentes, sequência, progressão, corrida, migração, estado vazio, `.ics`, validação, `history`.
+- `golden.test.js`: estado migrado, XP, nível e sequência de dois backups de referência não mudam.
+- `naming.test.js`: nenhuma classe, id, `data-*` ou variável CSS abreviada.
+- `files.test.js`: `index.html`, `CORE` do `sw.js` e disco listam os mesmos arquivos.
 
 ## Ponta a ponta (Python + Playwright + Chrome)
-Requer `pip install playwright` e Chrome em `/usr/bin/google-chrome` (ajuste `executable_path` nos scripts se for outro). Cada script sobe/espera um servidor estático na sua porta; suba assim antes:
 ```
-python3 -m http.server 8126 --directory app &     # e2e, e2e2, e2e3, e2e4
-python3 -m http.server 8128 --directory app &     # e2e5
-python3 -m http.server 8131 --directory app &     # e2e6
-python3 -m http.server 8135 --directory app &     # e2e7
-python3 tests/e2e4.py
+pip install -r tests/requirements.txt
+bash tests/run-e2e.sh              # todas
+bash tests/run-e2e.sh e2e8         # uma
 ```
+`run-e2e.sh` sobe os servidores (`tests/server.py`) nas portas 8126, 8128, 8131, 8135 e 8140 e encerra só os que iniciou. Variáveis: `PYTHON`, `FORJA_CHROME` (caminho do Chrome). Logs em `shots/logs/`.
+
 | Script | Porta | Cobre |
 |---|---|---|
-| `e2e.py` | 8126 | fluxos principais do app, telas, persistência, backup/restauro |
-| `e2e2.py` | 8126 | hábitos individuais, cabeçalho global, animações |
-| `e2e3.py` | 8126 | virada de dia, foco, histórico completo |
-| `e2e4.py` | 8126 | atividades e hábitos configuráveis (24 critérios, 94 checagens) |
-| `e2e5.py` | 8128 | correções da rodada 6 (cache, renomear, 320 px, rótulos) |
-| `e2e6.py` | 8131 | Progresso: evolução histórica (27 critérios, 115 checagens) |
-| `e2e7.py` | 8135 | melhorias da rodada 1: exemplo sem perda de dados, aviso de backup, validação, importação, hábitos, superset, alvos de toque, 320 px, sheets, dia passado, "Como funciona" (demora alguns minutos) |
+| `e2e.py` | 8126 | fluxos principais, persistência, backup (confira o log: não imprime OK/FAIL) |
+| `e2e2.py` | 8126 | hábitos, cabeçalho, animações (idem) |
+| `e2e3.py` | 8126 | dados ilegíveis, importação, virada de dia |
+| `e2e4.py` | 8126 | atividades e hábitos configuráveis |
+| `e2e5.py` | 8128 | cache, renomear, 320 px, rótulos |
+| `e2e6.py` | 8131 | Progresso |
+| `e2e7.py` | 8135 | dados fictícios sem perda, backup, validação, alvos de toque, 320 px, folhas, dia passado |
+| `e2e8.py` | 8140 | patentes, Sobre, primeiro uso, estado vazio, apagar/restaurar, duas abas, atualização do service worker e uso sem internet (usa `git` para montar a versão antiga) |
 
-Os scripts antigos fixam o relógio em 2026-12-31 quando dependem da data. Screenshots vão para `shots/` (ignorado pelo git). Referências visuais em `tests/fixtures/ref-*.png`; `tests/fixtures/v1-backup.json` é um backup do formato antigo usado na migração.
+Os testes que não são do primeiro uso chamam `skip_onboarding(page)` (`tests/seed.py`). Screenshots vão para `shots/` (ignorado pelo git). `tests/fixtures/v1-backup.json` é um backup do formato antigo.
+
+## Comparação visual e de CSS
+`tests/visual.py --app app --out <pasta>` gera capturas e `--compare A B` conta pixels diferentes (para refactors que não devem mudar a tela). `node tests/css-equivalence.js --allow-additions` confere que as regras de CSS anteriores continuam iguais (sem a opção, também acusa regras novas: é o modo de refactor).
 
 ## O que rodar e quando
-- Mudou `core.js`: `node tests/core.test.js` e `e2e4.py`, `e2e6.py`.
-- Mudou tela/CSS: todos os `e2e*.py` + comparação com `ref-*.png`.
-- Mudou dados/migração: `core.test.js` (idempotência, XP e sequência idênticos) e importar `v1-backup.json`.
-- Antes de qualquer entrega: confira `CACHE` em `sw.js`.
+- Mudou `core.js`: `npm test`, `e2e4`, `e2e6`, `e2e8`.
+- Mudou tela ou CSS: `bash tests/run-e2e.sh`.
+- Mudou dados ou migração: idempotência, XP e sequência idênticos (`npm test`).
+- Antes de qualquer entrega: `CACHE` em `sw.js`.
 - Nenhum teste deve deixar erro no console.
 
-## Escrevendo testes novos
-Lógica pura → `tests/core.test.js` (`assert`). Fluxo de tela → novo `tests/e2eN.py` em porta própria, relógio fixo, esperar `.screen`, 390×844 e também 320 px.
+## Testes no celular (manuais)
+- O teclado não esconde "Continuar" no primeiro uso.
+- Toque, foco por teclado e animações (as capturas não cobrem).

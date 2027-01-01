@@ -1,27 +1,48 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Forja</title>
-<meta name="theme-color" content="#f1e4cf">
-<meta name="description" content="Forja: treino, cargas, hábitos e metas em um app gamificado.">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Forja">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<div id="app"></div>
-<div id="mini" class="mini"></div>
-<div id="layer"></div>
-<div id="live" class="sr-only" role="status" aria-live="polite"></div>
-<noscript>O Forja precisa de JavaScript para funcionar.</noscript>
-<script src="core.js"></script>
-<script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Forja</title>
+    <meta name="theme-color" content="#f1e4cf" />
+    <meta name="description" content="Forja: treino, cargas, hábitos e metas em um app gamificado." />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Forja" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="compact-header" class="compact-header"></div>
+    <div id="layer"></div>
+    <div id="live-region" class="screen-reader-only" role="status" aria-live="polite"></div>
+    <noscript>O Forja precisa de JavaScript para funcionar.</noscript>
+    <script src="core.js"></script>
+    <script src="context.js"></script>
+    <script src="components/format.js"></script>
+    <script src="storage.js"></script>
+    <script src="components/icon.js"></script>
+    <script src="components/field.js"></script>
+    <script src="components/stepper.js"></script>
+    <script src="components/sheet.js"></script>
+    <script src="components/rank-badge.js"></script>
+    <script src="components/card.js"></script>
+    <script src="components/segmented-tabs.js"></script>
+    <script src="components/switch-row.js"></script>
+    <script src="components/charts.js"></script>
+    <script src="components/tab-bar.js"></script>
+    <script src="screens/common.js"></script>
+    <script src="screens/today.js"></script>
+    <script src="screens/progress.js"></script>
+    <script src="screens/plan.js"></script>
+    <script src="screens/settings.js"></script>
+    <script src="screens/sheets.js"></script>
+    <script src="screens/about.js"></script>
+    <script src="screens/onboarding.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

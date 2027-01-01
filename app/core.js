@@ -1,84 +1,384 @@
 /* Forja: lógica pura (dados, XP, nível, sequência, projeções). Sem DOM. */
 (function (root) {
   'use strict';
-  var DAY = 864e5;
-  var p2 = function (n) { return String(n).padStart(2, '0'); };
-  function iso(d) { d = new Date(d); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
-  function parse(s) { var a = s.split('-').map(Number); return new Date(a[0], a[1] - 1, a[2]); }
-  function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return iso(d); }
-  function diffDays(a, b) { return Math.round((parse(a) - parse(b)) / DAY); }
-  function wday(s) { return parse(s).getDay(); }
-  function weekStart(s) { var w = wday(s); return addDays(s, -((w + 6) % 7)); }
-  function q(s) { return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s); }
+  var DAY_IN_MILLISECONDS = 864e5;
+  var padTwoDigits = function (value) {
+    return String(value).padStart(2, '0');
+  };
+  function toIsoDate(date) {
+    date = new Date(date);
+    return date.getFullYear() + '-' + padTwoDigits(date.getMonth() + 1) + '-' + padTwoDigits(date.getDate());
+  }
+  function parseIsoDate(isoDate) {
+    var dateParts = isoDate.split('-').map(Number);
+    return new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
+  }
+  function addDays(isoDate, amount) {
+    var date = parseIsoDate(isoDate);
+    date.setDate(date.getDate() + amount);
+    return toIsoDate(date);
+  }
+  function differenceInDays(laterDate, earlierDate) {
+    return Math.round((parseIsoDate(laterDate) - parseIsoDate(earlierDate)) / DAY_IN_MILLISECONDS);
+  }
+  function weekdayOf(isoDate) {
+    return parseIsoDate(isoDate).getDay();
+  }
+  function weekStart(isoDate) {
+    var weekday = weekdayOf(isoDate);
+    return addDays(isoDate, -((weekday + 6) % 7));
+  }
+  function videoSearchUrl(searchTerm) {
+    return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(searchTerm);
+  }
 
   var XP = { set: 50, workout: 150, run: 300, habit: 30, allHabits: 100, weigh: 20 };
   var HABITS = ['water', 'protein', 'sleep', 'steps', 'ice'];
 
-  function ex(id, o, n, sets, min, max, kind, load, g, tip, search) {
-    return { id: id, o: o, n: n, sets: sets, min: min, max: max, kind: kind, load: load, step: kind === 'kg' ? 2.5 : 2.5, g: g || '', tip: tip, q: search };
+  function buildExercise(id, order, name, sets, minReps, maxReps, kind, load, supersetGroup, tip, searchTerm) {
+    return {
+      id: id,
+      o: order,
+      n: name,
+      sets: sets,
+      min: minReps,
+      max: maxReps,
+      kind: kind,
+      load: load,
+      step: kind === 'kg' ? 2.5 : 2.5,
+      g: supersetGroup || '',
+      tip: tip,
+      q: searchTerm,
+    };
   }
 
   function defaultPlan() {
     return {
-      A: { name: 'Treino A', sub: 'Puxar + pernas fortes', ex: [
-        ex('a1', '1', 'Agachamento livre com barra', 4, 5, 8, 'kg', 40, '', 'Descanse 2 min. Desça até as coxas ficarem paralelas ao chão, coluna reta.', 'agachamento livre com barra execução correta'),
-        ex('a2', '2A', 'Barra fixa', 4, 5, 8, 'corpo', 0, '2', 'Mãos mais abertas que os ombros; suba até o queixo passar da barra. Use lastro quando ficar fácil.', 'barra fixa execução correta iniciante'),
-        ex('a3', '2B', 'Paralelas (dips)', 4, 8, 12, 'corpo', 0, '2', 'Corpo levemente inclinado à frente; desça até o cotovelo ficar em 90°.', 'paralelas dips execução correta'),
-        ex('a4', '3A', 'Remada curvada com barra', 3, 8, 10, 'kg', 30, '3', 'Tronco inclinado cerca de 45°; puxe a barra até a barriga.', 'remada curvada com barra execução correta'),
-        ex('a5', '3B', 'Panturrilha em pé', 3, 12, 15, 'kg', 30, '3', 'Pausa de 1 s no alto e embaixo.', 'panturrilha em pé execução correta'),
-        ex('a6', '4', 'Elevação de pernas na barra', 3, 10, 15, 'corpo', 0, '', 'Pendurado, suba as pernas sem balançar o corpo.', 'elevação de pernas na barra fixa execução')
-      ] },
-      B: { name: 'Treino B', sub: 'Empurrar + pernas leves', ex: [
-        ex('b1', '1A', 'Supino com barra ou halteres', 4, 6, 10, 'kg', 30, '1', 'Escápulas juntas e pés firmes no chão; desça até o peito e empurre.', 'supino reto com barra execução correta'),
-        ex('b2', '1B', 'Barra supinada (chin-up)', 4, 6, 10, 'corpo', 0, '1', 'Palmas viradas para você, mãos na largura dos ombros; suba até o queixo passar da barra.', 'barra fixa supinada chin up execução'),
-        ex('b3', '2A', 'Desenvolvimento com halteres', 3, 8, 10, 'kg', 12, '2', 'Sentado, empurre os halteres acima da cabeça sem arquear a lombar.', 'desenvolvimento com halteres sentado execução'),
-        ex('b4', '2B', 'Swing com kettlebell', 3, 15, 15, 'kg', 12, '2', 'O impulso vem do quadril, não dos braços; o kettlebell sobe até a altura do peito.', 'kettlebell swing execução correta iniciante'),
-        ex('b5', '3A', 'Elevação lateral', 3, 12, 15, 'kg', 5, '3', 'Cotovelos levemente flexionados; suba os halteres até a altura dos ombros.', 'elevação lateral com halteres execução'),
-        ex('b6', '3B', 'Roda abdominal', 3, 8, 12, 'corpo', 0, '3', 'Comece de joelhos, abdômen firme, sem deixar a lombar ceder.', 'roda abdominal execução correta iniciante'),
-        ex('b7', '3C', 'Panturrilha unilateral', 3, 12, 15, 'corpo', 0, '3', 'Em um degrau, uma perna por vez; pausa de 1 s no alto.', 'panturrilha unilateral em pé execução')
-      ] },
-      C: { name: 'Treino C', sub: 'Misto: posterior e costas', ex: [
-        ex('c1', '1', 'Terra romeno com barra', 3, 8, 10, 'kg', 40, '', 'Descanse 2 min. Joelhos levemente dobrados, leve a barra rente às pernas empurrando o quadril para trás; coluna reta.', 'levantamento terra romeno com barra execução correta'),
-        ex('c2', '2A', 'Barra fixa pegada aberta', 4, 6, 8, 'corpo', 0, '2', 'Mãos bem abertas; puxe os cotovelos para baixo e para trás. Foco em largura das costas.', 'barra fixa pegada aberta execução correta'),
-        ex('c3', '2B', 'Supino inclinado', 4, 8, 10, 'kg', 24, '2', 'Banco inclinado a cerca de 30°; desça a barra ou os halteres até a parte alta do peito.', 'supino inclinado com halteres execução correta'),
-        ex('c4', '3A', 'Afundo ou goblet com kettlebell', 3, 10, 10, 'kg', 12, '3', 'Segure o kettlebell junto ao peito; tronco ereto, joelho da frente alinhado ao pé. Séries por perna.', 'agachamento goblet kettlebell execução correta'),
-        ex('c5', '3B', 'Face pull', 3, 15, 15, 'kg', 15, '3', 'Na polia alta com corda, puxe até o rosto abrindo os cotovelos. Com elástico também funciona.', 'face pull polia execução correta'),
-        ex('c6', '4A', 'L-sit ou prancha (segundos)', 3, 30, 45, 'tempo', 0, '4', 'No L-sit, apoie-se nas paralelas e mantenha as pernas esticadas à frente. Se for difícil, faça a prancha.', 'l-sit nas paralelas iniciante como fazer'),
-        ex('c7', '4B', 'Panturrilha sentado', 3, 15, 20, 'kg', 20, '4', 'Na máquina, pausa de 1 s no alto; amplitude completa.', 'panturrilha sentado execução correta')
-      ] }
+      A: {
+        name: 'Treino A',
+        sub: 'Puxar + pernas fortes',
+        ex: [
+          buildExercise(
+            'a1',
+            '1',
+            'Agachamento livre com barra',
+            4,
+            5,
+            8,
+            'kg',
+            40,
+            '',
+            'Descanse 2 min. Desça até as coxas ficarem paralelas ao chão, coluna reta.',
+            'agachamento livre com barra execução correta',
+          ),
+          buildExercise(
+            'a2',
+            '2A',
+            'Barra fixa',
+            4,
+            5,
+            8,
+            'corpo',
+            0,
+            '2',
+            'Mãos mais abertas que os ombros; suba até o queixo passar da barra. Use lastro quando ficar fácil.',
+            'barra fixa execução correta iniciante',
+          ),
+          buildExercise(
+            'a3',
+            '2B',
+            'Paralelas (dips)',
+            4,
+            8,
+            12,
+            'corpo',
+            0,
+            '2',
+            'Corpo levemente inclinado à frente; desça até o cotovelo ficar em 90°.',
+            'paralelas dips execução correta',
+          ),
+          buildExercise(
+            'a4',
+            '3A',
+            'Remada curvada com barra',
+            3,
+            8,
+            10,
+            'kg',
+            30,
+            '3',
+            'Tronco inclinado cerca de 45°; puxe a barra até a barriga.',
+            'remada curvada com barra execução correta',
+          ),
+          buildExercise(
+            'a5',
+            '3B',
+            'Panturrilha em pé',
+            3,
+            12,
+            15,
+            'kg',
+            30,
+            '3',
+            'Pausa de 1 s no alto e embaixo.',
+            'panturrilha em pé execução correta',
+          ),
+          buildExercise(
+            'a6',
+            '4',
+            'Elevação de pernas na barra',
+            3,
+            10,
+            15,
+            'corpo',
+            0,
+            '',
+            'Pendurado, suba as pernas sem balançar o corpo.',
+            'elevação de pernas na barra fixa execução',
+          ),
+        ],
+      },
+      B: {
+        name: 'Treino B',
+        sub: 'Empurrar + pernas leves',
+        ex: [
+          buildExercise(
+            'b1',
+            '1A',
+            'Supino com barra ou halteres',
+            4,
+            6,
+            10,
+            'kg',
+            30,
+            '1',
+            'Escápulas juntas e pés firmes no chão; desça até o peito e empurre.',
+            'supino reto com barra execução correta',
+          ),
+          buildExercise(
+            'b2',
+            '1B',
+            'Barra supinada (chin-up)',
+            4,
+            6,
+            10,
+            'corpo',
+            0,
+            '1',
+            'Palmas viradas para você, mãos na largura dos ombros; suba até o queixo passar da barra.',
+            'barra fixa supinada chin up execução',
+          ),
+          buildExercise(
+            'b3',
+            '2A',
+            'Desenvolvimento com halteres',
+            3,
+            8,
+            10,
+            'kg',
+            12,
+            '2',
+            'Sentado, empurre os halteres acima da cabeça sem arquear a lombar.',
+            'desenvolvimento com halteres sentado execução',
+          ),
+          buildExercise(
+            'b4',
+            '2B',
+            'Swing com kettlebell',
+            3,
+            15,
+            15,
+            'kg',
+            12,
+            '2',
+            'O impulso vem do quadril, não dos braços; o kettlebell sobe até a altura do peito.',
+            'kettlebell swing execução correta iniciante',
+          ),
+          buildExercise(
+            'b5',
+            '3A',
+            'Elevação lateral',
+            3,
+            12,
+            15,
+            'kg',
+            5,
+            '3',
+            'Cotovelos levemente flexionados; suba os halteres até a altura dos ombros.',
+            'elevação lateral com halteres execução',
+          ),
+          buildExercise(
+            'b6',
+            '3B',
+            'Roda abdominal',
+            3,
+            8,
+            12,
+            'corpo',
+            0,
+            '3',
+            'Comece de joelhos, abdômen firme, sem deixar a lombar ceder.',
+            'roda abdominal execução correta iniciante',
+          ),
+          buildExercise(
+            'b7',
+            '3C',
+            'Panturrilha unilateral',
+            3,
+            12,
+            15,
+            'corpo',
+            0,
+            '3',
+            'Em um degrau, uma perna por vez; pausa de 1 s no alto.',
+            'panturrilha unilateral em pé execução',
+          ),
+        ],
+      },
+      C: {
+        name: 'Treino C',
+        sub: 'Misto: posterior e costas',
+        ex: [
+          buildExercise(
+            'c1',
+            '1',
+            'Terra romeno com barra',
+            3,
+            8,
+            10,
+            'kg',
+            40,
+            '',
+            'Descanse 2 min. Joelhos levemente dobrados, leve a barra rente às pernas empurrando o quadril para trás; coluna reta.',
+            'levantamento terra romeno com barra execução correta',
+          ),
+          buildExercise(
+            'c2',
+            '2A',
+            'Barra fixa pegada aberta',
+            4,
+            6,
+            8,
+            'corpo',
+            0,
+            '2',
+            'Mãos bem abertas; puxe os cotovelos para baixo e para trás. Foco em largura das costas.',
+            'barra fixa pegada aberta execução correta',
+          ),
+          buildExercise(
+            'c3',
+            '2B',
+            'Supino inclinado',
+            4,
+            8,
+            10,
+            'kg',
+            24,
+            '2',
+            'Banco inclinado a cerca de 30°; desça a barra ou os halteres até a parte alta do peito.',
+            'supino inclinado com halteres execução correta',
+          ),
+          buildExercise(
+            'c4',
+            '3A',
+            'Afundo ou goblet com kettlebell',
+            3,
+            10,
+            10,
+            'kg',
+            12,
+            '3',
+            'Segure o kettlebell junto ao peito; tronco ereto, joelho da frente alinhado ao pé. Séries por perna.',
+            'agachamento goblet kettlebell execução correta',
+          ),
+          buildExercise(
+            'c5',
+            '3B',
+            'Face pull',
+            3,
+            15,
+            15,
+            'kg',
+            15,
+            '3',
+            'Na polia alta com corda, puxe até o rosto abrindo os cotovelos. Com elástico também funciona.',
+            'face pull polia execução correta',
+          ),
+          buildExercise(
+            'c6',
+            '4A',
+            'L-sit ou prancha (segundos)',
+            3,
+            30,
+            45,
+            'tempo',
+            0,
+            '4',
+            'No L-sit, apoie-se nas paralelas e mantenha as pernas esticadas à frente. Se for difícil, faça a prancha.',
+            'l-sit nas paralelas iniciante como fazer',
+          ),
+          buildExercise(
+            'c7',
+            '4B',
+            'Panturrilha sentado',
+            3,
+            15,
+            20,
+            'kg',
+            20,
+            '4',
+            'Na máquina, pausa de 1 s no alto; amplitude completa.',
+            'panturrilha sentado execução correta',
+          ),
+        ],
+      },
     };
   }
 
-  var RUN = [
-    { a: 1, b: 2, t: '8 a 10 vezes: 1 min trotando + 2 min caminhando (cerca de 30 min).' },
-    { a: 3, b: 4, t: '2 min trotando + 1 min caminhando, por cerca de 30 min.' },
-    { a: 5, b: 6, t: '5 min trotando + 1 min caminhando, até completar 30 min.' },
-    { a: 7, b: 8, t: 'Corrida contínua de 30 a 40 min em ritmo de conversa.' },
-    { a: 9, b: 999, tue: '40 a 45 min leve; some 5 min a cada 2 semanas, até 50-60 min.', thu: '10 min de aquecimento, 8 tiros de 1 min fortes com 1:30 trotando ou caminhando, 5 min de volta à calma.' }
+  var RUN_STAGES = [
+    { firstWeek: 1, lastWeek: 2, text: '8 a 10 vezes: 1 min trotando + 2 min caminhando (cerca de 30 min).' },
+    { firstWeek: 3, lastWeek: 4, text: '2 min trotando + 1 min caminhando, por cerca de 30 min.' },
+    { firstWeek: 5, lastWeek: 6, text: '5 min trotando + 1 min caminhando, até completar 30 min.' },
+    { firstWeek: 7, lastWeek: 8, text: 'Corrida contínua de 30 a 40 min em ritmo de conversa.' },
+    {
+      firstWeek: 9,
+      lastWeek: 999,
+      firstRun: '40 a 45 min leve; some 5 min a cada 2 semanas, até 50-60 min.',
+      secondRun:
+        '10 min de aquecimento, 8 tiros de 1 min fortes com 1:30 trotando ou caminhando, 5 min de volta à calma.',
+    },
   ];
 
   /* Semana de calendário desde o início. */
-  function programWeek(state, date) { return Math.max(1, Math.floor(diffDays(date, state.settings.start) / 7) + 1); }
+  function programWeek(state, date) {
+    return Math.max(1, Math.floor(differenceInDays(date, state.settings.start) / 7) + 1);
+  }
   /* Corridas concluídas antes da data (e a mais recente). */
   function runsBefore(state, date) {
-    var n = 0, last = null;
-    Object.keys(state.logs).forEach(function (d) {
-      var r = state.logs[d] && state.logs[d].run;
-      if (d < date && r && r.done) { n++; if (!last || d > last) last = d; }
+    var total = 0,
+      last = null;
+    Object.keys(state.logs).forEach(function (logDate) {
+      var run = state.logs[logDate] && state.logs[logDate].run;
+      if (logDate < date && run && run.done) {
+        total++;
+        if (!last || logDate > last) last = logDate;
+      }
     });
-    return { n: n, last: last };
+    return { total: total, last: last };
   }
   /* Semana do programa de corrida: avança a cada 2 corridas concluídas, mas nunca
      mais rápido que o calendário. Quem perde semanas continua na etapa em que parou. */
   function runWeek(state, date) {
-    var n = runsBefore(state, date).n;
-    return Math.max(1, Math.min(programWeek(state, date), 1 + Math.floor(n / 2)));
+    var completed = runsBefore(state, date).total;
+    return Math.max(1, Math.min(programWeek(state, date), 1 + Math.floor(completed / 2)));
   }
-  function runText(state, date) {
-    var w = runWeek(state, date), second = runsBefore(state, date).n % 2 === 1;
-    for (var i = 0; i < RUN.length; i++) {
-      var r = RUN[i];
-      if (w >= r.a && w <= r.b) return r.t || (second ? r.thu : r.tue);
+  function runInstructions(state, date) {
+    var week = runWeek(state, date),
+      isSecondRun = runsBefore(state, date).total % 2 === 1;
+    for (var index = 0; index < RUN_STAGES.length; index++) {
+      var stage = RUN_STAGES[index];
+      if (week >= stage.firstWeek && week <= stage.lastWeek)
+        return stage.text || (isSecondRun ? stage.secondRun : stage.firstRun);
     }
     return '';
   }
@@ -89,380 +389,785 @@
       { id: 'run', label: 'Corrida', time: '06:00', lead: 20, days: [2, 4], on: true },
       { id: 'water', label: 'Água', time: '15:00', lead: 0, days: [0, 1, 2, 3, 4, 5, 6], on: true },
       { id: 'habits', label: 'Hábitos pendentes', time: '21:00', lead: 0, days: [0, 1, 2, 3, 4, 5, 6], on: true },
-      { id: 'week', label: 'Resumo da semana', time: '19:00', lead: 0, days: [0], on: false }
+      { id: 'week', label: 'Resumo da semana', time: '19:00', lead: 0, days: [0], on: false },
     ];
   }
   /* Ícones disponíveis para atividades (todos já existem no app). */
-  var ACT_ICONS = ['fist', 'swords', 'flame', 'bolt', 'snow', 'steps', 'water', 'check', 'scale', 'play'];
+  var ACTIVITY_ICONS = ['fist', 'swords', 'flame', 'bolt', 'snow', 'steps', 'water', 'check', 'scale', 'play'];
   var LIMITS = { acts: 8, habits: 12, archive: 200 };
   function defaultActivity() {
-    return { id: 'fight', name: 'Luta', icon: 'fist', days: [2, 4], time: '19:30', end: null, remind: { on: true, lead: 45 }, xp: 250, streak: true, on: true };
+    return {
+      id: 'fight',
+      name: 'Luta',
+      icon: 'fist',
+      days: [2, 4],
+      time: '19:30',
+      end: null,
+      remind: { on: true, lead: 45 },
+      xp: 250,
+      streak: true,
+      on: true,
+    };
   }
   function defaultHabitDefs() {
-    return HABITS.map(function (k) { return { id: k, name: '', type: 'builtin', on: true }; });
+    return HABITS.map(function (habitId) {
+      return { id: habitId, name: '', type: 'builtin', on: true };
+    });
   }
   function habitKeys(state) {
-    return (state.settings.habitDefs || defaultHabitDefs()).filter(function (h) { return h.on; }).map(function (h) { return h.id; });
+    return (state.settings.habitDefs || defaultHabitDefs())
+      .filter(function (definition) {
+        return definition.on;
+      })
+      .map(function (definition) {
+        return definition.id;
+      });
   }
 
   function defaultState(today) {
     return {
       v: 2,
       settings: {
-        start: today, months: 6, w0: 72, wg: 65, bf0: 15, bfg: 8, height: 172,
+        start: today,
+        months: 6,
+        w0: 72,
+        wg: 65,
+        bf0: 15,
+        bfg: 8,
+        height: 172,
         habits: { water: 3, protein: 140, sleep: 7, steps: 8000 },
         schedule: { 0: null, 1: 'A', 2: 'R', 3: 'B', 4: 'R', 5: 'C', 6: null },
         activities: [defaultActivity()],
         exArchive: {},
         habitDefs: defaultHabitDefs(),
-        icsSeq: 0, icsAt: null,
-        notif: { on: false, items: defaultReminders() }
+        icsSeq: 0,
+        icsAt: null,
+        notif: { on: false, items: defaultReminders() },
       },
       plan: defaultPlan(),
       logs: {},
       weights: [],
-      fired: {}
+      fired: {},
     };
+  }
+
+  /* Começar do zero: nada cadastrado. Não é o preenchimento de dados antigos (esse é o defaultState). */
+  var NAME_MAX_LENGTH = 24;
+  var GOAL_KEYS = ['w0', 'wg', 'bf0', 'bfg'];
+  function createEmptyState(today) {
+    var state = defaultState(today),
+      settings = state.settings;
+    GOAL_KEYS.forEach(function (key) {
+      settings[key] = null;
+    });
+    Object.keys(settings.schedule).forEach(function (weekday) {
+      settings.schedule[weekday] = null;
+    });
+    settings.activities = [];
+    settings.habitDefs.forEach(function (definition) {
+      definition.on = false;
+    });
+    ['A', 'B', 'C'].forEach(function (key) {
+      state.plan[key] = { name: 'Treino ' + key, sub: 'Monte o seu treino', ex: [] };
+    });
+    return state;
+  }
+  function cleanName(value) {
+    return typeof value === 'string' ? value.trim().slice(0, NAME_MAX_LENGTH).trim() : '';
   }
 
   /* ---- Números no formato brasileiro ----
      thousands !== false: "8.500" = 8500 e "8,5" = 8,5. Com thousands === false o ponto é sempre decimal. */
-  function parseNum(str, thousands) {
-    if (typeof str === 'number') return str;
-    var s = String(str == null ? '' : str).replace(/\s/g, '');
-    if (!s) return NaN;
-    if (thousands !== false && /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
-    else if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) {
-      if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
-      else s = s.replace(/,/g, '');
-    } else s = s.replace(',', '.');
-    return parseFloat(s);
+  function parseNumber(text, thousands) {
+    if (typeof text === 'number') return text;
+    var cleaned = String(text == null ? '' : text).replace(/\s/g, '');
+    if (!cleaned) return NaN;
+    if (thousands !== false && /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned))
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    else if (cleaned.indexOf(',') >= 0 && cleaned.indexOf('.') >= 0) {
+      if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+      else cleaned = cleaned.replace(/,/g, '');
+    } else cleaned = cleaned.replace(',', '.');
+    return parseFloat(cleaned);
   }
 
   /* ---- Validação e normalização (importação e leitura do armazenamento) ---- */
-  var DATE_RE = /^\d{4}-\d\d-\d\d$/, TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/, WK = ['A', 'B', 'C', 'R'], ID_RE = /^[A-Za-z0-9_-]{1,24}$/;
-  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
-  function numIn(v, def, min, max) {
-    if (typeof v === 'string' && v.trim() !== '') v = Number(v);
-    if (typeof v !== 'number' || !isFinite(v) || v < min || v > max) return def;
-    return v;
+  var DATE_PATTERN = /^\d{4}-\d\d-\d\d$/,
+    TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/,
+    WORKOUT_KEYS = ['A', 'B', 'C', 'R'],
+    ID_PATTERN = /^[A-Za-z0-9_-]{1,24}$/;
+  function isObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  function numberWithin(value, fallback, minimum, maximum) {
+    if (typeof value === 'string' && value.trim() !== '') value = Number(value);
+    if (typeof value !== 'number' || !isFinite(value) || value < minimum || value > maximum) return fallback;
+    return value;
   }
   /* Limites aceitos, usados por migrate e pela interface. */
   var RANGE = {
-    w0: [20, 400], wg: [20, 400], bf0: [1, 80], bfg: [1, 80], height: [50, 260], months: [1, 24],
-    water: [0.1, 20], protein: [1, 1000], sleep: [1, 24], steps: [100, 200000],
-    kg: [20, 400], bf: [0.1, 80], waist: [20, 300]
+    w0: [20, 400],
+    wg: [20, 400],
+    bf0: [1, 80],
+    bfg: [1, 80],
+    height: [50, 260],
+    months: [1, 24],
+    water: [0.1, 20],
+    protein: [1, 1000],
+    sleep: [1, 24],
+    steps: [100, 200000],
+    kg: [20, 400],
+    bf: [0.1, 80],
+    waist: [20, 300],
   };
-  function inRange(key, v) { return typeof v === 'number' && isFinite(v) && v >= RANGE[key][0] && v <= RANGE[key][1]; }
-  function ranged(v, def, key) { return numIn(v, def, RANGE[key][0], RANGE[key][1]); }
-  function strOr(v, def) { return typeof v === 'string' ? v : def; }
-  function validate(j) {
-    if (!isObj(j)) return 'o arquivo não é um backup do Forja.';
-    if (typeof j.v === 'number' && j.v > 2) return 'este backup é de uma versão mais nova do app.';
-    if (['settings', 'plan', 'logs', 'weights'].every(function (k) { return j[k] === undefined; })) return 'não encontrei ajustes, treinos nem pesos neste arquivo.';
-    if (j.settings !== undefined && !isObj(j.settings)) return 'o campo "settings" está inválido.';
-    if (j.plan !== undefined && !isObj(j.plan)) return 'o campo "plan" está inválido.';
-    if (j.logs !== undefined && !isObj(j.logs)) return 'o campo "logs" está inválido.';
-    if (j.weights !== undefined && !Array.isArray(j.weights)) return 'o campo "weights" está inválido.';
-    if (j.settings) { var ea = validateExArchive(j.settings.exArchive); if (ea) return ea; }
-    var acts = j.settings && j.settings.activities;
-    if (acts !== undefined) {
-      if (!Array.isArray(acts)) return 'o campo "activities" está inválido.';
-      if (acts.length > LIMITS.acts) return 'o backup tem mais de ' + LIMITS.acts + ' atividades.';
-      var ids = {};
-      for (var i = 0; i < acts.length; i++) {
-        var a = acts[i];
-        if (!isObj(a) || typeof a.id !== 'string' || !ID_RE.test(a.id)) return 'uma atividade está sem identificador válido.';
-        if (ids[a.id]) return 'há atividades com o mesmo identificador.';
-        ids[a.id] = 1;
-        if (a.days !== undefined && (!Array.isArray(a.days) || a.days.some(function (d) { return !(d === Math.floor(d) && d >= 0 && d <= 6); }))) return 'a atividade "' + String(a.name).slice(0, 30) + '" tem dias inválidos.';
-        if ([a.time, a.end].some(function (t) { return t !== undefined && t !== null && t !== '' && !(typeof t === 'string' && TIME_RE.test(t)); })) return 'a atividade "' + String(a.name).slice(0, 30) + '" tem horário inválido.';
-        if (a.xp !== undefined && !(typeof a.xp === 'number' && a.xp >= 0 && a.xp <= 1000)) return 'a atividade "' + String(a.name).slice(0, 30) + '" tem XP fora de 0 a 1000.';
-        if (isObj(a.remind) && a.remind.lead !== undefined && !(typeof a.remind.lead === 'number' && a.remind.lead >= 0 && a.remind.lead <= 180)) return 'a atividade "' + String(a.name).slice(0, 30) + '" tem aviso fora de 0 a 180 minutos.';
+  function inRange(key, value) {
+    return typeof value === 'number' && isFinite(value) && value >= RANGE[key][0] && value <= RANGE[key][1];
+  }
+  function ranged(value, fallback, key) {
+    return numberWithin(value, fallback, RANGE[key][0], RANGE[key][1]);
+  }
+  /* Meta: null escolhido pela pessoa é mantido; ausente ou inválido vira o padrão. */
+  function goalValue(value, fallback, key) {
+    return value === null ? null : ranged(value, fallback, key);
+  }
+  function stringOr(value, fallback) {
+    return typeof value === 'string' ? value : fallback;
+  }
+  function validate(backup) {
+    if (!isObject(backup)) return 'o arquivo não é um backup do Forja.';
+    if (typeof backup.v === 'number' && backup.v > 2) return 'este backup é de uma versão mais nova do app.';
+    if (
+      ['settings', 'plan', 'logs', 'weights'].every(function (field) {
+        return backup[field] === undefined;
+      })
+    )
+      return 'não encontrei ajustes, treinos nem pesos neste arquivo.';
+    if (backup.settings !== undefined && !isObject(backup.settings)) return 'o campo "settings" está inválido.';
+    if (backup.plan !== undefined && !isObject(backup.plan)) return 'o campo "plan" está inválido.';
+    if (backup.logs !== undefined && !isObject(backup.logs)) return 'o campo "logs" está inválido.';
+    if (backup.weights !== undefined && !Array.isArray(backup.weights)) return 'o campo "weights" está inválido.';
+    if (backup.settings) {
+      var archiveError = validateExArchive(backup.settings.exArchive);
+      if (archiveError) return archiveError;
+    }
+    var activities = backup.settings && backup.settings.activities;
+    if (activities !== undefined) {
+      if (!Array.isArray(activities)) return 'o campo "activities" está inválido.';
+      if (activities.length > LIMITS.acts) return 'o backup tem mais de ' + LIMITS.acts + ' atividades.';
+      var seenIds = {};
+      for (var index = 0; index < activities.length; index++) {
+        var activity = activities[index];
+        if (!isObject(activity) || typeof activity.id !== 'string' || !ID_PATTERN.test(activity.id))
+          return 'uma atividade está sem identificador válido.';
+        if (seenIds[activity.id]) return 'há atividades com o mesmo identificador.';
+        seenIds[activity.id] = 1;
+        if (
+          activity.days !== undefined &&
+          (!Array.isArray(activity.days) ||
+            activity.days.some(function (weekday) {
+              return !(weekday === Math.floor(weekday) && weekday >= 0 && weekday <= 6);
+            }))
+        )
+          return 'a atividade "' + String(activity.name).slice(0, 30) + '" tem dias inválidos.';
+        if (
+          [activity.time, activity.end].some(function (time) {
+            return (
+              time !== undefined &&
+              time !== null &&
+              time !== '' &&
+              !(typeof time === 'string' && TIME_PATTERN.test(time))
+            );
+          })
+        )
+          return 'a atividade "' + String(activity.name).slice(0, 30) + '" tem horário inválido.';
+        if (activity.xp !== undefined && !(typeof activity.xp === 'number' && activity.xp >= 0 && activity.xp <= 1000))
+          return 'a atividade "' + String(activity.name).slice(0, 30) + '" tem XP fora de 0 a 1000.';
+        if (
+          isObject(activity.remind) &&
+          activity.remind.lead !== undefined &&
+          !(typeof activity.remind.lead === 'number' && activity.remind.lead >= 0 && activity.remind.lead <= 180)
+        )
+          return 'a atividade "' + String(activity.name).slice(0, 30) + '" tem aviso fora de 0 a 180 minutos.';
       }
     }
     return null;
   }
-  function normDays(d) {
-    return Array.isArray(d) ? d.filter(function (x, i, arr) { return x === Math.floor(x) && x >= 0 && x <= 6 && arr.indexOf(x) === i; }).sort(function (a, b) { return a - b; }) : [];
+  function normalizeDays(days) {
+    return Array.isArray(days)
+      ? days
+          .filter(function (weekday, index, list) {
+            return weekday === Math.floor(weekday) && weekday >= 0 && weekday <= 6 && list.indexOf(weekday) === index;
+          })
+          .sort(function (first, second) {
+            return first - second;
+          })
+      : [];
   }
-  function timeOrNull(t) { return typeof t === 'string' && TIME_RE.test(t) ? t : null; }
-  function normActivities(list) {
-    var seen = {}, out = [];
-    list.forEach(function (a) {
-      if (!isObj(a) || typeof a.id !== 'string' || !ID_RE.test(a.id) || seen[a.id] || out.length >= LIMITS.acts) return;
-      seen[a.id] = 1;
-      var rm = isObj(a.remind) ? a.remind : {};
-      out.push({
-        id: a.id, name: (strOr(a.name, '').trim().slice(0, 24)) || 'Atividade', icon: ACT_ICONS.indexOf(a.icon) >= 0 ? a.icon : 'check',
-        days: normDays(a.days), time: timeOrNull(a.time), end: timeOrNull(a.end),
-        remind: { on: !!rm.on, lead: Math.round(numIn(rm.lead, 0, 0, 180)) }, xp: Math.round(numIn(a.xp, 150, 0, 1000)), streak: !!a.streak, on: a.on !== false
+  function timeOrNull(time) {
+    return typeof time === 'string' && TIME_PATTERN.test(time) ? time : null;
+  }
+  function normalizeActivities(list) {
+    var seen = {},
+      result = [];
+    list.forEach(function (activity) {
+      if (
+        !isObject(activity) ||
+        typeof activity.id !== 'string' ||
+        !ID_PATTERN.test(activity.id) ||
+        seen[activity.id] ||
+        result.length >= LIMITS.acts
+      )
+        return;
+      seen[activity.id] = 1;
+      var reminder = isObject(activity.remind) ? activity.remind : {};
+      result.push({
+        id: activity.id,
+        name: stringOr(activity.name, '').trim().slice(0, 24) || 'Atividade',
+        icon: ACTIVITY_ICONS.indexOf(activity.icon) >= 0 ? activity.icon : 'check',
+        days: normalizeDays(activity.days),
+        time: timeOrNull(activity.time),
+        end: timeOrNull(activity.end),
+        remind: { on: !!reminder.on, lead: Math.round(numberWithin(reminder.lead, 0, 0, 180)) },
+        xp: Math.round(numberWithin(activity.xp, 150, 0, 1000)),
+        streak: !!activity.streak,
+        on: activity.on !== false,
       });
     });
-    return out;
+    return result;
   }
-  function normActMap(m, ids) {
-    var o = {};
-    if (isObj(m)) Object.keys(m).forEach(function (k) { o[k] = normDays(m[k]); });
-    return o;
+  function normalizeActivityMap(activityDays) {
+    var result = {};
+    if (isObject(activityDays))
+      Object.keys(activityDays).forEach(function (activityId) {
+        result[activityId] = normalizeDays(activityDays[activityId]);
+      });
+    return result;
   }
-  function normHabitDefs(list) {
-    var out = [], seen = {};
-    var src = Array.isArray(list) ? list : [];
-    HABITS.forEach(function (k) {
-      var f = src.filter(function (h) { return isObj(h) && h.id === k; })[0];
-      out.push({ id: k, name: '', type: 'builtin', on: f ? f.on !== false : true });
-      seen[k] = 1;
+  function normalizeHabitDefinitions(list) {
+    var result = [],
+      seen = {};
+    var source = Array.isArray(list) ? list : [];
+    HABITS.forEach(function (habitId) {
+      var found = source.filter(function (definition) {
+        return isObject(definition) && definition.id === habitId;
+      })[0];
+      result.push({ id: habitId, name: '', type: 'builtin', on: found ? found.on !== false : true });
+      seen[habitId] = 1;
     });
-    var customs = 0;
-    src.forEach(function (h) {
-      if (!isObj(h) || typeof h.id !== 'string' || !/^h_[a-z0-9]+$/.test(h.id) || seen[h.id] || customs >= LIMITS.habits) return;
-      seen[h.id] = 1; customs++;
-      out.push({ id: h.id, name: strOr(h.name, '').trim().slice(0, 24) || 'Hábito', type: 'bool', on: h.on !== false });
+    var customCount = 0;
+    source.forEach(function (definition) {
+      if (
+        !isObject(definition) ||
+        typeof definition.id !== 'string' ||
+        !/^h_[a-z0-9]+$/.test(definition.id) ||
+        seen[definition.id] ||
+        customCount >= LIMITS.habits
+      )
+        return;
+      seen[definition.id] = 1;
+      customCount++;
+      result.push({
+        id: definition.id,
+        name: stringOr(definition.name, '').trim().slice(0, 24) || 'Hábito',
+        type: 'bool',
+        on: definition.on !== false,
+      });
     });
-    return out;
+    return result;
   }
-  function normSchedule(sc, def) {
-    var o = {};
-    for (var i = 0; i < 7; i++) {
-      var v = sc ? sc[i] : undefined;
-      o[i] = (v === null || WK.indexOf(v) >= 0) ? v : def[i];
+  function normalizeSchedule(schedule, fallback) {
+    var result = {};
+    for (var weekday = 0; weekday < 7; weekday++) {
+      var value = schedule ? schedule[weekday] : undefined;
+      result[weekday] = value === null || WORKOUT_KEYS.indexOf(value) >= 0 ? value : fallback[weekday];
     }
-    return o;
+    return result;
   }
-  function normReminders(items) {
-    var def = defaultReminders();
-    if (!Array.isArray(items)) return def;
-    var seen = {}, out = [];
-    items.forEach(function (it) {
-      if (!isObj(it) || typeof it.id !== 'string' || !it.id || seen[it.id]) return;
-      seen[it.id] = 1;
-      var days = Array.isArray(it.days) ? it.days.filter(function (d, i, a) { return d === Math.floor(d) && d >= 0 && d <= 6 && a.indexOf(d) === i; }) : [];
-      if (it.id === 'fight') return;   // migrou para a atividade padrão
-      var label = strOr(it.label, it.id);
-      if (it.id === 'habits' && label === 'Hábitos pendentes e banho gelado') label = 'Hábitos pendentes';
-      out.push({ id: it.id, label: label, time: TIME_RE.test(it.time) ? it.time : '08:00', lead: Math.round(numIn(it.lead, 0, 0, 180)), days: days, on: !!it.on });
+  function normalizeReminders(items) {
+    var fallback = defaultReminders();
+    if (!Array.isArray(items)) return fallback;
+    var seen = {},
+      result = [];
+    items.forEach(function (item) {
+      if (!isObject(item) || typeof item.id !== 'string' || !item.id || seen[item.id]) return;
+      seen[item.id] = 1;
+      var days = Array.isArray(item.days)
+        ? item.days.filter(function (weekday, index, list) {
+            return weekday === Math.floor(weekday) && weekday >= 0 && weekday <= 6 && list.indexOf(weekday) === index;
+          })
+        : [];
+      if (item.id === 'fight') return; // migrou para a atividade padrão
+      var label = stringOr(item.label, item.id);
+      if (item.id === 'habits' && label === 'Hábitos pendentes e banho gelado') label = 'Hábitos pendentes';
+      result.push({
+        id: item.id,
+        label: label,
+        time: TIME_PATTERN.test(item.time) ? item.time : '08:00',
+        lead: Math.round(numberWithin(item.lead, 0, 0, 180)),
+        days: days,
+        on: !!item.on,
+      });
     });
-    return out.length || !items.filter(function (it) { return !(isObj(it) && it.id === 'fight'); }).length ? out : def;
+    return result.length ||
+      !items.filter(function (item) {
+        return !(isObject(item) && item.id === 'fight');
+      }).length
+      ? result
+      : fallback;
   }
-  function normEx(e) {
-    if (!isObj(e) || typeof e.id !== 'string' || !e.id) return null;
-    var min = Math.round(numIn(e.min, 8, 1, 999)), max = Math.round(numIn(e.max, Math.max(min, 12), 1, 999));
-    if (max < min) max = min;
+  function normalizeExercise(exercise) {
+    if (!isObject(exercise) || typeof exercise.id !== 'string' || !exercise.id) return null;
+    var minReps = Math.round(numberWithin(exercise.min, 8, 1, 999)),
+      maxReps = Math.round(numberWithin(exercise.max, Math.max(minReps, 12), 1, 999));
+    if (maxReps < minReps) maxReps = minReps;
     return {
-      id: e.id, o: strOr(e.o, ''), n: strOr(e.n, 'Exercício') || 'Exercício', sets: Math.round(numIn(e.sets, 3, 1, 10)), min: min, max: max,
-      kind: ['kg', 'corpo', 'tempo'].indexOf(e.kind) >= 0 ? e.kind : 'kg', load: numIn(e.load, 0, 0, 1000), step: numIn(e.step, 2.5, 0.1, 100),
-      g: strOr(e.g, ''), tip: strOr(e.tip, ''), q: strOr(e.q, '')
+      id: exercise.id,
+      o: stringOr(exercise.o, ''),
+      n: stringOr(exercise.n, 'Exercício') || 'Exercício',
+      sets: Math.round(numberWithin(exercise.sets, 3, 1, 10)),
+      min: minReps,
+      max: maxReps,
+      kind: ['kg', 'corpo', 'tempo'].indexOf(exercise.kind) >= 0 ? exercise.kind : 'kg',
+      load: numberWithin(exercise.load, 0, 0, 1000),
+      step: numberWithin(exercise.step, 2.5, 0.1, 100),
+      g: stringOr(exercise.g, ''),
+      tip: stringOr(exercise.tip, ''),
+      q: stringOr(exercise.q, ''),
     };
   }
-  function normPlan(p, def) {
-    if (!isObj(p) || !Array.isArray(p.ex)) return def;
-    var seen = {}, ex = [];
-    p.ex.forEach(function (e) { var n = normEx(e); if (n && !seen[n.id]) { seen[n.id] = 1; ex.push(n); } });
-    if (p.ex.length && !ex.length) return def;
-    return { name: strOr(p.name, '') || def.name, sub: strOr(p.sub, '') || def.sub, ex: ex };
+  function normalizePlan(plan, fallback) {
+    if (!isObject(plan) || !Array.isArray(plan.ex)) return fallback;
+    var seen = {},
+      exercises = [];
+    plan.ex.forEach(function (exercise) {
+      var normalized = normalizeExercise(exercise);
+      if (normalized && !seen[normalized.id]) {
+        seen[normalized.id] = 1;
+        exercises.push(normalized);
+      }
+    });
+    if (plan.ex.length && !exercises.length) return fallback;
+    return {
+      name: stringOr(plan.name, '') || fallback.name,
+      sub: stringOr(plan.sub, '') || fallback.sub,
+      ex: exercises,
+    };
   }
-  function normLog(l) {
-    var o = {};
-    if (isObj(l.sets)) {
-      o.sets = {};
-      Object.keys(l.sets).forEach(function (id) {
-        if (!Array.isArray(l.sets[id])) return;
-        o.sets[id] = l.sets[id].slice(0, 12).map(function (x) {
-          if (!isObj(x)) return null;
-          var r = Number(x.r);
-          return r > 0 && isFinite(r) ? { r: r, l: numIn(x.l, 0, 0, 1000) } : null;
+  function normalizeLog(log) {
+    var normalized = {};
+    if (isObject(log.sets)) {
+      normalized.sets = {};
+      Object.keys(log.sets).forEach(function (id) {
+        if (!Array.isArray(log.sets[id])) return;
+        normalized.sets[id] = log.sets[id].slice(0, 12).map(function (set) {
+          if (!isObject(set)) return null;
+          var reps = Number(set.r);
+          return reps > 0 && isFinite(reps) ? { r: reps, l: numberWithin(set.l, 0, 0, 1000) } : null;
         });
       });
     }
-    function nums(src, keys) {
-      var out = {};
-      if (!isObj(src)) return out;
-      keys.forEach(function (key) { if (src[key] !== undefined) { var v = numIn(src[key], undefined, 0, 1e7); if (v !== undefined) out[key] = v; } });
-      return out;
+    function pickNumbers(source, keys) {
+      var result = {};
+      if (!isObject(source)) return result;
+      keys.forEach(function (key) {
+        if (source[key] !== undefined) {
+          var value = numberWithin(source[key], undefined, 0, 1e7);
+          if (value !== undefined) result[key] = value;
+        }
+      });
+      return result;
     }
-    if (isObj(l.h)) {
-      o.h = nums(l.h, ['water', 'protein', 'sleep', 'steps']); if (l.h.ice !== undefined) o.h.ice = !!l.h.ice;
-      Object.keys(l.h).forEach(function (k) { if (/^h_[a-z0-9]+$/.test(k) && l.h[k]) o.h[k] = true; });
+    if (isObject(log.h)) {
+      normalized.h = pickNumbers(log.h, ['water', 'protein', 'sleep', 'steps']);
+      if (log.h.ice !== undefined) normalized.h.ice = !!log.h.ice;
+      Object.keys(log.h).forEach(function (habitId) {
+        if (/^h_[a-z0-9]+$/.test(habitId) && log.h[habitId]) normalized.h[habitId] = true;
+      });
     }
-    if (isObj(l.hp)) o.hp = nums(l.hp, ['water', 'protein', 'sleep', 'steps']);
-    if (isObj(l.loads)) { o.loads = {}; Object.keys(l.loads).forEach(function (id) { var v = numIn(l.loads[id], undefined, 0, 1000); if (v !== undefined) o.loads[id] = v; }); }
-    if (isObj(l.run)) { o.run = nums(l.run, ['min', 'km']); o.run.done = !!l.run.done; }
-    if (isObj(l.acts)) {
-      o.acts = {};
-      Object.keys(l.acts).forEach(function (id) {
-        var a = l.acts[id];
-        if (ID_RE.test(id) && isObj(a) && a.done) o.acts[id] = { done: true, xp: Math.round(numIn(a.xp, 0, 0, 1000)), n: strOr(a.n, id).slice(0, 24) };
+    if (isObject(log.hp)) normalized.hp = pickNumbers(log.hp, ['water', 'protein', 'sleep', 'steps']);
+    if (isObject(log.loads)) {
+      normalized.loads = {};
+      Object.keys(log.loads).forEach(function (id) {
+        var value = numberWithin(log.loads[id], undefined, 0, 1000);
+        if (value !== undefined) normalized.loads[id] = value;
+      });
+    }
+    if (isObject(log.run)) {
+      normalized.run = pickNumbers(log.run, ['min', 'km']);
+      normalized.run.done = !!log.run.done;
+    }
+    if (isObject(log.acts)) {
+      normalized.acts = {};
+      Object.keys(log.acts).forEach(function (id) {
+        var activity = log.acts[id];
+        if (ID_PATTERN.test(id) && isObject(activity) && activity.done)
+          normalized.acts[id] = {
+            done: true,
+            xp: Math.round(numberWithin(activity.xp, 0, 0, 1000)),
+            n: stringOr(activity.n, id).slice(0, 24),
+          };
       });
     }
     /* formato v1: luta feita / luta extra */
-    if (l.fightDone) { o.acts = o.acts || {}; if (!o.acts.fight) o.acts.fight = { done: true, xp: 250, n: 'Luta' }; }
-    var on = Array.isArray(l.actOn) ? l.actOn.filter(function (x) { return typeof x === 'string' && x; }) : [];
-    if (l.fightOn && !(o.acts && o.acts.fight) && on.indexOf('fight') < 0) on.push('fight');
-    if (on.length) o.actOn = on.filter(function (x, i, arr) { return arr.indexOf(x) === i; });
-    if (l.runOn) o.runOn = true;
-    if (l.wk !== undefined && (l.wk === null || WK.indexOf(l.wk) >= 0)) o.wk = l.wk;
-    if (isObj(l.snap) && Array.isArray(l.snap.hd)) {
-      o.snap = { hd: l.snap.hd.filter(function (k2) { return typeof k2 === 'string'; }), v: isObj(l.snap.v) ? l.snap.v : {}, k: l.snap.k === undefined || l.snap.k === null || WK.indexOf(l.snap.k) >= 0 ? (l.snap.k === undefined ? null : l.snap.k) : null, n: numIn(l.snap.n, 0, 0, 1e4), cmp: !!l.snap.cmp };
-      if (Array.isArray(l.snap.act)) o.snap.act = l.snap.act.filter(function (k2) { return typeof k2 === 'string'; });
+    if (log.fightDone) {
+      normalized.acts = normalized.acts || {};
+      if (!normalized.acts.fight) normalized.acts.fight = { done: true, xp: 250, n: 'Luta' };
     }
-    return o;
+    var on = Array.isArray(log.actOn)
+      ? log.actOn.filter(function (activityId) {
+          return typeof activityId === 'string' && activityId;
+        })
+      : [];
+    if (log.fightOn && !(normalized.acts && normalized.acts.fight) && on.indexOf('fight') < 0) on.push('fight');
+    if (on.length)
+      normalized.actOn = on.filter(function (activityId, index, list) {
+        return list.indexOf(activityId) === index;
+      });
+    if (log.runOn) normalized.runOn = true;
+    if (log.wk !== undefined && (log.wk === null || WORKOUT_KEYS.indexOf(log.wk) >= 0)) normalized.wk = log.wk;
+    if (isObject(log.snap) && Array.isArray(log.snap.hd)) {
+      normalized.snap = {
+        hd: log.snap.hd.filter(function (habitId) {
+          return typeof habitId === 'string';
+        }),
+        v: isObject(log.snap.v) ? log.snap.v : {},
+        k:
+          log.snap.k === undefined || log.snap.k === null || WORKOUT_KEYS.indexOf(log.snap.k) >= 0
+            ? log.snap.k === undefined
+              ? null
+              : log.snap.k
+            : null,
+        n: numberWithin(log.snap.n, 0, 0, 1e4),
+        cmp: !!log.snap.cmp,
+      };
+      if (Array.isArray(log.snap.act))
+        normalized.snap.act = log.snap.act.filter(function (habitId) {
+          return typeof habitId === 'string';
+        });
+    }
+    return normalized;
   }
 
-  function migrate(s, today) {
-    var d = defaultState(today);
-    if (!isObj(s)) return d;
-    var st = isObj(s.settings) ? s.settings : {}, ds = d.settings, hb = isObj(st.habits) ? st.habits : {}, nt = isObj(st.notif) ? st.notif : {};
-    var o = { v: 2 };
-    o.settings = {
-      start: typeof st.start === 'string' && DATE_RE.test(st.start) ? st.start : ds.start,
-      months: Math.round(ranged(st.months, 6, 'months')),
-      w0: ranged(st.w0, ds.w0, 'w0'), wg: ranged(st.wg, ds.wg, 'wg'), bf0: ranged(st.bf0, ds.bf0, 'bf0'), bfg: ranged(st.bfg, ds.bfg, 'bfg'), height: ranged(st.height, ds.height, 'height'),
-      habits: { water: ranged(hb.water, ds.habits.water, 'water'), protein: ranged(hb.protein, ds.habits.protein, 'protein'), sleep: ranged(hb.sleep, ds.habits.sleep, 'sleep'), steps: ranged(hb.steps, ds.habits.steps, 'steps') },
-      schedule: normSchedule(st.schedule, ds.schedule),
-      notif: { on: !!nt.on, items: normReminders(nt.items) },
-      habitDefs: normHabitDefs(st.habitDefs),
-      exArchive: normExArchive(st.exArchive),
-      icsSeq: Math.round(numIn(st.icsSeq, 0, 0, 1e6)), icsAt: typeof st.icsAt === 'string' && DATE_RE.test(st.icsAt) ? st.icsAt : null
+  function migrate(saved, today) {
+    var defaults = defaultState(today);
+    if (!isObject(saved)) return defaults;
+    var settings = isObject(saved.settings) ? saved.settings : {},
+      defaultSettings = defaults.settings,
+      habitGoals = isObject(settings.habits) ? settings.habits : {},
+      notifications = isObject(settings.notif) ? settings.notif : {};
+    var result = { v: 2 };
+    result.settings = {
+      start:
+        typeof settings.start === 'string' && DATE_PATTERN.test(settings.start)
+          ? settings.start
+          : defaultSettings.start,
+      months: Math.round(ranged(settings.months, 6, 'months')),
+      w0: goalValue(settings.w0, defaultSettings.w0, 'w0'),
+      wg: goalValue(settings.wg, defaultSettings.wg, 'wg'),
+      bf0: goalValue(settings.bf0, defaultSettings.bf0, 'bf0'),
+      bfg: goalValue(settings.bfg, defaultSettings.bfg, 'bfg'),
+      height: ranged(settings.height, defaultSettings.height, 'height'),
+      habits: {
+        water: ranged(habitGoals.water, defaultSettings.habits.water, 'water'),
+        protein: ranged(habitGoals.protein, defaultSettings.habits.protein, 'protein'),
+        sleep: ranged(habitGoals.sleep, defaultSettings.habits.sleep, 'sleep'),
+        steps: ranged(habitGoals.steps, defaultSettings.habits.steps, 'steps'),
+      },
+      schedule: normalizeSchedule(settings.schedule, defaultSettings.schedule),
+      notif: { on: !!notifications.on, items: normalizeReminders(notifications.items) },
+      habitDefs: normalizeHabitDefinitions(settings.habitDefs),
+      exArchive: normalizeExerciseArchive(settings.exArchive),
+      icsSeq: Math.round(numberWithin(settings.icsSeq, 0, 0, 1e6)),
+      icsAt: typeof settings.icsAt === 'string' && DATE_PATTERN.test(settings.icsAt) ? settings.icsAt : null,
     };
-    if (st.demo === true) o.settings.demo = true;   // dados de exemplo: nunca viram cópia de segurança
+    var name = cleanName(settings.name);
+    if (name) result.settings.name = name;
+    if (settings.demo === true) result.settings.demo = true; // dados de exemplo: nunca viram cópia de segurança
     /* v1 -> v2: a luta vira a primeira atividade (configuração e lembrete antigos são herdados) */
-    if (Array.isArray(st.activities)) o.settings.activities = normActivities(st.activities);
+    if (Array.isArray(settings.activities)) result.settings.activities = normalizeActivities(settings.activities);
     else {
-      var fa = defaultActivity(), fm = isObj(st.fight) ? st.fight : {}, legacy = (Array.isArray(nt.items) ? nt.items : []).filter(function (it) { return isObj(it) && it.id === 'fight'; })[0];
-      if (isObj(st.fight)) fa.days = [0, 1, 2, 3, 4, 5, 6].filter(function (dw) { return fm[dw] === true; });
-      if (legacy) {
-        fa.remind.on = !!legacy.on;
-        if (typeof legacy.time === 'string' && TIME_RE.test(legacy.time)) {
-          var lt = legacy.time.split(':');
-          fa.remind.lead = Math.max(0, Math.min(180, (19 * 60 + 30) - (+lt[0] * 60 + +lt[1])));
+      var fightActivity = defaultActivity(),
+        fightDays = isObject(settings.fight) ? settings.fight : {},
+        legacyReminder = (Array.isArray(notifications.items) ? notifications.items : []).filter(function (item) {
+          return isObject(item) && item.id === 'fight';
+        })[0];
+      if (isObject(settings.fight))
+        fightActivity.days = [0, 1, 2, 3, 4, 5, 6].filter(function (weekday) {
+          return fightDays[weekday] === true;
+        });
+      if (legacyReminder) {
+        fightActivity.remind.on = !!legacyReminder.on;
+        if (typeof legacyReminder.time === 'string' && TIME_PATTERN.test(legacyReminder.time)) {
+          var legacyTime = legacyReminder.time.split(':');
+          fightActivity.remind.lead = Math.max(0, Math.min(180, 19 * 60 + 30 - (+legacyTime[0] * 60 + +legacyTime[1])));
         }
       }
-      o.settings.activities = [fa];
+      result.settings.activities = [fightActivity];
     }
-    if (Array.isArray(st.schedHist)) {
-      var hist = st.schedHist.filter(function (h) { return isObj(h) && typeof h.from === 'string' && (DATE_RE.test(h.from)); }).map(function (h) {
-        var am = isObj(h.acts) ? normActMap(h.acts) : (isObj(h.fight) ? { fight: normDays([0, 1, 2, 3, 4, 5, 6].filter(function (dw) { return h.fight[dw] === true; })) } : {});
-        return { from: h.from, schedule: normSchedule(h.schedule, o.settings.schedule), acts: am };
-      }).sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; });
-      if (hist.length) o.settings.schedHist = hist;
+    if (Array.isArray(settings.schedHist)) {
+      var history = settings.schedHist
+        .filter(function (entry) {
+          return isObject(entry) && typeof entry.from === 'string' && DATE_PATTERN.test(entry.from);
+        })
+        .map(function (entry) {
+          var activityDays = isObject(entry.acts)
+            ? normalizeActivityMap(entry.acts)
+            : isObject(entry.fight)
+              ? {
+                  fight: normalizeDays(
+                    [0, 1, 2, 3, 4, 5, 6].filter(function (weekday) {
+                      return entry.fight[weekday] === true;
+                    }),
+                  ),
+                }
+              : {};
+          return {
+            from: entry.from,
+            schedule: normalizeSchedule(entry.schedule, result.settings.schedule),
+            acts: activityDays,
+          };
+        })
+        .sort(function (first, second) {
+          return first.from < second.from ? -1 : first.from > second.from ? 1 : 0;
+        });
+      if (history.length) result.settings.schedHist = history;
     }
-    var pl = isObj(s.plan) ? s.plan : {};
-    o.plan = { A: normPlan(pl.A, d.plan.A), B: normPlan(pl.B, d.plan.B), C: normPlan(pl.C, d.plan.C) };
-    o.logs = {};
-    if (isObj(s.logs)) Object.keys(s.logs).forEach(function (k) { if (DATE_RE.test(k) && isObj(s.logs[k])) o.logs[k] = normLog(s.logs[k]); });
-    var byDay = {};
-    (Array.isArray(s.weights) ? s.weights : []).forEach(function (w) {
-      if (!isObj(w) || typeof w.d !== 'string' || !DATE_RE.test(w.d)) return;
-      var kg = ranged(w.kg, undefined, 'kg'); if (kg === undefined) return;
-      var x = { d: w.d, kg: kg }, bf = ranged(w.bf, undefined, 'bf'), wa = ranged(w.waist, undefined, 'waist');
-      if (bf !== undefined) x.bf = bf; if (wa !== undefined) x.waist = wa;
-      var old = byDay[w.d];   // pesagem repetida: vale a última, sem perder gordura/cintura já lidas
-      if (old) ['bf', 'waist'].forEach(function (k) { if (x[k] === undefined && old[k] !== undefined) x[k] = old[k]; });
-      byDay[w.d] = x;
+    var savedPlan = isObject(saved.plan) ? saved.plan : {};
+    result.plan = {
+      A: normalizePlan(savedPlan.A, defaults.plan.A),
+      B: normalizePlan(savedPlan.B, defaults.plan.B),
+      C: normalizePlan(savedPlan.C, defaults.plan.C),
+    };
+    result.logs = {};
+    if (isObject(saved.logs))
+      Object.keys(saved.logs).forEach(function (date) {
+        if (DATE_PATTERN.test(date) && isObject(saved.logs[date])) result.logs[date] = normalizeLog(saved.logs[date]);
+      });
+    var weightByDate = {};
+    (Array.isArray(saved.weights) ? saved.weights : []).forEach(function (entry) {
+      if (!isObject(entry) || typeof entry.d !== 'string' || !DATE_PATTERN.test(entry.d)) return;
+      var kg = ranged(entry.kg, undefined, 'kg');
+      if (kg === undefined) return;
+      var weighing = { d: entry.d, kg: kg },
+        bf = ranged(entry.bf, undefined, 'bf'),
+        waist = ranged(entry.waist, undefined, 'waist');
+      if (bf !== undefined) weighing.bf = bf;
+      if (waist !== undefined) weighing.waist = waist;
+      var previous = weightByDate[entry.d]; // pesagem repetida: vale a última, sem perder gordura/cintura já lidas
+      if (previous)
+        ['bf', 'waist'].forEach(function (field) {
+          if (weighing[field] === undefined && previous[field] !== undefined) weighing[field] = previous[field];
+        });
+      weightByDate[entry.d] = weighing;
     });
-    o.weights = Object.keys(byDay).sort().map(function (k) { return byDay[k]; });
-    o.fired = {};
-    if (isObj(s.fired)) Object.keys(s.fired).forEach(function (k) { if (s.fired[k]) o.fired[k] = 1; });
-    freeze(o, today);
-    return o;
+    result.weights = Object.keys(weightByDate)
+      .sort()
+      .map(function (date) {
+        return weightByDate[date];
+      });
+    result.fired = {};
+    if (isObject(saved.fired))
+      Object.keys(saved.fired).forEach(function (key) {
+        if (saved.fired[key]) result.fired[key] = 1;
+      });
+    freezePastDays(result, today);
+    return result;
   }
 
-  function logOf(state, date) { return state.logs[date] || null; }
+  function logForDate(state, date) {
+    return state.logs[date] || null;
+  }
 
   /* ---- Cronograma com histórico: mudar a agenda não reescreve dias passados ---- */
   function scheduleAt(state, date) {
-    var h = state.settings.schedHist;
-    if (Array.isArray(h)) for (var i = h.length - 1; i >= 0; i--) if (h[i].from <= date) return h[i];
+    var history = state.settings.schedHist;
+    if (Array.isArray(history))
+      for (var index = history.length - 1; index >= 0; index--) if (history[index].from <= date) return history[index];
     return state.settings;
   }
-  function copyMap(m) { var o = {}; for (var i = 0; i < 7; i++) o[i] = m[i]; return o; }
-  function actMapNow(state) {
-    var m = {};
-    (state.settings.activities || []).forEach(function (a) { if (a.on) m[a.id] = a.days.slice(); });
-    return m;
+  function copyWeek(week) {
+    var result = {};
+    for (var weekday = 0; weekday < 7; weekday++) result[weekday] = week[weekday];
+    return result;
   }
-  function copyActs(m) { var o = {}; Object.keys(m).forEach(function (k) { o[k] = m[k].slice(); }); return o; }
+  function currentActivityMap(state) {
+    var map = {};
+    (state.settings.activities || []).forEach(function (activity) {
+      if (activity.on) map[activity.id] = activity.days.slice();
+    });
+    return map;
+  }
+  function copyActivityMap(map) {
+    var result = {};
+    Object.keys(map).forEach(function (activityId) {
+      result[activityId] = map[activityId].slice();
+    });
+    return result;
+  }
   /* Executa fn (que altera settings.schedule e/ou as atividades) registrando a vigência a partir de hoje.
      Dias passados continuam usando a agenda da época. */
-  function editSchedule(state, today, fn) {
-    var st = state.settings;
-    if (!Array.isArray(st.schedHist) || !st.schedHist.length) st.schedHist = [{ from: '0000-00-00', schedule: copyMap(st.schedule), acts: actMapNow(state) }];
-    var last = st.schedHist[st.schedHist.length - 1];
-    if (last.from !== today) { last = { from: today, schedule: copyMap(st.schedule), acts: copyActs(last.acts || actMapNow(state)) }; st.schedHist.push(last); }
-    fn();
-    last.schedule = copyMap(st.schedule); last.acts = actMapNow(state);
+  function editSchedule(state, today, change) {
+    var settings = state.settings;
+    if (!Array.isArray(settings.schedHist) || !settings.schedHist.length)
+      settings.schedHist = [
+        { from: '0000-00-00', schedule: copyWeek(settings.schedule), acts: currentActivityMap(state) },
+      ];
+    var last = settings.schedHist[settings.schedHist.length - 1];
+    if (last.from !== today) {
+      last = {
+        from: today,
+        schedule: copyWeek(settings.schedule),
+        acts: copyActivityMap(last.acts || currentActivityMap(state)),
+      };
+      settings.schedHist.push(last);
+    }
+    change();
+    last.schedule = copyWeek(settings.schedule);
+    last.acts = currentActivityMap(state);
   }
 
   /* Treino agendado para a data (A, B, C, R, null). */
   function workoutFor(state, date) {
-    var l = state.logs[date];
-    if (l && l.wk !== undefined) return l.wk;
-    var v = scheduleAt(state, date).schedule[wday(date)];
-    return v === undefined ? null : v;
+    var log = state.logs[date];
+    if (log && log.wk !== undefined) return log.wk;
+    var scheduled = scheduleAt(state, date).schedule[weekdayOf(date)];
+    return scheduled === undefined ? null : scheduled;
   }
   /* Ids das atividades previstas para a data, pela agenda da época. */
-  function actIdsAt(state, date) {
-    var sc = scheduleAt(state, date), w = wday(date);
-    if (sc.acts) return Object.keys(sc.acts).filter(function (id) { return sc.acts[id].indexOf(w) >= 0; });
-    return (state.settings.activities || []).filter(function (a) { return a.on && a.days.indexOf(w) >= 0; }).map(function (a) { return a.id; });
+  function activityIdsOn(state, date) {
+    var schedule = scheduleAt(state, date),
+      weekday = weekdayOf(date);
+    if (schedule.acts)
+      return Object.keys(schedule.acts).filter(function (id) {
+        return schedule.acts[id].indexOf(weekday) >= 0;
+      });
+    return (state.settings.activities || [])
+      .filter(function (activity) {
+        return activity.on && activity.days.indexOf(weekday) >= 0;
+      })
+      .map(function (activity) {
+        return activity.id;
+      });
   }
-  function findAct(state, id) { var l = state.settings.activities || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function findActivity(state, id) {
+    var activities = state.settings.activities || [];
+    for (var index = 0; index < activities.length; index++) if (activities[index].id === id) return activities[index];
+    return null;
+  }
   /* Linhas de atividade do dia: previstas + extras + feitas (inclusive de atividades já removidas, com nome congelado). */
   function dayActivities(state, date) {
-    var l = state.logs[date] || {}, ids = [], sched = actIdsAt(state, date);
-    function add(id) { if (ids.indexOf(id) < 0) ids.push(id); }
-    sched.forEach(add); (l.actOn || []).forEach(add); Object.keys(l.acts || {}).forEach(add);
+    var log = state.logs[date] || {},
+      ids = [],
+      scheduledIds = activityIdsOn(state, date);
+    function add(id) {
+      if (ids.indexOf(id) < 0) ids.push(id);
+    }
+    scheduledIds.forEach(add);
+    (log.actOn || []).forEach(add);
+    Object.keys(log.acts || {}).forEach(add);
     var rows = [];
     ids.forEach(function (id) {
-      var a = findAct(state, id), fr = l.acts && l.acts[id], done = !!(fr && fr.done);
-      if (!a && !done) return;
-      rows.push({ id: id, name: a ? a.name : fr.n, icon: a ? a.icon : 'check', time: a ? a.time : null, xp: done ? fr.xp : a.xp, done: done, scheduled: sched.indexOf(id) >= 0, extra: sched.indexOf(id) < 0 && (l.actOn || []).indexOf(id) >= 0, removed: !a });
+      var activity = findActivity(state, id),
+        frozen = log.acts && log.acts[id],
+        done = !!(frozen && frozen.done);
+      if (!activity && !done) return;
+      rows.push({
+        id: id,
+        name: activity ? activity.name : frozen.n,
+        icon: activity ? activity.icon : 'check',
+        time: activity ? activity.time : null,
+        xp: done ? frozen.xp : activity.xp,
+        done: done,
+        scheduled: scheduledIds.indexOf(id) >= 0,
+        extra: scheduledIds.indexOf(id) < 0 && (log.actOn || []).indexOf(id) >= 0,
+        removed: !activity,
+      });
     });
-    rows.sort(function (x, y) {
-      if (x.time && y.time) return x.time < y.time ? -1 : x.time > y.time ? 1 : x.name.localeCompare(y.name);
-      if (x.time) return -1; if (y.time) return 1;
-      return x.name.localeCompare(y.name);
+    rows.sort(function (first, second) {
+      if (first.time && second.time)
+        return first.time < second.time ? -1 : first.time > second.time ? 1 : first.name.localeCompare(second.name);
+      if (first.time) return -1;
+      if (second.time) return 1;
+      return first.name.localeCompare(second.name);
     });
     return rows;
   }
   /* Dias com atividade prevista que conta para a sequência. */
   function streakActScheduled(state, date) {
-    return actIdsAt(state, date).some(function (id) { var a = findAct(state, id); return a && a.streak; });
+    return activityIdsOn(state, date).some(function (id) {
+      var activity = findActivity(state, id);
+      return activity && activity.streak;
+    });
   }
 
-  function habitValues(state, date) { var l = state.logs[date]; return (l && l.h) || {}; }
+  /* Há algum compromisso semanal na agenda vigente na data? Sem nenhum, não existe "dia de descanso". */
+  function hasWeeklyCommitment(state, date) {
+    var agenda = scheduleAt(state, date);
+    var hasWorkoutDay = Object.keys(agenda.schedule).some(function (weekday) {
+      return !!agenda.schedule[weekday];
+    });
+    if (hasWorkoutDay) return true;
+    var daysById = agenda.acts || currentActivityMap(state);
+    return Object.keys(daysById).some(function (id) {
+      var activity = findActivity(state, id);
+      return !!(activity && activity.streak && daysById[id].length);
+    });
+  }
+  function isRestDay(state, date) {
+    if (workoutFor(state, date) || streakActScheduled(state, date)) return false;
+    var log = state.logs[date];
+    return (!!log && log.wk === null) || hasWeeklyCommitment(state, date);
+  }
+
+  function habitValues(state, date) {
+    var log = state.logs[date];
+    return (log && log.h) || {};
+  }
   function liveHabit(state, date, key) {
-    var h = habitValues(state, date), c = state.settings.habits;
-    if (key === 'water') return (h.water || 0) >= c.water * 1000;
-    if (key === 'protein') return (h.protein || 0) >= c.protein;
-    if (key === 'sleep') return (h.sleep || 0) >= c.sleep;
-    if (key === 'steps') return (h.steps || 0) >= c.steps;
-    if (key === 'ice') return !!h.ice;
-    return !!h[key];   // hábitos sim/não criados pelo usuário
+    var values = habitValues(state, date),
+      goals = state.settings.habits;
+    if (key === 'water') return (values.water || 0) >= goals.water * 1000;
+    if (key === 'protein') return (values.protein || 0) >= goals.protein;
+    if (key === 'sleep') return (values.sleep || 0) >= goals.sleep;
+    if (key === 'steps') return (values.steps || 0) >= goals.steps;
+    if (key === 'ice') return !!values.ice;
+    return !!values[key]; // hábitos sim/não criados pelo usuário
   }
   /* Dias passados usam o retrato (snap) gravado: mudar metas não apaga XP já ganho. */
   function habitDone(state, date, key) {
-    var l = state.logs[date];
-    if (l && l.snap && l.snap.hd) return l.snap.hd.indexOf(key) >= 0;
+    var log = state.logs[date];
+    if (log && log.snap && log.snap.hd) return log.snap.hd.indexOf(key) >= 0;
     return liveHabit(state, date, key);
   }
 
-  function countSets(l) {
-    var n = 0;
-    if (!l || !l.sets) return 0;
-    Object.keys(l.sets).forEach(function (id) { (l.sets[id] || []).forEach(function (s) { if (s && s.r > 0) n++; }); });
-    return n;
+  function countSets(log) {
+    var total = 0;
+    if (!log || !log.sets) return 0;
+    Object.keys(log.sets).forEach(function (id) {
+      (log.sets[id] || []).forEach(function (set) {
+        if (set && set.r > 0) total++;
+      });
+    });
+    return total;
   }
   function plannedSets(state, key) {
-    var w = state.plan[key]; if (!w) return 0;
-    return w.ex.reduce(function (a, e) { return a + e.sets; }, 0);
+    var workout = state.plan[key];
+    if (!workout) return 0;
+    return workout.ex.reduce(function (total, exercise) {
+      return total + exercise.sets;
+    }, 0);
   }
   function doneSetsOfPlan(state, date, key) {
-    var w = state.plan[key], l = state.logs[date], n = 0;
-    if (!w || !l || !l.sets) return 0;
-    w.ex.forEach(function (e) { (l.sets[e.id] || []).forEach(function (s, i) { if (s && s.r > 0 && i < e.sets) n++; }); });
-    return n;
+    var workout = state.plan[key],
+      log = state.logs[date],
+      total = 0;
+    if (!workout || !log || !log.sets) return 0;
+    workout.ex.forEach(function (exercise) {
+      (log.sets[exercise.id] || []).forEach(function (set, index) {
+        if (set && set.r > 0 && index < exercise.sets) total++;
+      });
+    });
+    return total;
   }
 
   function liveComplete(state, date, key) {
@@ -472,107 +1177,213 @@
   /* Grava o retrato do dia (hábitos cumpridos e treino completo) com as metas da época.
      Ao reeditar um dia, só reavalia o que mudou; o resto continua como estava. */
   function stampDay(state, date) {
-    var l = state.logs[date]; if (!l) return;
-    var old = l.snap, h = l.h || {}, key = workoutFor(state, date), n = countSets(l), hd = [], v = {};
+    var log = state.logs[date];
+    if (!log) return;
+    var previous = log.snap,
+      habits = log.h || {},
+      key = workoutFor(state, date),
+      setCount = countSets(log),
+      doneHabits = [],
+      values = {};
     /* hábitos que valiam no dia (snap.act): os ativos na época; sem isso, os 5 originais */
-    var act = old ? (Array.isArray(old.act) ? old.act.slice() : HABITS.slice()) : habitKeys(state);
-    if (old) habitKeys(state).forEach(function (k) { if (act.indexOf(k) < 0 && h[k]) act.push(k); });
-    act.forEach(function (k) {
-      var val = (k === 'ice' || /^h_/.test(k)) ? !!h[k] : (h[k] || 0);
-      v[k] = val;
-      var keep = old && old.v && old.v[k] === val && Array.isArray(old.hd);
-      if (keep ? old.hd.indexOf(k) >= 0 : liveHabit(state, date, k)) hd.push(k);
+    var activeHabits = previous
+      ? Array.isArray(previous.act)
+        ? previous.act.slice()
+        : HABITS.slice()
+      : habitKeys(state);
+    if (previous)
+      habitKeys(state).forEach(function (habitId) {
+        if (activeHabits.indexOf(habitId) < 0 && habits[habitId]) activeHabits.push(habitId);
+      });
+    activeHabits.forEach(function (habitId) {
+      var value = habitId === 'ice' || /^h_/.test(habitId) ? !!habits[habitId] : habits[habitId] || 0;
+      values[habitId] = value;
+      var keep = previous && previous.v && previous.v[habitId] === value && Array.isArray(previous.hd);
+      if (keep ? previous.hd.indexOf(habitId) >= 0 : liveHabit(state, date, habitId)) doneHabits.push(habitId);
     });
-    var cmp = old && old.k === key && old.n === n && typeof old.cmp === 'boolean' ? old.cmp : liveComplete(state, date, key);
-    l.snap = { hd: hd, v: v, k: key, n: n, cmp: cmp, act: act };
+    var complete =
+      previous && previous.k === key && previous.n === setCount && typeof previous.cmp === 'boolean'
+        ? previous.cmp
+        : liveComplete(state, date, key);
+    log.snap = { hd: doneHabits, v: values, k: key, n: setCount, cmp: complete, act: activeHabits };
   }
   /* Congela todos os dias anteriores a hoje que ainda não têm retrato (também migra dados antigos). */
-  function freeze(state, today) {
-    Object.keys(state.logs).forEach(function (d) { if (d < today && !state.logs[d].snap) stampDay(state, d); });
+  function freezePastDays(state, today) {
+    Object.keys(state.logs).forEach(function (date) {
+      if (date < today && !state.logs[date].snap) stampDay(state, date);
+    });
   }
 
   function dayBreakdown(state, date) {
-    var l = state.logs[date] || {};
-    var sets = countSets(l), key = workoutFor(state, date);
-    var complete = l.snap ? !!(key && state.plan[key] && l.snap.cmp) : liveComplete(state, date, key);
-    var keys = l.snap ? (Array.isArray(l.snap.act) ? l.snap.act : HABITS) : habitKeys(state);
-    var habits = keys.filter(function (k) { return habitDone(state, date, k); });
-    var run = !!(l.run && l.run.done);
-    var acts = Object.keys(l.acts || {}).filter(function (id) { return l.acts[id].done; }).map(function (id) { var cur = findAct(state, id); return { id: id, n: cur ? cur.name : l.acts[id].n, xp: l.acts[id].xp }; });
-    var actXP = acts.reduce(function (t, a) { return t + a.xp; }, 0);
-    var weigh = state.weights.some(function (w) { return w.d === date; });
+    var log = state.logs[date] || {};
+    var sets = countSets(log),
+      key = workoutFor(state, date);
+    var complete = log.snap ? !!(key && state.plan[key] && log.snap.cmp) : liveComplete(state, date, key);
+    var keys = log.snap ? (Array.isArray(log.snap.act) ? log.snap.act : HABITS) : habitKeys(state);
+    var habits = keys.filter(function (habitId) {
+      return habitDone(state, date, habitId);
+    });
+    var run = !!(log.run && log.run.done);
+    var activities = Object.keys(log.acts || {})
+      .filter(function (id) {
+        return log.acts[id].done;
+      })
+      .map(function (id) {
+        var current = findActivity(state, id);
+        return { id: id, n: current ? current.name : log.acts[id].n, xp: log.acts[id].xp };
+      });
+    var activityXP = activities.reduce(function (sum, activity) {
+      return sum + activity.xp;
+    }, 0);
+    var weigh = state.weights.some(function (entry) {
+      return entry.d === date;
+    });
     var all = keys.length >= 2 && habits.length === keys.length;
-    var x = {
-      sets: sets, setsXP: sets * XP.set,
-      complete: complete, workoutXP: complete ? XP.workout : 0,
-      run: run, runXP: run ? XP.run : 0,
-      acts: acts, actXP: actXP,
-      habits: habits, habitsXP: habits.length * XP.habit, habitTotal: keys.length,
-      allHabits: all, allXP: all ? XP.allHabits : 0,
-      weigh: weigh, weighXP: weigh ? XP.weigh : 0
+    var breakdown = {
+      sets: sets,
+      setsXP: sets * XP.set,
+      complete: complete,
+      workoutXP: complete ? XP.workout : 0,
+      run: run,
+      runXP: run ? XP.run : 0,
+      acts: activities,
+      actXP: activityXP,
+      habits: habits,
+      habitsXP: habits.length * XP.habit,
+      habitTotal: keys.length,
+      allHabits: all,
+      allXP: all ? XP.allHabits : 0,
+      weigh: weigh,
+      weighXP: weigh ? XP.weigh : 0,
     };
-    x.total = x.setsXP + x.workoutXP + x.runXP + x.actXP + x.habitsXP + x.allXP + x.weighXP;
-    return x;
+    breakdown.total =
+      breakdown.setsXP +
+      breakdown.workoutXP +
+      breakdown.runXP +
+      breakdown.actXP +
+      breakdown.habitsXP +
+      breakdown.allXP +
+      breakdown.weighXP;
+    return breakdown;
   }
 
   function allDates(state) {
-    var m = {};
-    Object.keys(state.logs).forEach(function (d) { m[d] = 1; });
-    state.weights.forEach(function (w) { m[w.d] = 1; });
-    return Object.keys(m).sort();
+    var dates = {};
+    Object.keys(state.logs).forEach(function (date) {
+      dates[date] = 1;
+    });
+    state.weights.forEach(function (entry) {
+      dates[entry.d] = 1;
+    });
+    return Object.keys(dates).sort();
   }
-  function xpMap(state) {
-    var m = {};
-    allDates(state).forEach(function (d) { m[d] = dayBreakdown(state, d).total; });
-    return m;
+  function xpByDate(state) {
+    var map = {};
+    allDates(state).forEach(function (date) {
+      map[date] = dayBreakdown(state, date).total;
+    });
+    return map;
   }
   function totalXP(state) {
-    var m = xpMap(state), t = 0;
-    Object.keys(m).forEach(function (d) { t += m[d]; });
-    return t;
+    var map = xpByDate(state),
+      total = 0;
+    Object.keys(map).forEach(function (date) {
+      total += map[date];
+    });
+    return total;
   }
 
-  function costOf(l) { return 500 + 150 * l; }
-  function levelInfo(total) {
-    var l = 1, rem = total;
-    while (rem >= costOf(l)) { rem -= costOf(l); l++; }
-    return { level: l, cur: rem, need: costOf(l), pct: rem / costOf(l) };
+  function levelCost(level) {
+    return 500 + 150 * level;
   }
-  var RANKS = [[1, 'NOVATO'], [5, 'APRENDIZ'], [10, 'GUERREIRO'], [20, 'VETERANO'], [30, 'MESTRE'], [40, 'LENDA']];
+  function levelInfo(total) {
+    var level = 1,
+      remaining = total;
+    while (remaining >= levelCost(level)) {
+      remaining -= levelCost(level);
+      level++;
+    }
+    return { level: level, cur: remaining, need: levelCost(level), pct: remaining / levelCost(level) };
+  }
+  /* Patentes: 17, uma a cada 4 níveis. Três famílias com classes da 5ª à 1ª, depois duas patentes únicas.
+     Dentro da patente, as 3 estrelas acendem uma por nível; no nível 69 o Rei Mago completa as 3. */
+  var RANK_COUNT = 17,
+    LEVELS_PER_RANK = 4,
+    STARS_PER_RANK = 3,
+    CLASSES_PER_FAMILY = 5,
+    FULL_STARS_LEVEL = 69;
+  var CLASS_FAMILIES = [
+    { family: 'junior', label: 'Júnior' },
+    { family: 'intermediate', label: 'Intermediário' },
+    { family: 'senior', label: 'Sênior' },
+  ];
+  var UNIQUE_RANKS = [
+    { family: 'knight', label: 'Grande Cavaleiro Mágico' },
+    { family: 'wizardKing', label: 'Rei Mago' },
+  ];
+  function rankStartLevel(index) {
+    return index * LEVELS_PER_RANK + 1;
+  }
+  function rankByIndex(index) {
+    var classRanks = CLASS_FAMILIES.length * CLASSES_PER_FAMILY;
+    if (index >= classRanks) {
+      var unique = UNIQUE_RANKS[index - classRanks];
+      return { index: index, family: unique.family, classNumber: null, name: unique.label };
+    }
+    var group = CLASS_FAMILIES[Math.floor(index / CLASSES_PER_FAMILY)],
+      classNumber = CLASSES_PER_FAMILY - (index % CLASSES_PER_FAMILY);
+    return {
+      index: index,
+      family: group.family,
+      classNumber: classNumber,
+      name: group.label + ' ' + classNumber + 'ª classe',
+    };
+  }
+  function rankInfo(level) {
+    var info = rankByIndex(Math.min(RANK_COUNT - 1, Math.floor((level - 1) / LEVELS_PER_RANK)));
+    info.filledStars = level >= FULL_STARS_LEVEL ? STARS_PER_RANK : (level - 1) % LEVELS_PER_RANK;
+    return info;
+  }
   function rankOf(level) {
-    for (var i = RANKS.length - 1; i > 0; i--) if (level >= RANKS[i][0]) break;
-    return RANKS[i][1];
+    return rankInfo(level).name;
   }
   /* Próxima patente e o XP que falta para ela; null na última. */
   function nextRank(total) {
-    var L = levelInfo(total), next = RANKS.filter(function (r) { return r[0] > L.level; })[0];
-    if (!next) return null;
-    var xp = -L.cur;
-    for (var l = L.level; l < next[0]; l++) xp += costOf(l);
-    return { level: next[0], name: next[1], xp: xp };
+    var info = levelInfo(total),
+      index = rankInfo(info.level).index;
+    if (index === RANK_COUNT - 1) return null;
+    var startLevel = rankStartLevel(index + 1),
+      xp = -info.cur;
+    for (var level = info.level; level < startLevel; level++) xp += levelCost(level);
+    return { level: startLevel, name: rankByIndex(index + 1).name, xp: xp };
   }
 
   /* Sequência: dias com atividade; descanso agendado e o dia de hoje ainda vazio não quebram. */
   function streak(state, today, map) {
-    map = map || xpMap(state);
-    var s = 0, d = today, start = state.settings.start;
-    for (var i = 0; i < 800; i++) {
-      if (d < start) break;
-      var act = (map[d] || 0) > 0;
-      if (act) s++;
-      else if (d === today) { /* hoje ainda não conta nem quebra */ }
-      else {
-        var key = workoutFor(state, d), rest = !key && !streakActScheduled(state, d);
-        if (!rest) break;
-      }
-      d = addDays(d, -1);
+    map = map || xpByDate(state);
+    var count = 0,
+      date = today,
+      start = state.settings.start;
+    for (var index = 0; index < 800; index++) {
+      if (date < start) break;
+      var hasXP = (map[date] || 0) > 0;
+      if (hasXP) count++;
+      else if (date === today) {
+        /* hoje ainda não conta nem quebra */
+      } else if (!isRestDay(state, date)) break;
+      date = addDays(date, -1);
     }
-    return s;
+    return count;
   }
 
   /* Resumo de um estado, para comparar o arquivo importado com o que está no aparelho. */
   function backupSummary(state) {
-    var m = xpMap(state), days = Object.keys(m).filter(function (d) { return m[d] > 0; }).sort();
+    var map = xpByDate(state),
+      days = Object.keys(map)
+        .filter(function (date) {
+          return map[date] > 0;
+        })
+        .sort();
     return { days: days.length, weights: state.weights.length, last: days.length ? days[days.length - 1] : null };
   }
   /* O arquivo parece ser o errado: vazio, com menos dias ou com último registro mais antigo. */
@@ -584,397 +1395,954 @@
      "Lembrar em 7 dias" guarda a data do adiamento. Nunca no exemplo. */
   function backupDue(state, today, last, snoozed, map) {
     if (state.settings.demo) return false;
-    if (snoozed) { var since = diffDays(today, snoozed); if (since >= 0 && since < 7) return false; }
-    if (last && diffDays(today, last) <= 14) return false;
-    map = map || xpMap(state);
-    return Object.keys(map).filter(function (d) { return map[d] > 0; }).length >= 7;
+    if (snoozed) {
+      var daysSince = differenceInDays(today, snoozed);
+      if (daysSince >= 0 && daysSince < 7) return false;
+    }
+    if (last && differenceInDays(today, last) <= 14) return false;
+    map = map || xpByDate(state);
+    return (
+      Object.keys(map).filter(function (date) {
+        return map[date] > 0;
+      }).length >= 7
+    );
   }
 
   /* Pesos: inclui o peso inicial no dia de início. */
   function weightSeries(state) {
-    var arr = state.weights.filter(function (w) { return w.kg > 0; }).map(function (w) { return { d: w.d, kg: w.kg, bf: w.bf, waist: w.waist }; });
-    var st = state.settings;
-    if (!arr.some(function (w) { return w.d === st.start; })) arr.push({ d: st.start, kg: st.w0, bf: st.bf0 });
-    arr.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
-    return arr;
+    var series = state.weights
+      .filter(function (entry) {
+        return entry.kg > 0;
+      })
+      .map(function (entry) {
+        return { d: entry.d, kg: entry.kg, bf: entry.bf, waist: entry.waist };
+      });
+    var settings = state.settings;
+    if (
+      settings.w0 != null &&
+      !series.some(function (entry) {
+        return entry.d === settings.start;
+      })
+    )
+      series.push({ d: settings.start, kg: settings.w0, bf: settings.bf0 });
+    series.sort(function (first, second) {
+      return first.d < second.d ? -1 : first.d > second.d ? 1 : 0;
+    });
+    return series;
   }
-  function lastWith(arr, key) {
-    for (var i = arr.length - 1; i >= 0; i--) if (arr[i][key] > 0) return arr[i];
+  function lastEntryWith(entries, key) {
+    for (var index = entries.length - 1; index >= 0; index--) if (entries[index][key] > 0) return entries[index];
     return null;
   }
   /* Regressão nos últimos 28 dias. Exige 3 pesagens nos últimos 14 dias e 7 dias de intervalo entre a primeira e a última. */
-  function regress(arr, today) {
-    var from = addDays(today, -28), from14 = addDays(today, -14);
-    var pts = arr.filter(function (w) { return w.d >= from; });
-    if (pts.filter(function (w) { return w.d >= from14; }).length < 3 || diffDays(pts[pts.length - 1].d, pts[0].d) < 7) return null;
-    var x0 = parse(pts[0].d), n = pts.length, sx = 0, sy = 0, sxy = 0, sxx = 0;
-    pts.forEach(function (p) { var x = (parse(p.d) - x0) / DAY / 7, y = p.kg; sx += x; sy += y; sxy += x * y; sxx += x * x; });
-    var den = n * sxx - sx * sx;
-    if (!den) return null;
-    var slope = (n * sxy - sx * sy) / den, xl = (parse(pts[n - 1].d) - x0) / DAY / 7;
-    return { slope: slope, fit: sy / n + slope * (xl - sx / n) };
+  function linearTrend(entries, today) {
+    var from = addDays(today, -28),
+      from14Days = addDays(today, -14);
+    var points = entries.filter(function (entry) {
+      return entry.d >= from;
+    });
+    if (
+      points.filter(function (entry) {
+        return entry.d >= from14Days;
+      }).length < 3 ||
+      differenceInDays(points[points.length - 1].d, points[0].d) < 7
+    )
+      return null;
+    var origin = parseIsoDate(points[0].d),
+      count = points.length,
+      sumX = 0,
+      sumY = 0,
+      sumXY = 0,
+      sumXX = 0;
+    points.forEach(function (point) {
+      var weeks = (parseIsoDate(point.d) - origin) / DAY_IN_MILLISECONDS / 7,
+        weight = point.kg;
+      sumX += weeks;
+      sumY += weight;
+      sumXY += weeks * weight;
+      sumXX += weeks * weeks;
+    });
+    var denominator = count * sumXX - sumX * sumX;
+    if (!denominator) return null;
+    var slope = (count * sumXY - sumX * sumY) / denominator,
+      lastWeeks = (parseIsoDate(points[count - 1].d) - origin) / DAY_IN_MILLISECONDS / 7;
+    return { slope: slope, fit: sumY / count + slope * (lastWeeks - sumX / count) };
   }
   /* kg por semana (negativo = perdendo). */
-  function weightSlope(arr, today) { var r = regress(arr, today); return r ? r.slope : null; }
+  function weightSlope(entries, today) {
+    var trend = linearTrend(entries, today);
+    return trend ? trend.slope : null;
+  }
   /* Peso atual suavizado (valor da reta de tendência na última pesagem); null se faltar evidência. */
-  function weightFit(arr, today) { var r = regress(arr, today); return r ? Math.round(r.fit * 10) / 10 : null; }
-  function weeksToGoal(cur, goal, slope) {
-    if (cur <= goal) return 0;
+  function weightFit(entries, today) {
+    var trend = linearTrend(entries, today);
+    return trend ? Math.round(trend.fit * 10) / 10 : null;
+  }
+  function weeksToGoal(current, goal, slope) {
+    if (goal == null) return null;
+    if (current <= goal) return 0;
     if (slope === null || slope >= -0.02) return null;
-    return Math.ceil((cur - goal) / -slope);
+    return Math.ceil((current - goal) / -slope);
   }
 
-  function sessionsOf(state, exId) {
-    var out = [];
-    Object.keys(state.logs).sort().forEach(function (d) {
-      var s = (state.logs[d].sets || {})[exId];
-      if (!s) return;
-      var done = s.filter(function (x) { return x && x.r > 0; });
-      if (done.length) out.push({ d: d, sets: done, pos: s.map(function (x) { return x && x.r > 0 ? x : null; }) });
-    });
-    return out;
+  function sessionsOf(state, exerciseId) {
+    var result = [];
+    Object.keys(state.logs)
+      .sort()
+      .forEach(function (date) {
+        var sets = (state.logs[date].sets || {})[exerciseId];
+        if (!sets) return;
+        var done = sets.filter(function (set) {
+          return set && set.r > 0;
+        });
+        if (done.length)
+          result.push({
+            d: date,
+            sets: done,
+            pos: sets.map(function (set) {
+              return set && set.r > 0 ? set : null;
+            }),
+          });
+      });
+    return result;
   }
   /* Carga de trabalho da sessão: a maior carga usada nas séries feitas. */
-  function workLoad(sess) { return sess.sets.reduce(function (m, x) { return Math.max(m, x.l || 0); }, 0); }
-  function lastSession(state, exId, before) {
-    var all = sessionsOf(state, exId).filter(function (s) { return s.d < before; });
-    return all.length ? all[all.length - 1] : null;
+  function workLoad(session) {
+    return session.sets.reduce(function (maximum, set) {
+      return Math.max(maximum, set.l || 0);
+    }, 0);
+  }
+  function lastSession(state, exerciseId, before) {
+    var sessions = sessionsOf(state, exerciseId).filter(function (session) {
+      return session.d < before;
+    });
+    return sessions.length ? sessions[sessions.length - 1] : null;
   }
   function currentExercise(state, id) {
     var found = null;
-    ['A', 'B', 'C'].forEach(function (k) { state.plan[k].ex.forEach(function (e) { if (e.id === id) found = e; }); });
+    ['A', 'B', 'C'].forEach(function (planKey) {
+      state.plan[planKey].ex.forEach(function (exercise) {
+        if (exercise.id === id) found = exercise;
+      });
+    });
     return found;
   }
 
   /* Estado do exercício na data: carga de hoje, meta por série, séries registradas e sugestão. */
-  function exerciseToday(state, e, date) {
-    var l = state.logs[date] || {};
-    var rec = (l.sets && l.sets[e.id]) || [];
-    var last = lastSession(state, e.id, date);
-    var suggestion = null, load;
-    var lastLoad = last ? workLoad(last) : e.load;
-    if (last && last.sets.length >= e.sets && last.sets.every(function (s) { return s.r >= e.max; }) && e.kind !== 'tempo') {
-      suggestion = { add: e.step || 2.5, load: Math.round((lastLoad + (e.step || 2.5)) * 10) / 10 };
+  function exerciseToday(state, exercise, date) {
+    var log = state.logs[date] || {};
+    var recorded = (log.sets && log.sets[exercise.id]) || [];
+    var last = lastSession(state, exercise.id, date);
+    var suggestion = null,
+      load;
+    var lastLoad = last ? workLoad(last) : exercise.load;
+    if (
+      last &&
+      last.sets.length >= exercise.sets &&
+      last.sets.every(function (set) {
+        return set.r >= exercise.max;
+      }) &&
+      exercise.kind !== 'tempo'
+    ) {
+      suggestion = { add: exercise.step || 2.5, load: Math.round((lastLoad + (exercise.step || 2.5)) * 10) / 10 };
     }
-    load = (l.loads && l.loads[e.id] !== undefined) ? l.loads[e.id] : lastLoad;
-    var applied = !!(l.loads && l.loads[e.id] !== undefined && suggestion && l.loads[e.id] >= suggestion.load);
+    load = log.loads && log.loads[exercise.id] !== undefined ? log.loads[exercise.id] : lastLoad;
+    var applied = !!(
+      log.loads &&
+      log.loads[exercise.id] !== undefined &&
+      suggestion &&
+      log.loads[exercise.id] >= suggestion.load
+    );
     /* Dupla progressão: parte do mínimo e sobe 1 repetição por sessão (5 s no tempo) em cada série,
        mantendo a posição de cada série; carga maior que a da última vez recomeça do mínimo. */
-    var loadUp = !!(last && l.loads && l.loads[e.id] !== undefined && l.loads[e.id] > lastLoad);
-    var inc = e.kind === 'tempo' ? 5 : 1, targets = [];
-    var fallback = last ? Math.min.apply(null, last.sets.map(function (s) { return s.r; })) : e.min;
-    for (var i = 0; i < e.sets; i++) {
-      var t = e.min;
+    var loadUp = !!(last && log.loads && log.loads[exercise.id] !== undefined && log.loads[exercise.id] > lastLoad);
+    var increment = exercise.kind === 'tempo' ? 5 : 1,
+      targets = [];
+    var fallback = last
+      ? Math.min.apply(
+          null,
+          last.sets.map(function (set) {
+            return set.r;
+          }),
+        )
+      : exercise.min;
+    for (var targetIndex = 0; targetIndex < exercise.sets; targetIndex++) {
+      var target = exercise.min;
       if (last && !loadUp) {
-        var lr = last.pos[i] ? last.pos[i].r : fallback;
-        t = Math.max(e.min, lr >= e.max ? e.max : Math.min(e.max, lr + inc));
+        var lastReps = last.pos[targetIndex] ? last.pos[targetIndex].r : fallback;
+        target = Math.max(
+          exercise.min,
+          lastReps >= exercise.max ? exercise.max : Math.min(exercise.max, lastReps + increment),
+        );
       }
-      targets.push(t);
+      targets.push(target);
     }
     var sets = [];
-    for (var j = 0; j < e.sets; j++) sets.push(rec[j] && rec[j].r > 0 ? rec[j] : null);
-    var firstPending = sets.findIndex(function (s) { return !s; });
-    return { load: load, lastLoad: lastLoad, targets: targets, sets: sets, last: last, suggestion: applied ? null : suggestion, applied: applied, active: firstPending, done: sets.filter(Boolean).length };
+    for (var slotIndex = 0; slotIndex < exercise.sets; slotIndex++)
+      sets.push(recorded[slotIndex] && recorded[slotIndex].r > 0 ? recorded[slotIndex] : null);
+    var firstPending = sets.findIndex(function (set) {
+      return !set;
+    });
+    return {
+      load: load,
+      lastLoad: lastLoad,
+      targets: targets,
+      sets: sets,
+      last: last,
+      suggestion: applied ? null : suggestion,
+      applied: applied,
+      active: firstPending,
+      done: sets.filter(Boolean).length,
+    };
   }
 
-  function setLabel(e, s) {
-    if (!s) return '';
-    return e.kind === 'tempo' ? s.r + ' s' : s.r + ' reps';
+  function setLabel(exercise, set) {
+    if (!set) return '';
+    return exercise.kind === 'tempo' ? set.r + ' s' : set.r + ' reps';
   }
 
   /* ---- Dados de exemplo (determinísticos) ---- */
-  function seedDemo(today) {
-    var st = defaultState(addDays(today, -62));
+  function createDemoState(today) {
+    var state = defaultState(addDays(today, -62));
     var seed = 7;
-    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    for (var i = 0; i <= 62; i++) {
-      var d = addDays(st.settings.start, i), dow = wday(d), wk = Math.floor(i / 7);
-      var key = st.settings.schedule[dow];
-      var log = { sets: {}, h: {} };
-      if (i === 62 && rnd() < 2) { /* hoje fica limpo */ continue; }
-      if (rnd() < 0.08) continue;
-      if (key === 'A' || key === 'B' || key === 'C') {
-        st.plan[key].ex.forEach(function (e) {
-          var arr = [];
-          for (var k = 0; k < e.sets; k++) {
-            var base = e.min + Math.min(e.max - e.min, Math.floor(wk / 2));
-            arr.push({ r: Math.max(e.min - 1, base - (k > 1 ? 1 : 0)), l: e.kind === 'corpo' ? (wk > 6 ? 2.5 : 0) : e.load + Math.floor(wk / 3) * 2.5 });
-          }
-          log.sets[e.id] = arr;
-        });
-      } else if (key === 'R') { log.run = { done: true, min: 30 + wk * 2, km: Math.round((4 + wk * 0.4) * 10) / 10 }; }
-      if (st.settings.activities[0].days.indexOf(dow) >= 0 && rnd() < 0.85) log.acts = { fight: { done: true, xp: 250, n: 'Luta' } };
-      log.h = { water: 2000 + Math.floor(rnd() * 1500), protein: 90 + Math.floor(rnd() * 60), sleep: 6 + Math.round(rnd() * 3) / 1, steps: 5000 + Math.floor(rnd() * 6000), ice: rnd() < 0.7 };
-      st.logs[d] = log;
-      if (i % 2 === 0) st.weights.push({ d: d, kg: Math.round((72 - i * 0.042 + (rnd() - 0.5) * 0.5) * 10) / 10, bf: i % 14 === 0 ? Math.round((15 - i * 0.03) * 10) / 10 : undefined });
+    function random() {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
     }
-    freeze(st, today);
-    return st;
+    for (var dayOffset = 0; dayOffset <= 62; dayOffset++) {
+      var date = addDays(state.settings.start, dayOffset),
+        weekday = weekdayOf(date),
+        week = Math.floor(dayOffset / 7);
+      var key = state.settings.schedule[weekday];
+      var log = { sets: {}, h: {} };
+      if (dayOffset === 62 && random() < 2) {
+        /* hoje fica limpo */ continue;
+      }
+      if (random() < 0.08) continue;
+      if (key === 'A' || key === 'B' || key === 'C') {
+        state.plan[key].ex.forEach(function (exercise) {
+          var recorded = [];
+          for (var index = 0; index < exercise.sets; index++) {
+            var base = exercise.min + Math.min(exercise.max - exercise.min, Math.floor(week / 2));
+            recorded.push({
+              r: Math.max(exercise.min - 1, base - (index > 1 ? 1 : 0)),
+              l: exercise.kind === 'corpo' ? (week > 6 ? 2.5 : 0) : exercise.load + Math.floor(week / 3) * 2.5,
+            });
+          }
+          log.sets[exercise.id] = recorded;
+        });
+      } else if (key === 'R') {
+        log.run = { done: true, min: 30 + week * 2, km: Math.round((4 + week * 0.4) * 10) / 10 };
+      }
+      if (state.settings.activities[0].days.indexOf(weekday) >= 0 && random() < 0.85)
+        log.acts = { fight: { done: true, xp: 250, n: 'Luta' } };
+      log.h = {
+        water: 2000 + Math.floor(random() * 1500),
+        protein: 90 + Math.floor(random() * 60),
+        sleep: 6 + Math.round(random() * 3) / 1,
+        steps: 5000 + Math.floor(random() * 6000),
+        ice: random() < 0.7,
+      };
+      state.logs[date] = log;
+      if (dayOffset % 2 === 0)
+        state.weights.push({
+          d: date,
+          kg: Math.round((72 - dayOffset * 0.042 + (random() - 0.5) * 0.5) * 10) / 10,
+          bf: dayOffset % 14 === 0 ? Math.round((15 - dayOffset * 0.03) * 10) / 10 : undefined,
+        });
+    }
+    freezePastDays(state, today);
+    return state;
   }
 
   /* ---- Lembretes para o calendário (.ics) ---- */
-  function icsEsc(v) { return String(v).replace(/\\/g, '\\\\').replace(/[;,]/g, '\\$&').replace(/\r?\n/g, '\\n'); }
-  function icsFold(line) {
-    var out = [], cur = '', bytes = 0;
-    Array.from(line).forEach(function (ch) {
-      var c = ch.codePointAt(0), b = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
-      if (bytes + b > 75) { out.push(cur); cur = ' ' + ch; bytes = 1 + b; } else { cur += ch; bytes += b; }
-    });
-    out.push(cur);
-    return out.join('\r\n');
+  function escapeIcsText(value) {
+    return String(value).replace(/\\/g, '\\\\').replace(/[;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
   }
-  var BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  function foldIcsLine(line) {
+    var result = [],
+      current = '',
+      bytes = 0;
+    Array.from(line).forEach(function (character) {
+      var codePoint = character.codePointAt(0),
+        size = codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4;
+      if (bytes + size > 75) {
+        result.push(current);
+        current = ' ' + character;
+        bytes = 1 + size;
+      } else {
+        current += character;
+        bytes += size;
+      }
+    });
+    result.push(current);
+    return result.join('\r\n');
+  }
+  var ICS_WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   /* stamp: 'AAAAMMDDTHHMMSSZ'. Retorna null se nada tiver horário e aviso ligado. */
-  function buildIcs(state, today, stamp, seq) {
-    var st = state.settings, ev = [];
-    function daysWhere(fn) { return [0, 1, 2, 3, 4, 5, 6].filter(fn); }
-    st.notif.items.forEach(function (it) {
-      var days = it.days;
-      if (it.id === 'train') days = daysWhere(function (d) { return ['A', 'B', 'C'].indexOf(st.schedule[d]) >= 0; });
-      if (it.id === 'run') days = daysWhere(function (d) { return st.schedule[d] === 'R'; });
-      ev.push({ id: it.id, name: it.label, time: it.time, end: null, lead: it.lead || 0, days: days, ok: it.on });
+  function buildIcs(state, today, stamp, sequence) {
+    var settings = state.settings,
+      events = [];
+    function daysWhere(predicate) {
+      return [0, 1, 2, 3, 4, 5, 6].filter(predicate);
+    }
+    settings.notif.items.forEach(function (item) {
+      var days = item.days;
+      if (item.id === 'train')
+        days = daysWhere(function (weekday) {
+          return ['A', 'B', 'C'].indexOf(settings.schedule[weekday]) >= 0;
+        });
+      if (item.id === 'run')
+        days = daysWhere(function (weekday) {
+          return settings.schedule[weekday] === 'R';
+        });
+      events.push({
+        id: item.id,
+        name: item.label,
+        time: item.time,
+        end: null,
+        lead: item.lead || 0,
+        days: days,
+        ok: item.on,
+      });
     });
-    (st.activities || []).forEach(function (a) { ev.push({ id: a.id, name: a.name, time: a.time, end: a.end, lead: a.remind.lead, days: a.days, ok: a.on && a.remind.on && !!a.time }); });
-    var out = [];
-    ev.forEach(function (e) {
-      if (!e.ok || !e.days.length || !e.time) return;
-      var first = today, i = 0;
-      while (i < 7 && e.days.indexOf(wday(first)) < 0) { first = addDays(first, 1); i++; }
-      var hm = e.time.split(':'), fmt = function (d, t) { return d.replace(/-/g, '') + 'T' + t.replace(':', '') + '00'; };
+    (settings.activities || []).forEach(function (activity) {
+      events.push({
+        id: activity.id,
+        name: activity.name,
+        time: activity.time,
+        end: activity.end,
+        lead: activity.remind.lead,
+        days: activity.days,
+        ok: activity.on && activity.remind.on && !!activity.time,
+      });
+    });
+    var lines = [];
+    events.forEach(function (event) {
+      if (!event.ok || !event.days.length || !event.time) return;
+      var first = today,
+        offset = 0;
+      while (offset < 7 && event.days.indexOf(weekdayOf(first)) < 0) {
+        first = addDays(first, 1);
+        offset++;
+      }
+      var formatStamp = function (date, time) {
+        return date.replace(/-/g, '') + 'T' + time.replace(':', '') + '00';
+      };
       var endLine = 'DURATION:PT30M';
-      if (e.end) endLine = 'DTEND:' + fmt(e.end < e.time ? addDays(first, 1) : first, e.end);
-      var days = e.days.slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); });
-      out.push('BEGIN:VEVENT', 'UID:forja-' + e.id + '@forja.local', 'SEQUENCE:' + (seq || 0), 'DTSTAMP:' + stamp, 'DTSTART:' + fmt(first, e.time), endLine,
-        'RRULE:FREQ=WEEKLY;BYDAY=' + days.map(function (d) { return BYDAY[d]; }).join(','),
-        'SUMMARY:' + icsEsc('Forja • ' + e.name), 'DESCRIPTION:' + icsEsc('Lembrete do app Forja.'),
-        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('Forja • ' + e.name), 'TRIGGER:-PT' + e.lead + 'M', 'END:VALARM', 'END:VEVENT');
+      if (event.end) endLine = 'DTEND:' + formatStamp(event.end < event.time ? addDays(first, 1) : first, event.end);
+      var days = event.days.slice().sort(function (first, second) {
+        return ((first + 6) % 7) - ((second + 6) % 7);
+      });
+      lines.push(
+        'BEGIN:VEVENT',
+        'UID:forja-' + event.id + '@forja.local',
+        'SEQUENCE:' + (sequence || 0),
+        'DTSTAMP:' + stamp,
+        'DTSTART:' + formatStamp(first, event.time),
+        endLine,
+        'RRULE:FREQ=WEEKLY;BYDAY=' +
+          days
+            .map(function (weekday) {
+              return ICS_WEEKDAYS[weekday];
+            })
+            .join(','),
+        'SUMMARY:' + escapeIcsText('Forja • ' + event.name),
+        'DESCRIPTION:' + escapeIcsText('Lembrete do app Forja.'),
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:' + escapeIcsText('Forja • ' + event.name),
+        'TRIGGER:-PT' + event.lead + 'M',
+        'END:VALARM',
+        'END:VEVENT',
+      );
     });
-    if (!out.length) return null;
-    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Forja//Lembretes//PT', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Forja'].concat(out, ['END:VCALENDAR']).map(icsFold).join('\r\n') + '\r\n';
+    if (!lines.length) return null;
+    return (
+      ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Forja//Lembretes//PT', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Forja']
+        .concat(lines, ['END:VCALENDAR'])
+        .map(foldIcsLine)
+        .join('\r\n') + '\r\n'
+    );
   }
 
   /* ---- Evolução histórica (Progresso) ----
      Tudo aqui é puro: lê o estado, não grava nada e recebe "hoje" por parâmetro. */
-  var EX_KINDS = ['kg', 'corpo', 'tempo'];
-  function normExArchive(a) {
-    var o = {}, n = 0;
-    if (!isObj(a)) return o;
-    Object.keys(a).forEach(function (id) {
-      var v = a[id];
-      if (n >= LIMITS.archive || !id || id === '__proto__' || id.length > 64 || !isObj(v) || typeof v.n !== 'string' || !v.n.trim() || EX_KINDS.indexOf(v.kind) < 0) return;
-      o[id] = { n: v.n.trim().slice(0, 60), kind: v.kind }; n++;
+  var EXERCISE_KINDS = ['kg', 'corpo', 'tempo'];
+  function normalizeExerciseArchive(archive) {
+    var result = {},
+      total = 0;
+    if (!isObject(archive)) return result;
+    Object.keys(archive).forEach(function (id) {
+      var entry = archive[id];
+      if (
+        total >= LIMITS.archive ||
+        !id ||
+        id === '__proto__' ||
+        id.length > 64 ||
+        !isObject(entry) ||
+        typeof entry.n !== 'string' ||
+        !entry.n.trim() ||
+        EXERCISE_KINDS.indexOf(entry.kind) < 0
+      )
+        return;
+      result[id] = { n: entry.n.trim().slice(0, 60), kind: entry.kind };
+      total++;
     });
-    return o;
+    return result;
   }
-  function validateExArchive(a) {
-    if (a === undefined) return null;
-    if (!isObj(a)) return 'o campo "exArchive" está inválido.';
-    var ks = Object.keys(a);
-    if (ks.length > LIMITS.archive) return 'o backup tem mais de ' + LIMITS.archive + ' exercícios arquivados.';
-    for (var i = 0; i < ks.length; i++) {
-      var v = a[ks[i]];
-      if (!ks[i] || ks[i].length > 64 || !isObj(v) || typeof v.n !== 'string' || !v.n.trim()) return 'um exercício arquivado está sem nome válido.';
-      if (v.n.length > 60) return 'um exercício arquivado tem nome com mais de 60 caracteres.';
-      if (EX_KINDS.indexOf(v.kind) < 0) return 'um exercício arquivado tem tipo inválido.';
+  function validateExArchive(archive) {
+    if (archive === undefined) return null;
+    if (!isObject(archive)) return 'o campo "exArchive" está inválido.';
+    var ids = Object.keys(archive);
+    if (ids.length > LIMITS.archive) return 'o backup tem mais de ' + LIMITS.archive + ' exercícios arquivados.';
+    for (var index = 0; index < ids.length; index++) {
+      var entry = archive[ids[index]];
+      if (!ids[index] || ids[index].length > 64 || !isObject(entry) || typeof entry.n !== 'string' || !entry.n.trim())
+        return 'um exercício arquivado está sem nome válido.';
+      if (entry.n.length > 60) return 'um exercício arquivado tem nome com mais de 60 caracteres.';
+      if (EXERCISE_KINDS.indexOf(entry.kind) < 0) return 'um exercício arquivado tem tipo inválido.';
     }
     return null;
   }
-  function archiveExercise(state, e) {
-    var a = state.settings.exArchive = isObj(state.settings.exArchive) ? state.settings.exArchive : {};
-    delete a[e.id];
-    a[e.id] = { n: String(e.n || 'Exercício').trim().slice(0, 60) || 'Exercício', kind: EX_KINDS.indexOf(e.kind) >= 0 ? e.kind : 'kg' };
-    var ks = Object.keys(a);
-    while (ks.length > LIMITS.archive) { delete a[ks.shift()]; }
+  function archiveExercise(state, exercise) {
+    var archive = (state.settings.exArchive = isObject(state.settings.exArchive) ? state.settings.exArchive : {});
+    delete archive[exercise.id];
+    archive[exercise.id] = {
+      n:
+        String(exercise.n || 'Exercício')
+          .trim()
+          .slice(0, 60) || 'Exercício',
+      kind: EXERCISE_KINDS.indexOf(exercise.kind) >= 0 ? exercise.kind : 'kg',
+    };
+    var ids = Object.keys(archive);
+    while (ids.length > LIMITS.archive) {
+      delete archive[ids.shift()];
+    }
   }
   function firstDate(state) {
-    var m = state.settings.start;
-    Object.keys(state.logs).forEach(function (d) { if (d < m) m = d; });
-    state.weights.forEach(function (w) { if (w.d < m) m = w.d; });
-    return m;
+    var earliest = state.settings.start;
+    Object.keys(state.logs).forEach(function (date) {
+      if (date < earliest) earliest = date;
+    });
+    state.weights.forEach(function (entry) {
+      if (entry.d < earliest) earliest = entry.d;
+    });
+    return earliest;
   }
   /* Período resolvido em datas: 4 semanas e 3 meses alinhados à segunda-feira. */
-  function periodRange(state, today, per) {
-    var ws = weekStart(today), from;
-    if (per === '4s') from = addDays(ws, -21);
-    else if (per === '3m') from = addDays(ws, -84);
-    else { per = 'tudo'; from = weekStart(firstDate(state)); }
-    return { per: per, from: from, to: today };
+  function periodRange(state, today, period) {
+    var monday = weekStart(today),
+      from;
+    if (period === '4s') from = addDays(monday, -21);
+    else if (period === '3m') from = addDays(monday, -84);
+    else {
+      period = 'tudo';
+      from = weekStart(firstDate(state));
+    }
+    return { period: period, from: from, to: today };
   }
-  function defaultPeriod(state, today) { return diffDays(today, firstDate(state)) <= 90 ? 'tudo' : '3m'; }
-  function exMeta(state, id) {
-    var e = currentExercise(state, id), arc = isObj(state.settings.exArchive) ? state.settings.exArchive[id] : null;
-    if (e) return { name: e.n, kind: e.kind, min: e.min, removed: false };
-    return { name: arc ? arc.n : 'Exercício removido', kind: arc ? arc.kind : null, min: 1, removed: true, archived: !!arc };
+  function defaultPeriod(state, today) {
+    return differenceInDays(today, firstDate(state)) <= 90 ? 'tudo' : '3m';
+  }
+  function exerciseMetadata(state, id) {
+    var exercise = currentExercise(state, id),
+      archived = isObject(state.settings.exArchive) ? state.settings.exArchive[id] : null;
+    if (exercise) return { name: exercise.n, kind: exercise.kind, min: exercise.min, removed: false };
+    return {
+      name: archived ? archived.n : 'Exercício removido',
+      kind: archived ? archived.kind : null,
+      min: 1,
+      removed: true,
+      archived: !!archived,
+    };
   }
   function sessionMetric(kind, min, sets) {
-    var best = 0, extra = 0, reps = 0, ok = false;
-    sets.forEach(function (s) {
-      var l = s.l || 0;
-      if (s.r > reps) reps = s.r;
-      if (l > extra) extra = l;
+    var best = 0,
+      extra = 0,
+      reps = 0,
+      ok = false;
+    sets.forEach(function (set) {
+      var load = set.l || 0;
+      if (set.r > reps) reps = set.r;
+      if (load > extra) extra = load;
     });
     if (kind === 'kg') {
-      sets.forEach(function (s) { if (s.r >= min && (s.l || 0) > best) { best = s.l || 0; ok = true; } });
+      sets.forEach(function (set) {
+        if (set.r >= min && (set.l || 0) > best) {
+          best = set.l || 0;
+          ok = true;
+        }
+      });
       if (!ok) best = extra;
     } else best = reps;
     return { best: best, extra: kind === 'corpo' ? extra : 0, reps: reps };
   }
-  function history(state, opts) {
-    opts = opts || {};
-    var today = opts.today, st = state.settings, rg = opts.from ? { from: opts.from, to: opts.to || today } : periodRange(state, today, opts.per || defaultPeriod(state, today));
-    var from = rg.from, to = rg.to;
+  function history(state, options) {
+    options = options || {};
+    var today = options.today,
+      settings = state.settings,
+      range = options.from
+        ? { from: options.from, to: options.to || today }
+        : periodRange(state, today, options.period || defaultPeriod(state, today));
+    var rangeStart = range.from,
+      rangeEnd = range.to;
     var logDates = Object.keys(state.logs).sort();
     /* ---- corpo: uma medição por data (vale a última do array) ---- */
     var byDay = {};
-    state.weights.forEach(function (w) { if (w && w.kg > 0) byDay[w.d] = w; });
-    var wdates = Object.keys(byDay).sort();
-    function series(key) {
+    state.weights.forEach(function (entry) {
+      if (entry && entry.kg > 0) byDay[entry.d] = entry;
+    });
+    var weightDates = Object.keys(byDay).sort();
+    function buildSeries(key) {
       var all = [];
-      wdates.forEach(function (d) { var v = byDay[d][key]; if (v > 0) all.push({ d: d, v: v }); });
-      var pts = all.filter(function (p) { return p.d >= from && p.d <= to; });
-      pts.forEach(function (p, i) { var prev = i ? pts[i - 1].d : null; p.gap = !!prev && diffDays(p.d, prev) > 14; });
-      return { pts: pts, all: all, first: all[0] || null, last: all.length ? all[all.length - 1] : null };
+      weightDates.forEach(function (date) {
+        var value = byDay[date][key];
+        if (value > 0) all.push({ d: date, v: value });
+      });
+      var points = all.filter(function (point) {
+        return point.d >= rangeStart && point.d <= rangeEnd;
+      });
+      points.forEach(function (point, index) {
+        var previous = index ? points[index - 1].d : null;
+        point.gap = !!previous && differenceInDays(point.d, previous) > 14;
+      });
+      return { pts: points, all: all, first: all[0] || null, last: all.length ? all[all.length - 1] : null };
     }
-    var kgS = series('kg'), bfS = series('bf'), wS = series('waist');
-    var ws = weightSeries(state), fit = weightFit(ws, today), slope = weightSlope(ws, today);
+    var weightSeriesData = buildSeries('kg'),
+      fatSeriesData = buildSeries('bf'),
+      waistSeriesData = buildSeries('waist');
+    var weights = weightSeries(state),
+      fit = weightFit(weights, today),
+      slope = weightSlope(weights, today);
     var body = {
-      kg: kgS, bf: bfS, waist: wS, fit: fit, slope: slope, goal: { kg: st.wg, bf: st.bfg },
-      start: { kg: kgS.first ? kgS.first.v : st.w0, kgSrc: kgS.first ? 'medição' : 'metas', bf: bfS.first ? bfS.first.v : st.bf0, bfSrc: bfS.first ? 'medição' : 'metas', waist: wS.first ? wS.first.v : null }
+      kg: weightSeriesData,
+      bf: fatSeriesData,
+      waist: waistSeriesData,
+      fit: fit,
+      slope: slope,
+      goal: { kg: settings.wg, bf: settings.bfg },
+      start: {
+        kg: weightSeriesData.first ? weightSeriesData.first.v : settings.w0,
+        kgSrc: weightSeriesData.first ? 'medição' : 'metas',
+        bf: fatSeriesData.first ? fatSeriesData.first.v : settings.bf0,
+        bfSrc: fatSeriesData.first ? 'medição' : 'metas',
+        waist: waistSeriesData.first ? waistSeriesData.first.v : null,
+      },
     };
     /* ---- força ---- */
-    var ids = [], seen = {}, per = {};
-    logDates.forEach(function (d) {
-      var sets = state.logs[d].sets; if (!sets) return;
+    var exerciseIds = [],
+      seen = {},
+      sessionsById = {};
+    logDates.forEach(function (date) {
+      var sets = state.logs[date].sets;
+      if (!sets) return;
       Object.keys(sets).forEach(function (id) {
-        var done = (sets[id] || []).filter(function (x) { return x && x.r > 0; });
+        var done = (sets[id] || []).filter(function (set) {
+          return set && set.r > 0;
+        });
         if (!done.length) return;
-        if (!seen[id]) { seen[id] = 1; ids.push(id); per[id] = []; }
-        per[id].push({ d: d, sets: done });
+        if (!seen[id]) {
+          seen[id] = 1;
+          exerciseIds.push(id);
+          sessionsById[id] = [];
+        }
+        sessionsById[id].push({ d: date, sets: done });
       });
     });
-    var strength = ids.map(function (id) {
-      var m = exMeta(state, id), kind = m.kind || (per[id].some(function (s) { return s.sets.some(function (x) { return x.l > 0; }); }) ? 'kg' : 'corpo');
-      var sess = per[id].map(function (s) { var mt = sessionMetric(kind, m.min, s.sets); return { d: s.d, v: mt.best, extra: mt.extra, reps: mt.reps, n: s.sets.length, sets: s.sets.map(function (x) { return { r: x.r, l: x.l || 0 }; }) }; });
-      var inP = sess.filter(function (s) { return s.d >= from && s.d <= to; });
-      var bestS = sess[0]; sess.forEach(function (s) { if (s.v > bestS.v) bestS = s; });
-      var last = sess[sess.length - 1], prevMax = 0; sess.slice(0, -1).forEach(function (s) { if (s.v > prevMax) prevMax = s.v; });
+    var strength = exerciseIds.map(function (id) {
+      var metadata = exerciseMetadata(state, id),
+        kind =
+          metadata.kind ||
+          (sessionsById[id].some(function (session) {
+            return session.sets.some(function (set) {
+              return set.l > 0;
+            });
+          })
+            ? 'kg'
+            : 'corpo');
+      var sessions = sessionsById[id].map(function (session) {
+        var metric = sessionMetric(kind, metadata.min, session.sets);
+        return {
+          d: session.d,
+          v: metric.best,
+          extra: metric.extra,
+          reps: metric.reps,
+          n: session.sets.length,
+          sets: session.sets.map(function (set) {
+            return { r: set.r, l: set.l || 0 };
+          }),
+        };
+      });
+      var inPeriod = sessions.filter(function (session) {
+        return session.d >= rangeStart && session.d <= rangeEnd;
+      });
+      var bestSession = sessions[0];
+      sessions.forEach(function (session) {
+        if (session.v > bestSession.v) bestSession = session;
+      });
+      var lastOne = sessions[sessions.length - 1],
+        previousMaximum = 0;
+      sessions.slice(0, -1).forEach(function (session) {
+        if (session.v > previousMaximum) previousMaximum = session.v;
+      });
       return {
-        id: id, name: m.name, kind: kind, removed: m.removed, unit: kind === 'kg' ? 'kg' : kind === 'corpo' ? 'reps' : 's',
-        sessions: sess, period: inP, best: { d: bestS.d, v: bestS.v, extra: bestS.extra }, last: last, first: sess[0],
-        delta: inP.length >= 2 ? Math.round((inP[inP.length - 1].v - inP[0].v) * 100) / 100 : null,
-        pr: sess.length >= 2 && last.v > prevMax && last.d >= from && last.d <= to
+        id: id,
+        name: metadata.name,
+        kind: kind,
+        removed: metadata.removed,
+        unit: kind === 'kg' ? 'kg' : kind === 'corpo' ? 'reps' : 's',
+        sessions: sessions,
+        period: inPeriod,
+        best: { d: bestSession.d, v: bestSession.v, extra: bestSession.extra },
+        last: lastOne,
+        first: sessions[0],
+        delta: inPeriod.length >= 2 ? Math.round((inPeriod[inPeriod.length - 1].v - inPeriod[0].v) * 100) / 100 : null,
+        pr: sessions.length >= 2 && lastOne.v > previousMaximum && lastOne.d >= rangeStart && lastOne.d <= rangeEnd,
       };
     });
-    strength.sort(function (a, b) { return a.last.d < b.last.d ? 1 : a.last.d > b.last.d ? -1 : a.name < b.name ? -1 : 1; });
+    strength.sort(function (first, second) {
+      return first.last.d < second.last.d ? 1 : first.last.d > second.last.d ? -1 : first.name < second.name ? -1 : 1;
+    });
     /* ---- semanas ---- */
-    var weeks = [], w0 = weekStart(from), wEnd = weekStart(today), pstart = weekStart(st.start);
-    for (var ws0 = w0; ws0 <= wEnd; ws0 = addDays(ws0, 7)) {
-      if (addDays(ws0, 6) < st.start) continue;
-      var wk = { start: ws0, xp: 0, sets: 0, planned: 0, done: 0, partial: 0, runMin: 0, runKm: 0, runs: 0, hasData: false };
-      for (var i = 0; i < 7; i++) {
-        var d = addDays(ws0, i); if (d > today) break;
-        var l = state.logs[d], b = dayBreakdown(state, d);
-        if (l || byDay[d]) wk.hasData = true;
-        wk.xp += b.total; wk.sets += b.sets;
-        if (l && l.run && l.run.done) { wk.runs++; wk.runMin += +l.run.min || 0; wk.runKm += +l.run.km || 0; }
-        if (d < st.start) continue;
-        var key = workoutFor(state, d);
-        if (key === 'A' || key === 'B' || key === 'C') {
-          if (b.complete) { wk.planned++; wk.done++; }
-          else if (d < today) { wk.planned++; if (b.sets > 0) wk.partial++; }
+    var weeks = [],
+      firstWeek = weekStart(rangeStart),
+      lastWeek = weekStart(today);
+    for (var weekStartDate = firstWeek; weekStartDate <= lastWeek; weekStartDate = addDays(weekStartDate, 7)) {
+      if (addDays(weekStartDate, 6) < settings.start) continue;
+      var week = {
+        start: weekStartDate,
+        xp: 0,
+        sets: 0,
+        planned: 0,
+        done: 0,
+        partial: 0,
+        runMin: 0,
+        runKm: 0,
+        runs: 0,
+        hasData: false,
+      };
+      for (var dayInWeek = 0; dayInWeek < 7; dayInWeek++) {
+        var currentDate = addDays(weekStartDate, dayInWeek);
+        if (currentDate > today) break;
+        var log = state.logs[currentDate],
+          weekBreakdown = dayBreakdown(state, currentDate);
+        if (log || byDay[currentDate]) week.hasData = true;
+        week.xp += weekBreakdown.total;
+        week.sets += weekBreakdown.sets;
+        if (log && log.run && log.run.done) {
+          week.runs++;
+          week.runMin += +log.run.min || 0;
+          week.runKm += +log.run.km || 0;
+        }
+        if (currentDate < settings.start) continue;
+        var workoutKey = workoutFor(state, currentDate);
+        if (workoutKey === 'A' || workoutKey === 'B' || workoutKey === 'C') {
+          if (weekBreakdown.complete) {
+            week.planned++;
+            week.done++;
+          } else if (currentDate < today) {
+            week.planned++;
+            if (weekBreakdown.sets > 0) week.partial++;
+          }
         }
       }
-      weeks.push(wk);
+      weeks.push(week);
     }
     /* ---- mapa de dias: no máximo 26 semanas ---- */
-    var hStart = w0, truncated = false;
-    if (diffDays(wEnd, w0) / 7 + 1 > 26) { hStart = addDays(wEnd, -25 * 7); truncated = true; }
-    var days = [], mx = 1;
-    for (var hd = hStart; hd <= addDays(wEnd, 6); hd = addDays(hd, 1)) {
-      var fut = hd > today, bb = fut ? null : dayBreakdown(state, hd);
-      if (bb && bb.total > mx) mx = bb.total;
-      days.push({ d: hd, future: fut, b: bb });
+    var heatStart = firstWeek,
+      truncated = false;
+    if (differenceInDays(lastWeek, firstWeek) / 7 + 1 > 26) {
+      heatStart = addDays(lastWeek, -25 * 7);
+      truncated = true;
     }
-    days = days.map(function (x) {
-      var b = x.b, r = b ? b.total / mx : 0;
-      return { d: x.d, future: x.future, xp: b ? b.total : 0, lvl: !b || !b.total ? 0 : r > 0.75 ? 4 : r > 0.5 ? 3 : r > 0.25 ? 2 : 1, w: !!(b && b.complete), r: !!(b && b.run), a: !!(b && b.acts.length) };
+    var days = [],
+      maximum = 1;
+    for (var heatDate = heatStart; heatDate <= addDays(lastWeek, 6); heatDate = addDays(heatDate, 1)) {
+      var isFuture = heatDate > today,
+        heatBreakdown = isFuture ? null : dayBreakdown(state, heatDate);
+      if (heatBreakdown && heatBreakdown.total > maximum) maximum = heatBreakdown.total;
+      days.push({ d: heatDate, future: isFuture, breakdown: heatBreakdown });
+    }
+    days = days.map(function (entry) {
+      var breakdown = entry.breakdown,
+        ratio = breakdown ? breakdown.total / maximum : 0;
+      return {
+        d: entry.d,
+        future: entry.future,
+        xp: breakdown ? breakdown.total : 0,
+        level: !breakdown || !breakdown.total ? 0 : ratio > 0.75 ? 4 : ratio > 0.5 ? 3 : ratio > 0.25 ? 2 : 1,
+        workoutDone: !!(breakdown && breakdown.complete),
+        runDone: !!(breakdown && breakdown.run),
+        activityDone: !!(breakdown && breakdown.acts.length),
+      };
     });
     /* ---- corrida ---- */
-    var runs = [], runAll = 0, kmAll = 0;
-    logDates.forEach(function (d) {
-      var r = state.logs[d].run; if (!r || !r.done) return;
-      runAll++; kmAll += +r.km || 0;
-      if (d >= from && d <= to) runs.push({ d: d, min: +r.min > 0 ? +r.min : 0, km: +r.km > 0 ? +r.km : 0 });
+    var runs = [],
+      runAll = 0,
+      totalKm = 0;
+    logDates.forEach(function (date) {
+      var run = state.logs[date].run;
+      if (!run || !run.done) return;
+      runAll++;
+      totalKm += +run.km || 0;
+      if (date >= rangeStart && date <= rangeEnd)
+        runs.push({ d: date, min: +run.min > 0 ? +run.min : 0, km: +run.km > 0 ? +run.km : 0 });
     });
-    var longest = null, bestPace = null;
-    runs.forEach(function (r) {
-      if (!longest || (r.km > longest.km) || (r.km === longest.km && r.min > longest.min)) longest = r;
-      if (r.min > 0 && r.km > 0) { var pc = r.min / r.km; if (!bestPace || pc < bestPace.v) bestPace = { d: r.d, v: pc, min: r.min, km: r.km }; }
+    var longest = null,
+      bestPace = null;
+    runs.forEach(function (run) {
+      if (!longest || run.km > longest.km || (run.km === longest.km && run.min > longest.min)) longest = run;
+      if (run.min > 0 && run.km > 0) {
+        var pace = run.min / run.km;
+        if (!bestPace || pace < bestPace.v) bestPace = { d: run.d, v: pace, min: run.min, km: run.km };
+      }
     });
-    var run = { sessions: runs, longest: longest, bestPace: bestPace, total: runAll, km: kmAll };
-    var res = { range: rg, body: body, strength: strength, weeks: weeks, days: days, truncated: truncated, run: run };
-    res.summary = summarize(state, today, res);
-    return res;
+    var run = { sessions: runs, longest: longest, bestPace: bestPace, total: runAll, km: totalKm };
+    var result = {
+      range: range,
+      body: body,
+      strength: strength,
+      weeks: weeks,
+      days: days,
+      truncated: truncated,
+      run: run,
+    };
+    result.summary = summarize(state, today, result);
+    return result;
   }
   /* Veredito e destaques do Resumo: janelas fixas, independentes do período escolhido. */
-  function summarize(state, today, h) {
-    var st = state.settings, lose = st.wg < st.w0, hl = [];
-    function win(all, days) { return all.filter(function (p) { return p.d >= addDays(today, -days) && p.d <= today; }); }
-    function spread(p) { return p.length >= 2 && diffDays(p[p.length - 1].d, p[0].d) >= 7; }
-    var tones = [], verdict = [];
+  function summarize(state, today, evolution) {
+    var settings = state.settings,
+      startWeight = settings.w0 != null ? settings.w0 : evolution.body.start.kg,
+      losing = settings.wg != null && startWeight != null && settings.wg < startWeight,
+      highlights = [];
+    function windowOf(all, days) {
+      return all.filter(function (point) {
+        return point.d >= addDays(today, -days) && point.d <= today;
+      });
+    }
+    function spread(points) {
+      return points.length >= 2 && differenceInDays(points[points.length - 1].d, points[0].d) >= 7;
+    }
+    var tones = [],
+      verdict = [];
     /* força: maior ganho relativo nos últimos 90 dias */
-    var bestG = null;
-    h.strength.forEach(function (x) {
-      var p = x.sessions.filter(function (s) { return s.d >= addDays(today, -90); });
-      if (!spread(p) || p[0].v <= 0) return;
-      var g = (p[p.length - 1].v - p[0].v) / p[0].v;
-      if (g > 0 && (!bestG || g > bestG.g)) bestG = { g: g, x: x, a: p[0], b: p[p.length - 1] };
+    var bestGain = null;
+    evolution.strength.forEach(function (exercise) {
+      var points = exercise.sessions.filter(function (session) {
+        return session.d >= addDays(today, -90);
+      });
+      if (!spread(points) || points[0].v <= 0) return;
+      var gain = (points[points.length - 1].v - points[0].v) / points[0].v;
+      if (gain > 0 && (!bestGain || gain > bestGain.gain))
+        bestGain = { gain: gain, exercise: exercise, first: points[0], last: points[points.length - 1] };
     });
-    var kg28 = win(h.body.kg.all, 28), wa56 = win(h.body.waist.all, 56);
-    var dKg = spread(kg28) ? Math.round((kg28[kg28.length - 1].v - kg28[0].v) * 10) / 10 : null;
-    var dWa = spread(wa56) ? Math.round((wa56[wa56.length - 1].v - wa56[0].v) * 10) / 10 : null;
-    var pl = 0, dn = 0, pa = 0, anyData = false;
-    h.weeks.forEach(function (w) { if (w.start >= addDays(weekStart(today), -21)) { pl += w.planned; dn += w.done; pa += w.partial; if (w.hasData) anyData = true; } });
-    if (bestG) {
-      hl.push({ k: 'forca', arrow: '▲', big: '+' + String(Math.round((bestG.b.v - bestG.a.v) * 10) / 10).replace('.', ',') + ' ' + bestG.x.unit, title: bestG.x.name, ctx: 'desde ' + bestG.a.d.slice(8) + '/' + bestG.a.d.slice(5, 7), good: true });
-      verdict.push('carga subindo em ' + bestG.x.name);
+    var weightLast28 = windowOf(evolution.body.kg.all, 28),
+      waistLast56 = windowOf(evolution.body.waist.all, 56);
+    var weightChange = spread(weightLast28)
+      ? Math.round((weightLast28[weightLast28.length - 1].v - weightLast28[0].v) * 10) / 10
+      : null;
+    var waistChange = spread(waistLast56)
+      ? Math.round((waistLast56[waistLast56.length - 1].v - waistLast56[0].v) * 10) / 10
+      : null;
+    var planned = 0,
+      done = 0,
+      partial = 0,
+      anyData = false;
+    evolution.weeks.forEach(function (week) {
+      if (week.start >= addDays(weekStart(today), -21)) {
+        planned += week.planned;
+        done += week.done;
+        partial += week.partial;
+        if (week.hasData) anyData = true;
+      }
+    });
+    if (bestGain) {
+      highlights.push({
+        k: 'forca',
+        arrow: '▲',
+        big:
+          '+' +
+          String(Math.round((bestGain.last.v - bestGain.first.v) * 10) / 10).replace('.', ',') +
+          ' ' +
+          bestGain.exercise.unit,
+        title: bestGain.exercise.name,
+        ctx: 'desde ' + bestGain.first.d.slice(8) + '/' + bestGain.first.d.slice(5, 7),
+        good: true,
+      });
+      verdict.push('carga subindo em ' + bestGain.exercise.name);
     }
-    if (dKg !== null) {
-      var okKg = dKg === 0 ? true : (lose ? dKg < 0 : dKg > 0);
-      var kgWeeks = Math.max(1, Math.round(diffDays(kg28[kg28.length - 1].d, kg28[0].d) / 7));
-      hl.push({ k: 'peso', arrow: dKg < 0 ? '▼' : dKg > 0 ? '▲' : '•', big: (dKg < 0 ? '−' : dKg > 0 ? '+' : '') + String(Math.abs(dKg)).replace('.', ',') + ' kg', title: 'Peso', ctx: 'em ' + kgWeeks + ' sem. • atual ' + String(kg28[kg28.length - 1].v).replace('.', ',') + ' kg', good: okKg || Math.abs(dKg) <= 0.3 });
-      verdict.unshift('peso ' + (dKg < 0 ? '−' : dKg > 0 ? '+' : '') + String(Math.abs(dKg)).replace('.', ',') + ' kg em ' + kgWeeks + (kgWeeks === 1 ? ' semana' : ' semanas'));
-      tones.push(okKg || Math.abs(dKg) <= 0.3);
+    if (weightChange !== null) {
+      var weightOk = weightChange === 0 ? true : losing ? weightChange < 0 : weightChange > 0;
+      var weightWeeks = Math.max(
+        1,
+        Math.round(differenceInDays(weightLast28[weightLast28.length - 1].d, weightLast28[0].d) / 7),
+      );
+      highlights.push({
+        k: 'peso',
+        arrow: weightChange < 0 ? '▼' : weightChange > 0 ? '▲' : '•',
+        big:
+          (weightChange < 0 ? '−' : weightChange > 0 ? '+' : '') +
+          String(Math.abs(weightChange)).replace('.', ',') +
+          ' kg',
+        title: 'Peso',
+        ctx:
+          'em ' +
+          weightWeeks +
+          ' sem. • atual ' +
+          String(weightLast28[weightLast28.length - 1].v).replace('.', ',') +
+          ' kg',
+        good: weightOk || Math.abs(weightChange) <= 0.3,
+      });
+      verdict.unshift(
+        'peso ' +
+          (weightChange < 0 ? '−' : weightChange > 0 ? '+' : '') +
+          String(Math.abs(weightChange)).replace('.', ',') +
+          ' kg em ' +
+          weightWeeks +
+          (weightWeeks === 1 ? ' semana' : ' semanas'),
+      );
+      tones.push(weightOk || Math.abs(weightChange) <= 0.3);
     }
-    if (pl >= 2 && anyData) {
-      hl.push({ k: 'treinos', arrow: dn / pl >= 0.5 ? '▲' : '▼', big: dn + ' de ' + pl, title: 'Treinos', ctx: 'completos nas últimas 4 semanas' + (pa ? ' (+' + pa + ' parcial)' : ''), good: dn / pl >= 0.5 });
-      verdict.push(dn + ' de ' + pl + ' treinos');
-      tones.push(dn / pl >= 0.5);
+    if (planned >= 2 && anyData) {
+      highlights.push({
+        k: 'treinos',
+        arrow: done / planned >= 0.5 ? '▲' : '▼',
+        big: done + ' de ' + planned,
+        title: 'Treinos',
+        ctx: 'completos nas últimas 4 semanas' + (partial ? ' (+' + partial + ' parcial)' : ''),
+        good: done / planned >= 0.5,
+      });
+      verdict.push(done + ' de ' + planned + ' treinos');
+      tones.push(done / planned >= 0.5);
     }
-    if (dWa !== null) hl.push({ k: 'cintura', arrow: dWa < 0 ? '▼' : dWa > 0 ? '▲' : '•', big: (dWa < 0 ? '−' : dWa > 0 ? '+' : '') + String(Math.abs(dWa)).replace('.', ',') + ' cm', title: 'Cintura', ctx: 'nas últimas 8 semanas', good: dWa <= 0 });
-    var r28 = h.run.sessions.filter(function (r) { return r.d >= addDays(today, -28); }), lg = null;
-    r28.forEach(function (r) { if (!lg || r.km > lg.km || (r.km === lg.km && r.min > lg.min)) lg = r; });
-    if (lg) hl.push({ k: 'corrida', arrow: '•', big: lg.km ? String(lg.km).replace('.', ',') + ' km' : lg.min + ' min', title: 'Maior corrida', ctx: r28.length + (r28.length === 1 ? ' corrida' : ' corridas') + ' em 4 semanas', good: true });
-    hl = hl.slice(0, 3);
+    if (waistChange !== null)
+      highlights.push({
+        k: 'cintura',
+        arrow: waistChange < 0 ? '▼' : waistChange > 0 ? '▲' : '•',
+        big:
+          (waistChange < 0 ? '−' : waistChange > 0 ? '+' : '') +
+          String(Math.abs(waistChange)).replace('.', ',') +
+          ' cm',
+        title: 'Cintura',
+        ctx: 'nas últimas 8 semanas',
+        good: waistChange <= 0,
+      });
+    var recentRuns = evolution.run.sessions.filter(function (run) {
+        return run.d >= addDays(today, -28);
+      }),
+      longestRun = null;
+    recentRuns.forEach(function (run) {
+      if (!longestRun || run.km > longestRun.km || (run.km === longestRun.km && run.min > longestRun.min))
+        longestRun = run;
+    });
+    if (longestRun)
+      highlights.push({
+        k: 'corrida',
+        arrow: '•',
+        big: longestRun.km ? String(longestRun.km).replace('.', ',') + ' km' : longestRun.min + ' min',
+        title: 'Maior corrida',
+        ctx: recentRuns.length + (recentRuns.length === 1 ? ' corrida' : ' corridas') + ' em 4 semanas',
+        good: true,
+      });
+    highlights = highlights.slice(0, 3);
     var text;
-    if (!hl.length) text = 'Ainda sem dados para comparar.';
+    if (!highlights.length) text = 'Ainda sem dados para comparar.';
     else {
-      var good = tones.every(function (t) { return t; });
-      text = (good ? 'Você está no caminho: ' : 'Atenção: ') + (verdict.length ? verdict.join(', ') : hl[0].title.toLowerCase() + ' ' + hl[0].big) + '.';
+      var good = tones.every(function (tone) {
+        return tone;
+      });
+      text =
+        (good ? 'Você está no caminho: ' : 'Atenção: ') +
+        (verdict.length ? verdict.join(', ') : highlights[0].title.toLowerCase() + ' ' + highlights[0].big) +
+        '.';
     }
-    return { verdict: text, highlights: hl };
+    return { verdict: text, highlights: highlights };
   }
 
-  var api = {
-    backupSummary: backupSummary, backupLooksOlder: backupLooksOlder, RANGE: RANGE, inRange: inRange, backupDue: backupDue, history: history, periodRange: periodRange, defaultPeriod: defaultPeriod, archiveExercise: archiveExercise, normExArchive: normExArchive,
-    XP: XP, HABITS: HABITS, iso: iso, parse: parse, addDays: addDays, diffDays: diffDays, wday: wday, weekStart: weekStart, q: q,
-    defaultPlan: defaultPlan, defaultState: defaultState, defaultReminders: defaultReminders, migrate: migrate, RUN: RUN,
-    programWeek: programWeek, runText: runText, workoutFor: workoutFor, actIdsAt: actIdsAt, activityById: findAct, dayActivities: dayActivities, habitKeys: habitKeys, buildIcs: buildIcs, ACT_ICONS: ACT_ICONS, LIMITS: LIMITS, defaultActivity: defaultActivity, normActivities: normActivities, habitValues: habitValues, habitDone: habitDone,
-    dayBreakdown: dayBreakdown, xpMap: xpMap, totalXP: totalXP, levelInfo: levelInfo, rankOf: rankOf, nextRank: nextRank, costOf: costOf, streak: streak,
-    weightSeries: weightSeries, lastWith: lastWith, weightSlope: weightSlope, weeksToGoal: weeksToGoal,
-    sessionsOf: sessionsOf, lastSession: lastSession, currentExercise: currentExercise, exerciseToday: exerciseToday, setLabel: setLabel,
-    plannedSets: plannedSets, parseNum: parseNum, validate: validate, runWeek: runWeek, runsBefore: runsBefore, workLoad: workLoad, freeze: freeze, stampDay: stampDay, scheduleAt: scheduleAt, editSchedule: editSchedule, weightFit: weightFit, doneSetsOfPlan: doneSetsOfPlan, countSets: countSets, seedDemo: seedDemo, logOf: logOf
+  var publicApi = {
+    backupSummary: backupSummary,
+    backupLooksOlder: backupLooksOlder,
+    RANGE: RANGE,
+    inRange: inRange,
+    backupDue: backupDue,
+    history: history,
+    periodRange: periodRange,
+    defaultPeriod: defaultPeriod,
+    archiveExercise: archiveExercise,
+    normalizeExerciseArchive: normalizeExerciseArchive,
+    XP: XP,
+    HABITS: HABITS,
+    toIsoDate: toIsoDate,
+    parseIsoDate: parseIsoDate,
+    addDays: addDays,
+    differenceInDays: differenceInDays,
+    weekdayOf: weekdayOf,
+    weekStart: weekStart,
+    videoSearchUrl: videoSearchUrl,
+    defaultPlan: defaultPlan,
+    defaultState: defaultState,
+    createEmptyState: createEmptyState,
+    cleanName: cleanName,
+    GOAL_KEYS: GOAL_KEYS,
+    NAME_MAX_LENGTH: NAME_MAX_LENGTH,
+    defaultReminders: defaultReminders,
+    migrate: migrate,
+    RUN_STAGES: RUN_STAGES,
+    programWeek: programWeek,
+    runInstructions: runInstructions,
+    workoutFor: workoutFor,
+    activityIdsOn: activityIdsOn,
+    activityById: findActivity,
+    dayActivities: dayActivities,
+    habitKeys: habitKeys,
+    buildIcs: buildIcs,
+    ACTIVITY_ICONS: ACTIVITY_ICONS,
+    LIMITS: LIMITS,
+    defaultActivity: defaultActivity,
+    normalizeActivities: normalizeActivities,
+    habitValues: habitValues,
+    habitDone: habitDone,
+    dayBreakdown: dayBreakdown,
+    xpByDate: xpByDate,
+    totalXP: totalXP,
+    levelInfo: levelInfo,
+    RANK_COUNT: RANK_COUNT,
+    LEVELS_PER_RANK: LEVELS_PER_RANK,
+    STARS_PER_RANK: STARS_PER_RANK,
+    rankStartLevel: rankStartLevel,
+    rankByIndex: rankByIndex,
+    rankInfo: rankInfo,
+    rankOf: rankOf,
+    nextRank: nextRank,
+    levelCost: levelCost,
+    streak: streak,
+    weightSeries: weightSeries,
+    lastEntryWith: lastEntryWith,
+    weightSlope: weightSlope,
+    weeksToGoal: weeksToGoal,
+    sessionsOf: sessionsOf,
+    lastSession: lastSession,
+    currentExercise: currentExercise,
+    exerciseToday: exerciseToday,
+    setLabel: setLabel,
+    plannedSets: plannedSets,
+    parseNumber: parseNumber,
+    validate: validate,
+    runWeek: runWeek,
+    runsBefore: runsBefore,
+    workLoad: workLoad,
+    freezePastDays: freezePastDays,
+    stampDay: stampDay,
+    scheduleAt: scheduleAt,
+    editSchedule: editSchedule,
+    weightFit: weightFit,
+    doneSetsOfPlan: doneSetsOfPlan,
+    countSets: countSets,
+    createDemoState: createDemoState,
+    logForDate: logForDate,
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.Forja = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = publicApi;
+  else root.Forja = publicApi;
 })(typeof window !== 'undefined' ? window : globalThis);

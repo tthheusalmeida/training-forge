@@ -23,8 +23,10 @@
 - Período do Progresso em chips menores (D7): muda o layout aprovado.
 
 ## Conhecidos e aceitos
-- Depois de rolar a tela, nada indica a data em edição: a faixa "Editando dia anterior" sai junto com o topo e o cabeçalho `#mini` não mostra a data.
-- Texto "0 de 0" quando todos os hábitos estão desligados; "Dia de descanso" pouco específico.
+- Depois de rolar a tela, nada indica a data em edição: a faixa "Editando dia anterior" sai junto com o topo e o cabeçalho global não mostra a data.
+- "Dia de descanso" pouco específico.
+- O aviso em Hoje ainda diz "Dados de exemplo" quando os dados são os fictícios; agora "exemplo" é o treino pronto. Alinhar o texto.
+- Na aba Sobre, um redesenho automático (virada do dia) volta os cartões ao estado inicial de aberto/fechado.
 - Resumo do Plano mostra "+N" sem detalhar.
 - Feedback visual do sheet de lembretes é discreto.
 - Limite de XP não é reaplicado ao importar arquivos editados à mão.
