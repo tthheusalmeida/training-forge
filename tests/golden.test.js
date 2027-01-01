@@ -1,7 +1,7 @@
 /* Trava de dados: o estado migrado, o XP, o nível e a sequência de backups reais não podem mudar.
    O esperado foi gravado no commit base (4953d71). Só regrave (--write) se a regra mudar de propósito. */
 const assert = require('assert');
-const fs = require('fs');
+const fileSystem = require('fs');
 const path = require('path');
 const core = require('../app/core.js');
 
@@ -11,7 +11,7 @@ const TODAY = '2027-01-01';
 const INPUTS = ['v1-backup.json', 'golden-v2-rich.json'];
 
 function describeState(fileName) {
-  const input = JSON.parse(fs.readFileSync(path.join(FIXTURES, fileName), 'utf8'));
+  const input = JSON.parse(fileSystem.readFileSync(path.join(FIXTURES, fileName), 'utf8'));
   const state = core.migrate(input, TODAY);
   const totalXP = core.totalXP(state);
   return {
@@ -25,10 +25,10 @@ function describeState(fileName) {
 if (process.argv.includes('--write')) {
   const expected = {};
   for (const fileName of INPUTS) expected[fileName] = describeState(fileName);
-  fs.writeFileSync(EXPECTED_FILE, JSON.stringify(expected, null, 2) + '\n');
+  fileSystem.writeFileSync(EXPECTED_FILE, JSON.stringify(expected, null, 2) + '\n');
   console.log('golden: esperado regravado');
 } else {
-  const expected = JSON.parse(fs.readFileSync(EXPECTED_FILE, 'utf8'));
+  const expected = JSON.parse(fileSystem.readFileSync(EXPECTED_FILE, 'utf8'));
   for (const fileName of INPUTS) {
     const actual = describeState(fileName);
     assert.deepStrictEqual(

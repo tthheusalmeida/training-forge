@@ -3,7 +3,7 @@
    - tools/rename-map.json: nomes novos de variáveis CSS e keyframes;
    - tools/dead-css.json: regras removidas ou alteradas de propósito, uma a uma. */
 const childProcess = require('child_process');
-const fs = require('fs');
+const fileSystem = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
@@ -12,7 +12,7 @@ const baseReference = process.argv.slice(2).find((argument) => !argument.startsW
 
 function readToolFile(name, fallback) {
   const file = path.join(ROOT, 'tools', name);
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
+  return fileSystem.existsSync(file) ? JSON.parse(fileSystem.readFileSync(file, 'utf8')) : fallback;
 }
 
 const renameMap = readToolFile('rename-map.json', {});
@@ -127,7 +127,7 @@ const baseCss = childProcess.execFileSync('git', ['show', `${baseReference}:app/
   cwd: ROOT,
   encoding: 'utf8',
 });
-const currentCss = fs.readFileSync(path.join(ROOT, 'app', 'styles.css'), 'utf8');
+const currentCss = fileSystem.readFileSync(path.join(ROOT, 'app', 'styles.css'), 'utf8');
 
 const skipped = [...(deadCss.removed || []), ...(deadCss.changed || [])].map(normalizeText);
 const unusedSkips = new Set(skipped);

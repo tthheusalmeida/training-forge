@@ -23,12 +23,12 @@ with sync_playwright() as p:
     # --- vazio
     pg.evaluate('document.fonts.ready'); pg.wait_for_timeout(300)
     shot('01-hoje-vazio')
-    pg.click('[data-a=runDone]'); shot('01b-hoje-corrida-feita')
-    pg.click('[data-a=sheet][data-t=wk]'); pg.click('[data-a=setWk][data-k=A]')
+    pg.click('[data-action=completeRun]'); shot('01b-hoje-corrida-feita')
+    pg.click('[data-action=openSheet][data-sheet=workoutOfDay]'); pg.click('[data-action=chooseWorkout][data-key=A]')
 
     # --- marcar séries
-    pg.click('.exh >> nth=0')  # fecha/abre primeiro
-    pg.click('.exh >> nth=0')
+    pg.click('.exercise-header >> nth=0')  # fecha/abre primeiro
+    pg.click('.exercise-header >> nth=0')
     sets = pg.query_selector_all('.set')
     print('sets visíveis', len(sets))
     pg.click('.set >> nth=0')
@@ -39,35 +39,35 @@ with sync_playwright() as p:
     shot('02-hoje-series')
 
     # --- hábitos
-    pg.click("[data-a=habDone][data-k=ice]")
-    pg.click('[data-a=sheet][data-t=hab][data-k=water]')
-    pg.click('[data-a=habAdd][data-d="500"]')
-    pg.click('[data-a=habSave]')
-    pg.click('[data-a=sheet][data-t=weight]')
-    pg.fill('#wk', '71,6')
-    pg.click('[data-a=weightSave]')
+    pg.click("[data-action=completeHabit][data-key=ice]")
+    pg.click('[data-action=openSheet][data-sheet=habit][data-key=water]')
+    pg.click('[data-action=addHabitAmount][data-delta="500"]')
+    pg.click('[data-action=saveHabit]')
+    pg.click('[data-action=openSheet][data-sheet=weight]')
+    pg.fill('#weigh-weight', '71,6')
+    pg.click('[data-action=saveWeight]')
     st = pg.evaluate('window.__forja.state')
     print('pesos', st['weights'], 'água', st['logs'][day]['h'])
     shot('03-hoje-habitos')
 
     # --- dados de exemplo
-    pg.click('.tabbar button >> nth=3')
-    pg.click('[data-a=sheet][data-t=demo]')
-    pg.click('[data-a=demoGo]')
+    pg.click('.tab-bar button >> nth=3')
+    pg.click('[data-action=openSheet][data-sheet=demo]')
+    pg.click('[data-action=confirmDemo]')
     pg.wait_for_selector('.screen')
     shot('04-hoje-demo')
     for nm, idx in (('05-progresso', 1), ('07-plano', 2), ('08-ajustes', 3)):
-        pg.click(f'.tabbar button >> nth={idx}')
+        pg.click(f'.tab-bar button >> nth={idx}')
         pg.wait_for_timeout(100)
         shot(nm)
         if nm == '05-progresso':
-            pg.click('[data-a=ptab2][data-k=rotina]'); pg.click('[data-a=pmode][data-m=mes]'); shot('06-progresso-mes'); pg.click('[data-a=pmode][data-m=semana]')
-    pg.click('.tabbar button >> nth=2')
-    pg.click('[data-a=sheet][data-t=ex] >> nth=0'); pg.wait_for_selector('.sheet'); shot('09-sheet-exercicio', full=False)
-    pg.click('[data-a=scrim]', position={'x': 10, 'y': 10})
-    pg.click('[data-a=ptab][data-k=R]'); shot('10-plano-corrida')
-    pg.click('.tabbar button >> nth=1')
-    pg.click('[data-a=ptab2][data-k=rotina]'); pg.click('[data-a=sheet][data-t=hist]'); pg.wait_for_selector('.sheet'); shot('11-historico', full=False)
+            pg.click('[data-action=selectProgressTab][data-key=rotina]'); pg.click('[data-action=selectProgressMode][data-mode=mes]'); shot('06-progresso-mes'); pg.click('[data-action=selectProgressMode][data-mode=semana]')
+    pg.click('.tab-bar button >> nth=2')
+    pg.click('[data-action=openSheet][data-sheet=exercise] >> nth=0'); pg.wait_for_selector('.sheet'); shot('09-sheet-exercicio', full=False)
+    pg.click('[data-action=dismissSheet]', position={'x': 10, 'y': 10})
+    pg.click('[data-action=selectPlanTab][data-key=R]'); shot('10-plano-corrida')
+    pg.click('.tab-bar button >> nth=1')
+    pg.click('[data-action=selectProgressTab][data-key=rotina]'); pg.click('[data-action=openSheet][data-sheet=history]'); pg.wait_for_selector('.sheet'); shot('11-historico', full=False)
 
     # --- recarrega: persistência
     pg.reload(); pg.wait_for_selector('.screen')
@@ -76,14 +76,14 @@ with sync_playwright() as p:
 
     # --- subir de nível mostra overlay
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector('.screen')
-    pg.click('[data-a=sheet][data-t=wk]'); pg.click('[data-a=setWk][data-k=A]')
+    pg.click('[data-action=openSheet][data-sheet=workoutOfDay]'); pg.click('[data-action=chooseWorkout][data-key=A]')
     for i in range(16):
-        if pg.query_selector('.set.active'): pg.click('.set.active')
+        if pg.query_selector('.set.is-active'): pg.click('.set.is-active')
         else:
-            nx = pg.query_selector('.exh[aria-expanded=false]')
+            nx = pg.query_selector('.exercise-header[aria-expanded=false]')
             if nx: nx.click()
     pg.wait_for_timeout(700)
-    print('level overlay', bool(pg.query_selector('.levelup')))
+    print('level overlay', bool(pg.query_selector('.level-up')))
     shot('12-levelup', full=False)
     b.close()
 

@@ -20,13 +20,52 @@ DIALECTS = {
         'action': 'data-a', 'sheet_attr': 'data-t', 'key': 'data-k', 'delta': 'data-d', 'index': 'data-i',
         'screen': '.screen', 'set': '.set', 'done_toggle': '.hdone', 'habit_main': '.hmain', 'row': '.hrow',
         'level_up': '.levelup', 'exercise_rows': '.exrow',
+        'tab_bar': '.tabbar', 'sheet_box': '.sheet',
         'actions': {}, 'sheets': {},
+    },
+    'new': {
+        'action': 'data-action', 'sheet_attr': 'data-sheet', 'key': 'data-key', 'delta': 'data-delta',
+        'index': 'data-index', 'screen': '.screen', 'set': '.set', 'done_toggle': '.habit-done',
+        'habit_main': '.habit-main', 'row': '.habit-row', 'level_up': '.level-up', 'exercise_rows': '.exercise-row',
+        'tab_bar': '.tab-bar', 'sheet_box': '.sheet',
+        'actions': {
+            'day': 'changeDay',
+            'ptab2': 'selectProgressTab',
+            'pper': 'selectProgressPeriod',
+            'bser': 'selectBodySeries',
+            'sheet': 'openSheet',
+            'heatMonth': 'showMonthCalendar',
+            'ptab': 'selectPlanTab',
+            'actNew': 'newActivity',
+            'hdefNew': 'newHabitDefinition',
+            'hdefSave': 'saveHabitDefinition',
+            'importGo': 'confirmImport',
+            'lvlClose': 'closeLevelUp',
+        },
+        'sheets': {
+            'exhist': 'exerciseHistory',
+            'hist': 'history',
+            'dow': 'weekday',
+            'wname': 'workoutName',
+            'ex': 'exercise',
+            'exnew': 'exerciseNew',
+            'exdel': 'exerciseDelete',
+            'how': 'howItWorks',
+            'rem': 'reminder',
+            'act': 'activity',
+            'bkptext': 'backupText',
+            'actdel': 'activityDelete',
+            'hdef': 'habitDefinition',
+            'hdefdel': 'habitDefinitionDelete',
+            'wk': 'workoutOfDay',
+        },
     },
 }
 
 
 def dialect_of(app_dir):
-    return 'old'
+    with open(os.path.join(app_dir, 'app.js'), encoding='utf-8') as file:
+        return 'new' if 'data-action' in file.read() else 'old'
 
 
 class Page:
@@ -48,7 +87,7 @@ class Page:
         self.page.wait_for_timeout(120)
 
     def tab(self, index):
-        self.click('.tabbar button >> nth=%d' % index)
+        self.click(self.names['tab_bar'] + ' button >> nth=%d' % index)
 
     def open_sheet(self, sheet, extra=''):
         self.click(self.action('sheet', self.attr('sheet_attr', sheet) + extra) + ' >> nth=0')

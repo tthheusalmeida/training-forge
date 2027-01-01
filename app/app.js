@@ -1,12 +1,11 @@
 /* Forja: interface. Dados só no aparelho (localStorage). */
 (function () {
   'use strict';
-  var F = window.Forja;
-  var KEY = 'forja.v1';
-  var DOW = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-  var DOW3 = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
-  var DOW1 = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-  var MON = [
+  var Forja = window.Forja;
+  var STORAGE_KEY = 'forja.v1';
+  var WEEKDAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var WEEKDAY_SHORT_NAMES = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+  var MONTH_NAMES = [
     'janeiro',
     'fevereiro',
     'março',
@@ -20,8 +19,8 @@
     'novembro',
     'dezembro',
   ];
-  var HNAME = { water: 'Água', protein: 'Proteína', sleep: 'Sono', steps: 'Passos', ice: 'Banho gelado' };
-  var ICON_NAME = {
+  var HABIT_NAMES = { water: 'Água', protein: 'Proteína', sleep: 'Sono', steps: 'Passos', ice: 'Banho gelado' };
+  var HABIT_ICON_NAMES = {
     fist: 'Luva',
     swords: 'Espadas',
     flame: 'Chama',
@@ -33,166 +32,166 @@
     scale: 'Balança',
     play: 'Play',
   };
-  var KIND = { kg: 'com carga', corpo: 'peso do corpo', tempo: 'por tempo' };
+  var EXERCISE_KIND_LABELS = { kg: 'com carga', corpo: 'peso do corpo', tempo: 'por tempo' };
 
   /* ---------- utilitários ---------- */
   function today() {
-    return F.iso(new Date());
+    return Forja.toIsoDate(new Date());
   }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character];
     });
   }
-  function fmtTime(t) {
-    return String(t).replace(':', 'h');
+  function formatTime(time) {
+    return String(time).replace(':', 'h');
   }
-  function dec(n) {
-    return n == null || n === '' ? '' : String(n).replace('.', ',');
+  function formatDecimal(number) {
+    return number == null || number === '' ? '' : String(number).replace('.', ',');
   }
-  function num(n, d) {
-    if (n == null || isNaN(n)) return '–';
-    return Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d == null ? 1 : d });
+  function formatNumber(number, digits) {
+    if (number == null || isNaN(number)) return '–';
+    return Number(number).toLocaleString('pt-BR', { maximumFractionDigits: digits == null ? 1 : digits });
   }
-  function $(sel, el) {
-    return (el || document).querySelector(sel);
+  function queryElement(selector, container) {
+    return (container || document).querySelector(selector);
   }
-  function $$(sel, el) {
-    return Array.prototype.slice.call((el || document).querySelectorAll(sel));
+  function queryAllElements(selector, container) {
+    return Array.prototype.slice.call((container || document).querySelectorAll(selector));
   }
-  function dayLabel(d) {
-    var p = F.parse(d);
-    return DOW[p.getDay()] + ', ' + p.getDate() + ' de ' + MON[p.getMonth()];
+  function dayLabel(isoDate) {
+    var date = Forja.parseIsoDate(isoDate);
+    return WEEKDAY_NAMES[date.getDay()] + ', ' + date.getDate() + ' de ' + MONTH_NAMES[date.getMonth()];
   }
-  function shortDate(d) {
-    var p = F.parse(d);
-    return p.getDate() + '/' + (p.getMonth() + 1);
+  function shortDate(isoDate) {
+    var date = Forja.parseIsoDate(isoDate);
+    return date.getDate() + '/' + (date.getMonth() + 1);
   }
 
-  var KEY_CORRUPT = KEY + '.corrupt',
-    KEY_PREV = KEY + '.prev',
-    KEY_PREV_AT = KEY + '.prevAt',
-    KEY_BKP = KEY + '.lastBackup',
-    KEY_REAL = KEY + '.real',
-    KEY_SNOOZE = KEY + '.bkpSnooze'; // .real: dados de antes do exemplo
+  var KEY_CORRUPT = STORAGE_KEY + '.corrupt',
+    KEY_PREVIOUS = STORAGE_KEY + '.prev',
+    KEY_PREVIOUS_AT = STORAGE_KEY + '.prevAt',
+    KEY_LAST_BACKUP = STORAGE_KEY + '.lastBackup',
+    KEY_REAL_DATA = STORAGE_KEY + '.real',
+    KEY_BACKUP_SNOOZE = STORAGE_KEY + '.bkpSnooze'; // .real: dados de antes do exemplo
   var memoryOnly = false,
     corrupt = false,
     dirty = false,
     persisted = null,
-    S;
-  function lsGet(k) {
+    appState;
+  function readStorage(key) {
     try {
-      return localStorage.getItem(k);
-    } catch (e) {
+      return localStorage.getItem(key);
+    } catch (error) {
       return null;
     }
   }
-  function lsSet(k, v) {
+  function writeStorage(key, value) {
     try {
-      localStorage.setItem(k, v);
+      localStorage.setItem(key, value);
       return true;
-    } catch (e) {
+    } catch (error) {
       return false;
     }
   }
   function load() {
-    var raw = null;
+    var rawText = null;
     try {
-      raw = localStorage.getItem(KEY);
-    } catch (e) {
+      rawText = localStorage.getItem(STORAGE_KEY);
+    } catch (error) {
       memoryOnly = true;
-      return F.defaultState(today());
+      return Forja.defaultState(today());
     }
-    if (raw) {
+    if (rawText) {
       try {
-        var j = JSON.parse(raw),
-          err = F.validate(j);
-        if (err) throw new Error(err);
-        var ns = F.migrate(j, today());
+        var parsed = JSON.parse(rawText),
+          validationError = Forja.validate(parsed);
+        if (validationError) throw new Error(validationError);
+        var migrated = Forja.migrate(parsed, today());
         /* dados no formato antigo: guarda o texto original antes do primeiro save v2 */
-        if (!(j.v >= 2) && (!lsGet(KEY_PREV) || (lsGet(KEY_PREV_AT) || '') < today())) {
-          if (lsSet(KEY_PREV, raw)) lsSet(KEY_PREV_AT, today());
+        if (!(parsed.v >= 2) && (!readStorage(KEY_PREVIOUS) || (readStorage(KEY_PREVIOUS_AT) || '') < today())) {
+          if (writeStorage(KEY_PREVIOUS, rawText)) writeStorage(KEY_PREVIOUS_AT, today());
         }
-        return ns;
-      } catch (e) {
+        return migrated;
+      } catch (error) {
         /* Nunca sobrescreve texto ilegível sem antes guardar uma cópia do original. */
         corrupt = true;
-        var prevCopy = lsGet(KEY_CORRUPT);
-        if (prevCopy !== raw) {
-          if (prevCopy) lsSet(KEY_CORRUPT + '.old', prevCopy);
-          lsSet(KEY_CORRUPT, raw);
+        var previousCorruptCopy = readStorage(KEY_CORRUPT);
+        if (previousCorruptCopy !== rawText) {
+          if (previousCorruptCopy) writeStorage(KEY_CORRUPT + '.old', previousCorruptCopy);
+          writeStorage(KEY_CORRUPT, rawText);
         }
       }
     }
-    return F.defaultState(today());
+    return Forja.defaultState(today());
   }
-  var saveT = null;
+  var saveTimer = null;
   function write() {
     if (corrupt && !dirty) return true; // nada novo para gravar: preserva o texto original
     try {
-      localStorage.setItem(KEY, JSON.stringify(S));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       return true;
-    } catch (e) {
+    } catch (error) {
       memoryOnly = true;
       return false;
     }
   }
   function save() {
     dirty = true;
-    clearTimeout(saveT);
-    saveT = setTimeout(write, 60);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(write, 60);
   }
   function flushSave() {
-    clearTimeout(saveT);
+    clearTimeout(saveTimer);
     return write();
   }
   /* Cópia de segurança de uma geração, antes de importar, carregar exemplo, apagar ou restaurar. */
-  function hasData(st) {
-    return Object.keys(st.logs).length > 0 || st.weights.length > 0;
+  function hasData(state) {
+    return Object.keys(state.logs).length > 0 || state.weights.length > 0;
   }
   function snapshotPrev() {
     if (memoryOnly) return true;
     var text = null;
-    if (S.settings.demo) {
+    if (appState.settings.demo) {
       // o exemplo nunca vira cópia: guarda os dados reais de antes dele
-      var real = lsGet(KEY_REAL);
+      var realDataText = readStorage(KEY_REAL_DATA);
       try {
-        if (real && hasData(JSON.parse(real))) text = real;
-      } catch (e) {}
-    } else if (hasData(S)) text = JSON.stringify(S);
+        if (realDataText && hasData(JSON.parse(realDataText))) text = realDataText;
+      } catch (error) {}
+    } else if (hasData(appState)) text = JSON.stringify(appState);
     if (text === null) return true;
-    if (!lsSet(KEY_PREV, text)) return false;
-    lsSet(KEY_PREV_AT, today());
+    if (!writeStorage(KEY_PREVIOUS, text)) return false;
+    writeStorage(KEY_PREVIOUS_AT, today());
     return true;
   }
 
-  S = load();
+  appState = load();
   var view = 'hoje',
     date = today(),
     lastToday = today(),
     pendingRoll = false,
-    openerSel = null,
-    lvSel = null,
+    openerSelector = null,
+    levelUpOpenerSelector = null,
     lastTouch = 0,
     updatePending = false,
     sheet = null,
-    progMode = 'semana',
-    progMonth = null,
+    progressMode = 'semana',
+    progressMonth = null,
     planTab = 'A',
-    openOv = {},
+    openOverrides = {},
     deferredPrompt = null,
-    perm = 'default';
+    notificationPermission = 'default';
 
-  function logFor(d) {
-    if (!S.logs[d]) S.logs[d] = {};
-    return S.logs[d];
+  function logFor(isoDate) {
+    if (!appState.logs[isoDate]) appState.logs[isoDate] = {};
+    return appState.logs[isoDate];
   }
   function totalNow() {
-    return F.totalXP(S);
+    return Forja.totalXP(appState);
   }
 
   /* ---------- ícones ---------- */
-  var P = {
+  var iconPaths = {
     swords:
       '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>',
     scroll:
@@ -212,161 +211,78 @@
     fist: '<path d="M7 11V8a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-3z"/>',
     scale: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 9a4 4 0 0 1 8 0z M12 9l2-2"/>',
   };
-  function actIcon(k) {
-    return P[k] ? ic(k, 28, INK, 2) : habIcon(k);
+  function activityIcon(iconName) {
+    return iconPaths[iconName] ? renderIcon(iconName, 28, INK_COLOR, 2) : habitIcon(iconName);
   }
-  function ic(n, s, color, w, fill) {
+  function renderIcon(name, size, color, strokeWidth, fill) {
     return (
       '<svg width="' +
-      (s || 24) +
+      (size || 24) +
       '" height="' +
-      (s || 24) +
+      (size || 24) +
       '" viewBox="0 0 24 24" fill="' +
       (fill || 'none') +
       '" stroke="' +
       (color || 'currentColor') +
       '" stroke-width="' +
-      (w || 2.2) +
+      (strokeWidth || 2.2) +
       '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      P[n] +
+      iconPaths[name] +
       '</svg>'
     );
   }
-  var INK = '#2a1a14';
-  function habIcon(k) {
-    var a =
+  var INK_COLOR = '#2a1a14';
+  function habitIcon(habitId) {
+    var name =
       'width="40" height="40" viewBox="0 0 48 48" stroke="' +
-      INK +
+      INK_COLOR +
       '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"';
-    if (k === 'water')
+    if (habitId === 'water')
       return (
         '<svg ' +
-        a +
+        name +
         '><rect x="19" y="3" width="10" height="6" rx="1" fill="#1f7f8e"/><path d="M20 9h8v5l5 6v21a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3V20l5-6z" fill="#bfe3ea"/><path d="M15 28c3-2 5 2 9 0s6 2 9 0" fill="none"/><path d="M33 22h4a3 3 0 0 1 0 8h-4" fill="none"/></svg>'
       );
-    if (k === 'protein')
+    if (habitId === 'protein')
       return (
         '<svg ' +
-        a +
+        name +
         '><ellipse cx="24" cy="38" rx="19" ry="6" fill="#fcf5e8"/><path d="M30 9c6 0 11 5 9 12-1 6-7 10-13 9l-9 8a4 4 0 1 1-5-5l8-9c-1-6 4-15 10-15z" fill="#e8a64a"/><path d="M28 14c3 0 5 2 5 4" fill="none"/></svg>'
       );
-    if (k === 'sleep')
+    if (habitId === 'sleep')
       return (
         '<svg ' +
-        a +
+        name +
         '><path d="M7 14c11-5 23-5 34 0 3 9 3 13 0 21-11 5-23 5-34 0-3-8-3-12 0-21z" fill="#d9d0fa"/><path d="M14 20c4 2 4 6 0 8M34 20c-4 2-4 6 0 8" fill="none"/></svg>'
       );
-    if (k === 'steps')
+    if (habitId === 'steps')
       return (
         '<svg ' +
-        a +
+        name +
         '><path d="M5 34c0-5 3-8 7-8l7-3 5 5h11c5 0 8 3 8 7v4H5z" fill="#f3c27a"/><path d="M5 38h38M19 23l-2 5M24 28l-2 4" fill="none"/></svg>'
       );
-    if (k === 'ice')
+    if (habitId === 'ice')
       return (
         '<svg ' +
-        a +
+        name +
         '><circle cx="24" cy="24" r="19" fill="#d3ecef"/><path d="M24 8v32M10 16l28 16M10 32l28-16M19 10l5 4 5-4M19 38l5-4 5 4" fill="none" stroke="#1f7f8e"/></svg>'
       );
-    if (k === 'weight')
+    if (habitId === 'weight')
       return (
         '<svg ' +
-        a +
+        name +
         '><rect x="6" y="8" width="36" height="32" rx="5" fill="#fcf5e8"/><path d="M14 20a10 10 0 0 1 20 0z" fill="#f8d96a"/><path d="M24 20l4-6" fill="none"/></svg>'
       );
     return '';
   }
-  function raysSvg(w, h, count) {
-    var cx = w / 2,
-      cy = h / 2,
-      out = '';
-    for (var i = 0; i < count; i++) {
-      var a = (i / count) * Math.PI * 2 + 0.05,
-        r1 = 26 + (i % 4) * 6,
-        r2 = 260;
-      out +=
-        '<line x1="' +
-        (cx + r1 * Math.cos(a) * 3).toFixed(0) +
-        '" y1="' +
-        (cy + r1 * Math.sin(a)).toFixed(0) +
-        '" x2="' +
-        (cx + r2 * Math.cos(a) * 2).toFixed(0) +
-        '" y2="' +
-        (cy + r2 * Math.sin(a) * 2).toFixed(0) +
-        '" stroke-width="' +
-        (0.8 + (i % 3) * 0.7) +
-        '"/>';
-    }
-    return (
-      '<svg class="rays" viewBox="0 0 ' +
-      w +
-      ' ' +
-      h +
-      '" preserveAspectRatio="none" aria-hidden="true"><g stroke="' +
-      INK +
-      '" opacity=".55">' +
-      out +
-      '</g></svg>'
-    );
-  }
-  function flame(x, y, rot, s) {
-    return (
-      '<g transform="translate(' +
-      x +
-      ' ' +
-      y +
-      ') rotate(' +
-      rot +
-      ') scale(' +
-      s +
-      ')"><path d="M20 0C24 14 38 22 36 40 35 52 28 60 20 60 12 60 5 52 4 40 3 32 8 26 12 20c1 6 4 8 6 8-1-10-2-20 2-28z" fill="#d8402a" stroke="' +
-      INK +
-      '" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 26c4 6 8 10 7 17-1 5-4 8-7 8s-6-3-7-8c0-5 3-9 7-17z" fill="#f39a2c"/></g>'
-    );
-  }
-  function burstSvg() {
-    var cx = 180,
-      cy = 92,
-      n = 44,
-      pat = [1, 0.9, 1.06, 0.84, 1, 0.94],
-      pts = [],
-      i,
-      a,
-      r;
-    for (i = 0; i < n; i++) {
-      a = (i / n) * Math.PI * 2 - Math.PI / 2;
-      r = i % 2 === 0 ? pat[(i / 2) % pat.length] : 0.66;
-      pts.push((cx + 168 * r * Math.cos(a)).toFixed(0) + ',' + (cy + 78 * r * Math.sin(a)).toFixed(0));
-    }
-    return (
-      '<svg viewBox="0 0 360 174" preserveAspectRatio="none" aria-hidden="true"><polygon points="' +
-      pts.join(' ') +
-      '" fill="#fdf0b8" stroke="' +
-      INK +
-      '" stroke-width="3" stroke-linejoin="round"/>' +
-      flame(8, 22, -18, 0.8) +
-      flame(318, 14, 16, 0.85) +
-      flame(22, 112, -8, 0.6) +
-      flame(326, 108, 12, 0.62) +
-      '</svg>'
-    );
-  }
-
   /* ---------- peças de tela ---------- */
-  function masthead() {
-    return (
-      '<div class="masthead">' +
-      raysSvg(360, 70, 44) +
-      '<div class="halftone"></div><div class="logo"><span>FORJA</span></div></div>'
-    );
-  }
   function smallHead(title, sub, ribbon) {
     return (
-      '<div class="titlebox' +
-      (ribbon ? ' rb' : '') +
+      '<div class="title-box' +
+      (ribbon ? ' with-ribbon' : '') +
       '"><h1>' +
       title +
-      '</h1><span class="cap">' +
+      '</h1><span class="caption">' +
       sub +
       '</span>' +
       (ribbon ? '<div class="ribbon">' + ribbon + '</div>' : '') +
@@ -374,28 +290,28 @@
     );
   }
   function goalLine() {
-    var s = S.settings;
+    var settings = appState.settings;
     return (
       'META: ' +
-      num(s.w0) +
+      formatNumber(settings.w0) +
       ' kg → ' +
-      num(s.wg) +
+      formatNumber(settings.wg) +
       ' kg (' +
-      num(s.bf0) +
+      formatNumber(settings.bf0) +
       '% → ' +
-      num(s.bfg) +
+      formatNumber(settings.bfg) +
       '% BF) • ' +
-      s.months +
+      settings.months +
       ' MESES'
     );
   }
-  function tabbar() {
-    function b(id, label, icon) {
+  function renderTabBar() {
+    function renderTab(id, label, icon) {
       var on = view === id;
       return (
         '<button class="' +
-        (on ? 'on' : '') +
-        '" data-a="nav" data-v="' +
+        (on ? 'is-active' : '') +
+        '" data-action="nav" data-view="' +
         id +
         '" aria-label="' +
         label +
@@ -408,779 +324,773 @@
         '</span></button>'
       );
     }
-    var home =
+    var homeIconPaths =
       view === 'hoje'
         ? '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d03a20" stroke="' +
-          INK +
+          INK_COLOR +
           '" stroke-width="1.6"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-        : ic('swords', 26);
-    var bars =
+        : renderIcon('swords', 26);
+    var barsIconPaths =
       '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="' +
-      (view === 'progresso' ? '#d03a20' : INK) +
+      (view === 'progresso' ? '#d03a20' : INK_COLOR) +
       '" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="5" height="9"/><rect x="9.5" y="5" width="5" height="16"/><rect x="16" y="9" width="5" height="12"/></svg>';
     return (
-      '<nav class="tabbar" aria-label="Principal">' +
-      b('hoje', 'Hoje', home) +
-      b('progresso', 'Progresso', bars) +
-      b('plano', 'Plano', ic('scroll', 26)) +
-      b('ajustes', 'Ajustes', ic('gear', 26)) +
+      '<nav class="tab-bar" aria-label="Principal">' +
+      renderTab('hoje', 'Hoje', homeIconPaths) +
+      renderTab('progresso', 'Progresso', barsIconPaths) +
+      renderTab('plano', 'Plano', renderIcon('scroll', 26)) +
+      renderTab('ajustes', 'Ajustes', renderIcon('gear', 26)) +
       '</nav>'
     );
   }
 
   /* ---------- HOJE ---------- */
-  var heroInfo = null;
-  function heroHTML(map) {
-    map = map || F.xpMap(S);
-    var total = 0;
-    Object.keys(map).forEach(function (d) {
-      total += map[d];
-    });
-    var L = F.levelInfo(total),
-      st = F.streak(S, today(), map);
-    heroInfo = { L: L, st: st };
-    return (
-      '<div class="hero"><div class="top">' +
-      raysSvg(360, 70, 44) +
-      '<div class="halftone"></div><div class="logo"><span>FORJA</span></div></div>' +
-      '<div class="burst"><div class="dots"></div>' +
-      burstSvg() +
-      '<div class="txt"><div class="lvl">NÍVEL ' +
-      L.level +
-      '</div><div class="rank">' +
-      F.rankOf(L.level) +
-      ' • <span data-cnt="xp" data-v="' +
-      L.cur +
-      '">' +
-      num(L.cur, 0) +
-      '</span> / ' +
-      num(L.need, 0) +
-      ' XP</div></div></div>' +
-      '<div class="strip"><div class="bar"><i data-bk="xp" class="' +
-      (L.cur === 0 ? 'z' : '') +
-      '" style="width:' +
-      Math.max(0, Math.min(100, L.pct * 100)).toFixed(1) +
-      '%"></i></div>' +
-      '<div class="l1">XP PARA PRÓXIMO NÍVEL • ' +
-      st +
-      (st === 1 ? ' DIA SEGUIDO ' : ' DIAS SEGUIDOS ') +
-      '<span class="flick">' +
-      ic('flame', 16, '#d03a20', 1.8, '#d03a20') +
-      '</span></div>' +
-      '<div class="l2">' +
-      goalLine() +
-      '</div></div></div>'
-    );
-  }
-
-  function exBlock(e, key) {
-    var x = F.exerciseToday(S, e, date);
-    var isOpen = openOv[date + e.id];
+  function renderExerciseBlock(exercise, planKey) {
+    var today = Forja.exerciseToday(appState, exercise, date);
+    var isOpen = openOverrides[date + exercise.id];
     if (isOpen === undefined) isOpen = false;
-    var grp =
-      S.plan[key].ex.filter(function (o) {
-        return o.g && o.g === e.g;
+    var group =
+      appState.plan[planKey].ex.filter(function (other) {
+        return other.g && other.g === exercise.g;
       }).length > 1;
-    var rng = e.min === e.max ? e.min : e.min + '-' + e.max;
-    var unit = e.kind === 'tempo' ? ' s' : '';
-    var h =
-      '<div class="ex' +
-      (isOpen ? ' open' : '') +
+    var repsRange = exercise.min === exercise.max ? exercise.min : exercise.min + '-' + exercise.max;
+    var unit = exercise.kind === 'tempo' ? ' s' : '';
+    var html =
+      '<div class="exercise' +
+      (isOpen ? ' is-open' : '') +
       '" data-id="' +
-      e.id +
-      '"><button class="exh" data-a="toggleEx" data-id="' +
-      e.id +
+      exercise.id +
+      '"><button class="exercise-header" data-action="toggleExercise" data-id="' +
+      exercise.id +
       '" aria-expanded="' +
       isOpen +
       '">' +
       '<span class="badge' +
-      (x.done === e.sets ? ' ok' : '') +
+      (today.done === exercise.sets ? ' is-complete' : '') +
       '">' +
-      esc(e.o) +
+      escapeHtml(exercise.o) +
       '</span>' +
-      '<span class="grow"><span class="t">' +
-      esc(e.n) +
-      '</span><br><span class="m">' +
-      e.sets +
+      '<span class="grow"><span class="exercise-title">' +
+      escapeHtml(exercise.n) +
+      '</span><br><span class="exercise-meta">' +
+      exercise.sets +
       ' × ' +
-      rng +
+      repsRange +
       unit +
-      (grp ? ' • superset' : '') +
+      (group ? ' • superset' : '') +
       '</span></span>' +
-      '<span class="m">' +
-      x.done +
+      '<span class="exercise-meta">' +
+      today.done +
       '/' +
-      e.sets +
-      '</span><span class="chev">' +
-      ic('chev', 22) +
+      exercise.sets +
+      '</span><span class="chevron">' +
+      renderIcon('chev', 22) +
       '</span></button>';
     if (isOpen) {
-      if (x.last) {
-        var ls = x.last.sets
-          .map(function (s) {
-            return s.r;
+      if (today.last) {
+        var lastSetsText = today.last.sets
+          .map(function (set) {
+            return set.r;
           })
           .join(' · ');
-        var ll = F.workLoad(x.last);
-        h +=
+        var lastLoad = Forja.workLoad(today.last);
+        html +=
           '<div class="small" style="margin-top:4px">Última vez (' +
-          shortDate(x.last.d) +
+          shortDate(today.last.d) +
           '): ' +
-          (e.kind === 'kg' ? num(ll) + ' kg × ' : e.kind === 'corpo' && ll > 0 ? '+' + num(ll) + ' kg × ' : '') +
-          ls +
+          (exercise.kind === 'kg'
+            ? formatNumber(lastLoad) + ' kg × '
+            : exercise.kind === 'corpo' && lastLoad > 0
+              ? '+' + formatNumber(lastLoad) + ' kg × '
+              : '') +
+          lastSetsText +
           unit +
           '</div>';
       }
-      h += '<div class="sets' + (e.sets === 3 ? ' n3' : '') + '">';
-      for (var i = 0; i < e.sets; i++) {
-        var s = x.sets[i],
-          cls = s ? 'done' : i === x.active ? 'active' : 'pend';
-        var shown = s ? s.r : x.targets[i];
-        h +=
-          '<div class="setw"><button class="set ' +
-          cls +
-          '" data-a="set" data-id="' +
-          e.id +
-          '" data-i="' +
-          i +
+      html += '<div class="sets' + (exercise.sets === 3 ? ' three-sets' : '') + '">';
+      for (var index = 0; index < exercise.sets; index++) {
+        var completedSet = today.sets[index],
+          statusClass = completedSet ? 'is-done' : index === today.active ? 'is-active' : 'is-pending';
+        var shownReps = completedSet ? completedSet.r : today.targets[index];
+        html +=
+          '<div class="set-wrapper"><button class="set ' +
+          statusClass +
+          '" data-action="toggleSet" data-id="' +
+          exercise.id +
+          '" data-index="' +
+          index +
           '" aria-label="Série ' +
-          (i + 1) +
+          (index + 1) +
           ': ' +
-          (s ? 'feita, ' : 'pendente, ') +
-          shown +
-          (e.kind === 'tempo' ? ' segundos' : ' repetições') +
-          '"><span class="a">Série ' +
-          (i + 1) +
-          '</span><span class="b">' +
-          (s ? ic('check', 18, INK, 3.2) : '') +
-          shown +
-          (e.kind === 'tempo' ? ' S' : ' REPS') +
-          '</span><span class="c">+' +
-          F.XP.set +
-          ' XP</span></button><div class="stat">' +
-          (s ? 'FEITA' : i === x.active ? 'ATIVA' : 'PENDENTE') +
+          (completedSet ? 'feita, ' : 'pendente, ') +
+          shownReps +
+          (exercise.kind === 'tempo' ? ' segundos' : ' repetições') +
+          '"><span class="set-number">Série ' +
+          (index + 1) +
+          '</span><span class="set-value">' +
+          (completedSet ? renderIcon('check', 18, INK_COLOR, 3.2) : '') +
+          shownReps +
+          (exercise.kind === 'tempo' ? ' S' : ' REPS') +
+          '</span><span class="set-xp">+' +
+          Forja.XP.set +
+          ' XP</span></button><div class="set-status">' +
+          (completedSet ? 'FEITA' : index === today.active ? 'ATIVA' : 'PENDENTE') +
           '</div></div>';
       }
-      h += '</div>';
-      if (x.suggestion) {
-        h +=
-          '<div style="margin-top:12px"><button class="btn" data-a="applySug" data-id="' +
-          e.id +
+      html += '</div>';
+      if (today.suggestion) {
+        html +=
+          '<div style="margin-top:12px"><button class="button" data-action="applySuggestion" data-id="' +
+          exercise.id +
           '">' +
-          ic('bolt', 20, '#fff', 2, '#fff') +
-          (e.kind === 'kg'
-            ? 'Subir carga para ' + num(x.suggestion.load) + ' kg'
-            : 'Lastro de +' + num(x.suggestion.load) + ' kg') +
+          renderIcon('bolt', 20, '#fff', 2, '#fff') +
+          (exercise.kind === 'kg'
+            ? 'Subir carga para ' + formatNumber(today.suggestion.load) + ' kg'
+            : 'Lastro de +' + formatNumber(today.suggestion.load) + ' kg') +
           ' →</button><div class="small" style="margin-top:8px">Você fechou ' +
-          e.max +
+          exercise.max +
           ' repetições em todas as séries da última vez.</div></div>';
       }
-      if (e.kind !== 'tempo') {
-        h +=
-          '<div class="loadrow"><span class="cap">' +
-          (e.kind === 'kg' ? 'Carga' : 'Lastro') +
-          '</span><div class="step"><button data-a="load" data-id="' +
-          e.id +
-          '" data-d="-' +
-          (e.step || 2.5) +
-          '" aria-label="Diminuir">−</button><span class="v">' +
-          (e.kind === 'corpo' && !x.load ? 'sem' : (e.kind === 'corpo' ? '+' : '') + num(x.load) + ' kg') +
-          '</span><button data-a="load" data-id="' +
-          e.id +
-          '" data-d="' +
-          (e.step || 2.5) +
+      if (exercise.kind !== 'tempo') {
+        html +=
+          '<div class="load-row"><span class="caption">' +
+          (exercise.kind === 'kg' ? 'Carga' : 'Lastro') +
+          '</span><div class="stepper"><button data-action="changeLoad" data-id="' +
+          exercise.id +
+          '" data-delta="-' +
+          (exercise.step || 2.5) +
+          '" aria-label="Diminuir">−</button><span class="stepper-value">' +
+          (exercise.kind === 'corpo' && !today.load
+            ? 'sem'
+            : (exercise.kind === 'corpo' ? '+' : '') + formatNumber(today.load) + ' kg') +
+          '</span><button data-action="changeLoad" data-id="' +
+          exercise.id +
+          '" data-delta="' +
+          (exercise.step || 2.5) +
           '" aria-label="Aumentar">+</button></div></div>';
       }
-      h +=
+      html +=
         '<div class="tip">' +
-        esc(e.tip) +
+        escapeHtml(exercise.tip) +
         ' <a href="' +
-        F.q(e.q || e.n + ' execução') +
+        Forja.videoSearchUrl(exercise.q || exercise.n + ' execução') +
         '" target="_blank" rel="noopener">Ver vídeo</a></div>';
     }
-    return h + '</div>';
+    return html + '</div>';
   }
 
-  function itemOf(id) {
+  function itemOf(reminderId) {
     return (
-      S.settings.notif.items.filter(function (r) {
-        return r.id === id;
+      appState.settings.notif.items.filter(function (reminder) {
+        return reminder.id === reminderId;
       })[0] || null
     );
   }
   function timeLine(id) {
-    var it = itemOf(id);
-    if (!it) return '';
+    var item = itemOf(id);
+    if (!item) return '';
     return (
       '<div class="small start-time" style="margin-top:4px">Início às ' +
-      fmtTime(it.time) +
-      (it.on && it.lead ? ' • aviso ' + it.lead + ' min antes' : '') +
+      formatTime(item.time) +
+      (item.on && item.lead ? ' • aviso ' + item.lead + ' min antes' : '') +
       '</div>'
     );
   }
-  function runCard(swap) {
-    var l = S.logs[date] || {},
-      r = l.run || {};
+  function renderRunCard(swap) {
+    var log = appState.logs[date] || {},
+      run = log.run || {};
     return (
       '<div class="card"><div class="row" style="align-items:flex-start;gap:8px">' +
-      ic('flame', 22) +
-      '<h2 class="h2 grow">Corrida do dia • semana\u00a0' +
-      F.runWeek(S, date) +
+      renderIcon('flame', 22) +
+      '<h2 class="heading-2 grow">Corrida do dia • semana\u00a0' +
+      Forja.runWeek(appState, date) +
       '</h2></div>' +
       timeLine('run') +
       '<p style="margin:12px 0;font-size:17px;line-height:1.4">' +
-      esc(F.runText(S, date)) +
+      escapeHtml(Forja.runInstructions(appState, date)) +
       '</p>' +
-      '<div class="grid2" style="margin-bottom:12px"><div class="field"><label for="runmin">Minutos</label><input id="runmin" data-f="runmin" inputmode="decimal" value="' +
-      (r.min || '') +
-      '" placeholder="30"></div><div class="field"><label for="runkm">Quilômetros</label><input id="runkm" data-f="runkm" inputmode="decimal" value="' +
-      (r.km ? String(r.km).replace('.', ',') : '') +
+      '<div class="two-columns" style="margin-bottom:12px"><div class="field"><label for="run-minutes">Minutos</label><input id="run-minutes" data-field="runMinutes" inputmode="decimal" value="' +
+      (run.min || '') +
+      '" placeholder="30"></div><div class="field"><label for="run-distance">Quilômetros</label><input id="run-distance" data-field="runKilometers" inputmode="decimal" value="' +
+      (run.km ? String(run.km).replace('.', ',') : '') +
       '" placeholder="opcional"></div></div>' +
-      '<button class="btn ' +
-      (r.done ? 'yellow' : '') +
-      '" data-a="runDone">' +
-      (r.done
-        ? ic('check', 20, INK, 3) + 'Corrida concluída +' + F.XP.run + ' XP'
-        : 'Concluir corrida +' + F.XP.run + ' XP') +
+      '<button class="button ' +
+      (run.done ? 'yellow' : '') +
+      '" data-action="completeRun">' +
+      (run.done
+        ? renderIcon('check', 20, INK_COLOR, 3) + 'Corrida concluída +' + Forja.XP.run + ' XP'
+        : 'Concluir corrida +' + Forja.XP.run + ' XP') +
       '</button>' +
       (swap || '') +
       '</div>'
     );
   }
   function extraRun() {
-    var l = S.logs[date];
-    return !!(l && (l.runOn || (l.run && (l.run.done || l.run.min || l.run.km))));
+    var log = appState.logs[date];
+    return !!(log && (log.runOn || (log.run && (log.run.done || log.run.min || log.run.km))));
   }
   function workoutCard() {
-    var key = F.workoutFor(S, date),
-      bd = F.dayBreakdown(S, date);
-    var extra = key !== 'R' && extraRun() ? runCard('') : '';
-    var swap =
-      '<button class="btn ghost sm" data-a="sheet" data-t="wk" style="margin-top:12px">Trocar treino do dia</button>';
-    if (key && S.plan[key] && key !== 'R') {
-      var w = S.plan[key];
-      var h =
+    var key = Forja.workoutFor(appState, date),
+      breakdown = Forja.dayBreakdown(appState, date);
+    var extra = key !== 'R' && extraRun() ? renderRunCard('') : '';
+    var swapButton =
+      '<button class="button ghost small-size" data-action="openSheet" data-sheet="workoutOfDay" style="margin-top:12px">Trocar treino do dia</button>';
+    if (key && appState.plan[key] && key !== 'R') {
+      var workout = appState.plan[key];
+      var html =
         '<div class="card"><div class="row" style="gap:8px;align-items:flex-start">' +
-        ic('swords', 22) +
-        '<div class="grow"><h2 class="h2">' +
-        esc(w.name) +
+        renderIcon('swords', 22) +
+        '<div class="grow"><h2 class="heading-2">' +
+        escapeHtml(workout.name) +
         '</h2><div class="small">' +
-        esc(w.sub) +
+        escapeHtml(workout.sub) +
         '</div></div></div>' +
         timeLine('train');
-      var dn = F.doneSetsOfPlan(S, date, key),
-        tot = F.plannedSets(S, key);
-      h +=
-        '<div class="row between small" style="margin:8px 0 12px"><span>' +
-        dn +
+      var doneSets = Forja.doneSetsOfPlan(appState, date, key),
+        totalSets = Forja.plannedSets(appState, key);
+      html +=
+        '<div class="row space-between small" style="margin:8px 0 12px"><span>' +
+        doneSets +
         ' de ' +
-        tot +
+        totalSets +
         ' séries</span><span>' +
-        (bd.complete ? 'Treino completo: +' + F.XP.workout + ' XP' : 'Completar: +' + F.XP.workout + ' XP') +
-        '</span></div><div class="bar sm" style="margin-bottom:12px"><i data-bk="wk" class="' +
-        (dn ? '' : 'z') +
+        (breakdown.complete
+          ? 'Treino completo: +' + Forja.XP.workout + ' XP'
+          : 'Completar: +' + Forja.XP.workout + ' XP') +
+        '</span></div><div class="bar small-size" style="margin-bottom:12px"><i data-bar-key="wk" class="' +
+        (doneSets ? '' : 'is-zero') +
         '" style="width:' +
-        (tot ? (dn / tot) * 100 : 0).toFixed(0) +
+        (totalSets ? (doneSets / totalSets) * 100 : 0).toFixed(0) +
         '%"></i></div>';
       var firstOpen = null;
-      w.ex.forEach(function (e) {
-        if (firstOpen === null && F.exerciseToday(S, e, date).done < e.sets) firstOpen = e.id;
+      workout.ex.forEach(function (exercise) {
+        if (firstOpen === null && Forja.exerciseToday(appState, exercise, date).done < exercise.sets)
+          firstOpen = exercise.id;
       });
-      var first = w.ex.filter(function (e) {
-        return e.id === firstOpen;
+      var first = workout.ex.filter(function (exercise) {
+        return exercise.id === firstOpen;
       })[0];
-      w.ex.forEach(function (e) {
+      workout.ex.forEach(function (exercise) {
         /* o próximo exercício abre junto com o par do superset; o que foi fechado à mão fica fechado */
-        var pair = first && first.g && e.g === first.g && F.exerciseToday(S, e, date).done < e.sets;
-        if (openOv[date + e.id] === undefined && (e.id === firstOpen || pair)) openOv[date + e.id] = true;
-        h += exBlock(e, key);
+        var pair =
+          first &&
+          first.g &&
+          exercise.g === first.g &&
+          Forja.exerciseToday(appState, exercise, date).done < exercise.sets;
+        if (openOverrides[date + exercise.id] === undefined && (exercise.id === firstOpen || pair))
+          openOverrides[date + exercise.id] = true;
+        html += renderExerciseBlock(exercise, key);
       });
-      h +=
+      html +=
         '<div class="small" style="margin-top:8px">Toque numa série para marcar. Toque numa série feita para ajustar repetições e carga.</div>' +
-        swap +
+        swapButton +
         '</div>';
-      return h + extra;
+      return html + extra;
     }
-    if (key === 'R') return runCard(swap);
+    if (key === 'R') return renderRunCard(swapButton);
     return (
-      '<div class="card"><h2 class="h2">Dia de descanso</h2><p class="small" style="margin:8px 0 0">Músculo cresce na recuperação. Durma bem, beba água e caminhe. Se quiser treinar mesmo assim, troque o treino do dia.</p>' +
-      swap +
+      '<div class="card"><h2 class="heading-2">Dia de descanso</h2><p class="small" style="margin:8px 0 0">Músculo cresce na recuperação. Durma bem, beba água e caminhe. Se quiser treinar mesmo assim, troque o treino do dia.</p>' +
+      swapButton +
       '</div>' +
       extra
     );
   }
 
-  function habitsCard() {
-    var c = S.settings.habits,
-      h = F.habitValues(S, date),
-      bd = F.dayBreakdown(S, date),
-      X = F.XP;
-    var tick = ic('check', 16, '#3f8f4f', 3.4);
-    function btn(o) {
+  function renderHabitsCard() {
+    var goals = appState.settings.habits,
+      values = Forja.habitValues(appState, date),
+      breakdown = Forja.dayBreakdown(appState, date),
+      XP_VALUES = Forja.XP;
+    var checkIcon = renderIcon('check', 16, '#3f8f4f', 3.4);
+    function renderButton(options) {
       return (
-        '<button class="hdone' +
-        (o.done ? ' on' : '') +
-        (o.cls ? ' ' + o.cls : '') +
-        '" data-a="' +
-        o.act +
-        '" data-k="' +
-        o.k +
+        '<button class="habit-done' +
+        (options.done ? ' is-active' : '') +
+        (options.className ? ' ' + options.className : '') +
+        '" data-action="' +
+        options.action +
+        '" data-key="' +
+        options.key +
         '"' +
-        (o.sheet ? ' data-t="' + o.sheet + '"' : '') +
+        (options.sheet ? ' data-sheet="' + options.sheet + '"' : '') +
         ' aria-pressed="' +
-        !!o.done +
+        !!options.done +
         '" aria-label="' +
-        (o.done ? 'Desfazer: ' : 'Concluir: ') +
-        o.name +
+        (options.done ? 'Desfazer: ' : 'Concluir: ') +
+        options.name +
         '">' +
-        '<span class="l">' +
-        o.label +
-        '</span><span class="x">+' +
-        o.xp +
+        '<span class="habit-done-label">' +
+        options.label +
+        '</span><span class="habit-done-xp">+' +
+        options.xp +
         ' XP</span></button>'
       );
     }
-    function row(o) {
+    function renderRow(options) {
       var main =
-        '<span class="ico">' +
-        o.icon +
-        '</span><span class="hbody"><span class="n">' +
-        o.name +
-        (o.done ? tick : '') +
-        '</span><span class="v">' +
-        o.sub +
+        '<span class="icon-box">' +
+        options.icon +
+        '</span><span class="habit-body"><span class="habit-name">' +
+        options.name +
+        (options.done ? checkIcon : '') +
+        '</span><span class="habit-value">' +
+        options.subtitle +
         '</span>' +
-        (o.pct === undefined
+        (options.percent === undefined
           ? ''
-          : '<span class="bar sm"><i data-bk="h-' +
-            o.k +
+          : '<span class="bar small-size"><i data-bar-key="h-' +
+            options.key +
             '" class="' +
-            (o.pct > 0 ? '' : 'z') +
+            (options.percent > 0 ? '' : 'is-zero') +
             '" style="width:' +
-            Math.max(0, Math.min(100, o.pct)).toFixed(0) +
+            Math.max(0, Math.min(100, options.percent)).toFixed(0) +
             '%;background:' +
-            o.color +
+            options.color +
             '"></i></span>') +
         '</span>';
-      o.label = o.label || (o.done ? ic('check', 18, '#fff', 3.4) + 'Feito' : 'Concluir');
-      o.act = o.act || 'habDone';
+      options.label = options.label || (options.done ? renderIcon('check', 18, '#fff', 3.4) + 'Feito' : 'Concluir');
+      options.action = options.action || 'completeHabit';
       return (
-        '<div class="hrow' +
-        (o.done ? ' done' : '') +
-        '" data-k="' +
-        o.k +
+        '<div class="habit-row' +
+        (options.done ? ' is-done' : '') +
+        '" data-key="' +
+        options.key +
         '">' +
-        (o.tap
-          ? '<button class="hmain" data-a="sheet" data-t="' +
-            o.tap +
-            '" data-k="' +
-            o.k +
+        (options.tapSheet
+          ? '<button class="habit-main" data-action="openSheet" data-sheet="' +
+            options.tapSheet +
+            '" data-key="' +
+            options.key +
             '" aria-label="Ajustar ' +
-            o.name +
+            options.name +
             '">' +
             main +
             '</button>'
-          : '<div class="hmain">' + main + '</div>') +
-        btn(o) +
+          : '<div class="habit-main">' + main + '</div>') +
+        renderButton(options) +
         '</div>'
       );
     }
-    var html = '<div class="card" id="habitos"><h2 class="h2" style="margin-bottom:4px">Hábitos do dia</h2>';
-    function num1(v, t) {
-      return Math.min(100, (v / t) * 100);
+    var html = '<div class="card" id="day-habits"><h2 class="heading-2" style="margin-bottom:4px">Hábitos do dia</h2>';
+    function percentOfTarget(value, target) {
+      return Math.min(100, (value / target) * 100);
     }
-    var d = function (k) {
-      return F.habitDone(S, date, k);
+    var isHabitDone = function (key) {
+      return Forja.habitDone(appState, date, key);
     };
-    var keys = F.habitKeys(S);
-    var HROW = {
+    var builtinRows = {
       water: function () {
         return {
           name: 'Água',
-          sub: num((h.water || 0) / 1000) + ' L / ' + num(c.water) + ' L',
-          pct: num1(h.water || 0, c.water * 1000),
+          subtitle: formatNumber((values.water || 0) / 1000) + ' L / ' + formatNumber(goals.water) + ' L',
+          percent: percentOfTarget(values.water || 0, goals.water * 1000),
           color: '#1f7f8e',
-          icon: habIcon('water'),
-          tap: 'hab',
+          icon: habitIcon('water'),
+          tapSheet: 'habit',
         };
       },
       protein: function () {
         return {
           name: 'Proteína',
-          sub: num(h.protein || 0, 0) + ' g / ' + num(c.protein, 0) + ' g',
-          pct: num1(h.protein || 0, c.protein),
+          subtitle: formatNumber(values.protein || 0, 0) + ' g / ' + formatNumber(goals.protein, 0) + ' g',
+          percent: percentOfTarget(values.protein || 0, goals.protein),
           color: '#3f8f4f',
-          icon: habIcon('protein'),
-          tap: 'hab',
+          icon: habitIcon('protein'),
+          tapSheet: 'habit',
         };
       },
       sleep: function () {
         return {
           name: 'Sono',
-          sub: num(h.sleep || 0) + ' h / ' + num(c.sleep) + ' h',
-          pct: num1(h.sleep || 0, c.sleep),
+          subtitle: formatNumber(values.sleep || 0) + ' h / ' + formatNumber(goals.sleep) + ' h',
+          percent: percentOfTarget(values.sleep || 0, goals.sleep),
           color: '#6f5bd0',
-          icon: habIcon('sleep'),
-          tap: 'hab',
+          icon: habitIcon('sleep'),
+          tapSheet: 'habit',
         };
       },
       steps: function () {
         return {
           name: 'Passos',
-          sub: num(h.steps || 0, 0) + ' / ' + num(c.steps, 0),
-          pct: num1(h.steps || 0, c.steps),
+          subtitle: formatNumber(values.steps || 0, 0) + ' / ' + formatNumber(goals.steps, 0),
+          percent: percentOfTarget(values.steps || 0, goals.steps),
           color: '#e0a91f',
-          icon: habIcon('steps'),
-          tap: 'hab',
+          icon: habitIcon('steps'),
+          tapSheet: 'habit',
         };
       },
       ice: function () {
-        return { name: 'Banho gelado', sub: 'Água fria, sem negociar', icon: habIcon('ice') };
+        return { name: 'Banho gelado', subtitle: 'Água fria, sem negociar', icon: habitIcon('ice') };
       },
     };
-    S.settings.habitDefs.forEach(function (hd) {
-      if (!hd.on) return;
-      var o = HROW[hd.id] ? HROW[hd.id]() : { name: esc(hd.name), sub: 'Sim ou não', icon: ic('check', 28, INK, 2) };
-      o.k = hd.id;
-      o.done = d(hd.id);
-      o.xp = X.habit;
-      html += row(o);
+    appState.settings.habitDefs.forEach(function (definition) {
+      if (!definition.on) return;
+      var rowOptions = builtinRows[definition.id]
+        ? builtinRows[definition.id]()
+        : { name: escapeHtml(definition.name), subtitle: 'Sim ou não', icon: renderIcon('check', 28, INK_COLOR, 2) };
+      rowOptions.key = definition.id;
+      rowOptions.done = isHabitDone(definition.id);
+      rowOptions.xp = XP_VALUES.habit;
+      html += renderRow(rowOptions);
     });
-    F.dayActivities(S, date).forEach(function (r) {
-      var sub =
-        (r.time ? fmtTime(r.time) : 'Sem horário') +
-        (r.extra ? ' • extra de hoje' : '') +
-        (r.removed ? ' • atividade removida' : '');
-      html += row({
-        k: r.id,
-        name: esc(r.name),
-        sub: sub,
-        done: r.done,
-        icon: actIcon(r.icon),
-        xp: r.xp,
-        act: 'actDone',
+    Forja.dayActivities(appState, date).forEach(function (activityRow) {
+      var subtitle =
+        (activityRow.time ? formatTime(activityRow.time) : 'Sem horário') +
+        (activityRow.extra ? ' • extra de hoje' : '') +
+        (activityRow.removed ? ' • atividade removida' : '');
+      html += renderRow({
+        key: activityRow.id,
+        name: escapeHtml(activityRow.name),
+        subtitle: subtitle,
+        done: activityRow.done,
+        icon: activityIcon(activityRow.icon),
+        xp: activityRow.xp,
+        action: 'completeActivity',
       });
     });
-    var wt = S.weights.filter(function (w) {
-      return w.d === date;
+    var weighings = appState.weights.filter(function (entry) {
+      return entry.d === date;
     })[0];
-    html += row({
-      k: 'weight',
+    html += renderRow({
+      key: 'weight',
       name: 'Peso de hoje',
-      sub: wt ? 'Registrado' : 'Pese-se em jejum',
-      done: !!wt,
-      icon: ic('scale', 28, INK, 2),
-      xp: X.weigh,
-      act: 'sheet',
-      tap: 'weight',
-      cls: 'w',
-      label: wt ? num(wt.kg) + ' kg' : 'Registrar',
-    }).replace('data-a="sheet" data-k="weight"', 'data-a="sheet" data-t="weight" data-k="weight"');
+      subtitle: weighings ? 'Registrado' : 'Pese-se em jejum',
+      done: !!weighings,
+      icon: renderIcon('scale', 28, INK_COLOR, 2),
+      xp: XP_VALUES.weigh,
+      action: 'openSheet',
+      tapSheet: 'weight',
+      className: 'is-weight',
+      label: weighings ? formatNumber(weighings.kg) + ' kg' : 'Registrar',
+    }).replace(
+      'data-action="openSheet" data-key="weight"',
+      'data-action="openSheet" data-sheet="weight" data-key="weight"',
+    );
     html +=
       '<div class="small" style="margin-top:12px">Concluir marca a meta inteira. Toque no hábito para lançar um valor parcial. Completos: ' +
-      bd.habits.length +
+      breakdown.habits.length +
       ' de ' +
-      bd.habitTotal +
-      (bd.allHabits ? ' • bônus +' + X.allHabits + ' XP' : ' • todos juntos dão +' + X.allHabits + ' XP') +
+      breakdown.habitTotal +
+      (breakdown.allHabits
+        ? ' • bônus +' + XP_VALUES.allHabits + ' XP'
+        : ' • todos juntos dão +' + XP_VALUES.allHabits + ' XP') +
       '</div></div>';
     return html;
   }
 
   /* Decidido ao entrar em Hoje: aparecer ou sumir no redesenho de um toque moveria o alvo sob o dedo. */
-  var bkpShow = null;
-  function backupNotice(map) {
-    var last = lsGet(KEY_BKP);
-    if (bkpShow === null) bkpShow = F.backupDue(S, today(), last, lsGet(KEY_SNOOZE), map);
-    if (!bkpShow || S.settings.demo) return '';
+  var backupShown = null;
+  function backupNotice(xpMap) {
+    var lastBackup = readStorage(KEY_LAST_BACKUP);
+    if (backupShown === null)
+      backupShown = Forja.backupDue(appState, today(), lastBackup, readStorage(KEY_BACKUP_SNOOZE), xpMap);
+    if (!backupShown || appState.settings.demo) return '';
     return (
-      '<div class="notebox bkp">Seus registros só existem neste aparelho. ' +
-      (last
-        ? 'Último backup em ' + shortDate(last) + '/' + last.slice(0, 4) + '.'
+      '<div class="note-box backup-notice">Seus registros só existem neste aparelho. ' +
+      (lastBackup
+        ? 'Último backup em ' + shortDate(lastBackup) + '/' + lastBackup.slice(0, 4) + '.'
         : 'Você ainda não exportou um backup.') +
-      '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm grow" data-a="export">Exportar agora</button><button class="btn ghost sm grow" data-a="bkpSnooze">Lembrar em 7 dias</button></div></div>'
+      '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="button ghost small-size grow" data-action="exportBackup">Exportar agora</button><button class="button ghost small-size grow" data-action="snoozeBackupNotice">Lembrar em 7 dias</button></div></div>'
     );
   }
 
   function habitsLink() {
-    var bd = F.dayBreakdown(S, date);
-    return bd.habitTotal
-      ? ' • <a href="#" class="hlink" data-a="goHabits">Hábitos ' + bd.habits.length + '/' + bd.habitTotal + '</a>'
+    var breakdown = Forja.dayBreakdown(appState, date);
+    return breakdown.habitTotal
+      ? ' • <a href="#" class="habits-link" data-action="goHabits">Hábitos ' +
+          breakdown.habits.length +
+          '/' +
+          breakdown.habitTotal +
+          '</a>'
       : '';
   }
 
-  function viewHoje() {
-    var map = F.xpMap(S),
+  function viewToday() {
+    var xpMap = Forja.xpByDate(appState),
       isToday = date === today();
-    var h = '<div class="screen">';
-    h +=
-      '<div class="datebar' +
-      (isToday ? '' : ' past') +
-      '"><button class="iconbtn" data-a="day" data-d="-1" aria-label="Dia anterior">' +
-      ic('left', 22) +
-      '</button><div class="d">' +
+    var html = '<div class="screen">';
+    html +=
+      '<div class="date-bar' +
+      (isToday ? '' : ' is-past') +
+      '"><button class="icon-button" data-action="changeDay" data-delta="-1" aria-label="Dia anterior">' +
+      renderIcon('left', 22) +
+      '</button><div class="date-bar-label">' +
       (isToday ? 'Hoje • ' : '') +
       dayLabel(date) +
-      '<div class="small" style="font-family:var(--body);text-transform:none;font-weight:400">+' +
-      num(F.dayBreakdown(S, date).total, 0) +
+      '<div class="small" style="font-family:var(--body-font);text-transform:none;font-weight:400">+' +
+      formatNumber(Forja.dayBreakdown(appState, date).total, 0) +
       ' XP no dia' +
       habitsLink() +
       '</div>' +
       (isToday
         ? ''
-        : '<div class="past-tag">Editando dia anterior</div><button class="btn sm" data-a="goToday">Voltar para hoje</button>') +
-      '</div><button class="iconbtn" data-a="day" data-d="1" aria-label="Próximo dia"' +
+        : '<div class="past-label">Editando dia anterior</div><button class="button small-size" data-action="goToday">Voltar para hoje</button>') +
+      '</div><button class="icon-button" data-action="changeDay" data-delta="1" aria-label="Próximo dia"' +
       (date >= today() ? ' disabled' : '') +
       '>' +
-      ic('right', 22) +
+      renderIcon('right', 22) +
       '</button></div>';
-    if (S.settings.demo)
-      h +=
-        '<div class="notebox demo">Dados de exemplo. O que você marcar aqui não é guardado.<button class="btn ghost sm" style="margin-top:8px;width:100%" data-a="demoExit">Voltar aos meus dados</button></div>';
-    h += workoutCard() + backupNotice(map) + habitsCard();
+    if (appState.settings.demo)
+      html +=
+        '<div class="note-box is-demo">Dados de exemplo. O que você marcar aqui não é guardado.<button class="button ghost small-size" style="margin-top:8px;width:100%" data-action="exitDemo">Voltar aos meus dados</button></div>';
+    html += workoutCard() + backupNotice(xpMap) + renderHabitsCard();
     if (corrupt)
-      h +=
-        '<div class="notebox" role="alert">Seus dados salvos não puderam ser lidos. Guardamos uma cópia do texto original neste aparelho (baixe em Ajustes, Seus dados). Você pode importar um backup ou começar do zero; nada é apagado até você registrar algo novo.</div>';
+      html +=
+        '<div class="note-box" role="alert">Seus dados salvos não puderam ser lidos. Guardamos uma cópia do texto original neste aparelho (baixe em Ajustes, Seus dados). Você pode importar um backup ou começar do zero; nada é apagado até você registrar algo novo.</div>';
     if (memoryOnly)
-      h +=
-        '<div class="notebox">Este navegador não permite guardar dados. O que você registrar vale só até fechar a página.</div>';
-    return h + '</div>';
+      html +=
+        '<div class="note-box">Este navegador não permite guardar dados. O que você registrar vale só até fechar a página.</div>';
+    return html + '</div>';
   }
 
-  function weekBars(map) {
-    var ws = F.weekStart(date === today() ? today() : date),
-      vals = [],
-      mx = 100,
-      i;
-    for (i = 0; i < 7; i++) {
-      var d = F.addDays(ws, i),
-        b = F.dayBreakdown(S, d);
-      var res = b.runXP + b.actXP,
-        rows = F.dayActivities(S, d).filter(function (r) {
-          return r.done || r.scheduled;
+  function weekBars() {
+    var monday = Forja.weekStart(date === today() ? today() : date),
+      values = [],
+      maximum = 100,
+      index;
+    for (index = 0; index < 7; index++) {
+      var dayDate = Forja.addDays(monday, index),
+        breakdown = Forja.dayBreakdown(appState, dayDate);
+      var restXP = breakdown.runXP + breakdown.actXP,
+        activities = Forja.dayActivities(appState, dayDate).filter(function (activity) {
+          return activity.done || activity.scheduled;
         });
-      vals.push({
-        d: d,
-        t: b.total,
-        res: res,
-        lab: rows.length ? rows[0].name.slice(0, 4).toUpperCase() : '',
-        run: b.run,
+      values.push({
+        date: dayDate,
+        total: breakdown.total,
+        restXP: restXP,
+        activityLabel: activities.length ? activities[0].name.slice(0, 4).toUpperCase() : '',
+        run: breakdown.run,
       });
-      if (b.total > mx) mx = b.total;
+      if (breakdown.total > maximum) maximum = breakdown.total;
     }
-    var W = 330,
-      H = 170,
-      bw = 32,
-      gap = (W - 7 * bw) / 8,
+    var WIDTH = 330,
+      HEIGHT = 170,
+      barWidth = 32,
+      gap = (WIDTH - 7 * barWidth) / 8,
       base = 130,
-      top = 26,
+      topPadding = 26,
       bars = '';
-    vals.forEach(function (v, k) {
-      var x = gap + k * (bw + gap),
-        hh = (v.t / mx) * (base - top),
-        y = base - hh,
-        rh = v.t ? Math.min(hh, (v.res / mx) * (base - top)) : 0;
+    values.forEach(function (entry, dayIndex) {
+      var left = gap + dayIndex * (barWidth + gap),
+        barHeight = (entry.total / maximum) * (base - topPadding),
+        top = base - barHeight,
+        restHeight = entry.total ? Math.min(barHeight, (entry.restXP / maximum) * (base - topPadding)) : 0;
       bars +=
         '<rect x="' +
-        x.toFixed(1) +
+        left.toFixed(1) +
         '" y="' +
-        y.toFixed(1) +
+        top.toFixed(1) +
         '" width="' +
-        bw +
+        barWidth +
         '" height="' +
-        Math.max(hh, 0).toFixed(1) +
+        Math.max(barHeight, 0).toFixed(1) +
         '" fill="#f8d96a" stroke="' +
-        INK +
+        INK_COLOR +
         '" stroke-width="2"/>';
-      if (rh > 2)
+      if (restHeight > 2)
         bars +=
           '<rect x="' +
-          x.toFixed(1) +
+          left.toFixed(1) +
           '" y="' +
-          (base - rh).toFixed(1) +
+          (base - restHeight).toFixed(1) +
           '" width="' +
-          bw +
+          barWidth +
           '" height="' +
-          rh.toFixed(1) +
+          restHeight.toFixed(1) +
           '" fill="#1f7f8e" stroke="' +
-          INK +
+          INK_COLOR +
           '" stroke-width="2"/>';
       bars +=
         '<text x="' +
-        (x + bw / 2).toFixed(1) +
+        (left + barWidth / 2).toFixed(1) +
         '" y="' +
-        (y - 6).toFixed(1) +
+        (top - 6).toFixed(1) +
         '" text-anchor="middle" font-size="15" font-weight="600">' +
-        (v.t ? num(v.t, 0) : '0') +
+        (entry.total ? formatNumber(entry.total, 0) : '0') +
         '</text>';
       bars +=
         '<text x="' +
-        (x + bw / 2).toFixed(1) +
+        (left + barWidth / 2).toFixed(1) +
         '" y="' +
         (base + 20) +
         '" text-anchor="middle" font-size="15" font-weight="' +
-        (v.d === today() ? 800 : 500) +
+        (entry.date === today() ? 800 : 500) +
         '">' +
-        DOW3[F.wday(v.d)] +
+        WEEKDAY_SHORT_NAMES[Forja.weekdayOf(entry.date)] +
         '</text>';
-      if (v.lab)
+      if (entry.activityLabel)
         bars +=
           '<text x="' +
-          (x + bw / 2).toFixed(1) +
+          (left + barWidth / 2).toFixed(1) +
           '" y="' +
           (base + 36) +
           '" text-anchor="middle" font-size="12" font-weight="600" fill="#6b5546">' +
-          esc(v.lab) +
+          escapeHtml(entry.activityLabel) +
           '</text>';
     });
-    var sumDays = vals.filter(function (v) {
-        return v.d <= today();
+    var sumDays = values.filter(function (entry) {
+        return entry.date <= today();
       }),
-      tot = vals.reduce(function (a, v) {
-        return a + v.t;
+      total = values.reduce(function (sum, entry) {
+        return sum + entry.total;
       }, 0);
-    var avg = sumDays.length ? tot / sumDays.length : 0;
+    var average = sumDays.length ? total / sumDays.length : 0;
     return {
-      vals: vals,
+      values: values,
       svg:
-        svgHead('chart', W + ' ' + H, 'XP por dia da semana', 'XP de cada dia da semana atual, de segunda a domingo') +
+        svgHeader(
+          'chart',
+          WIDTH + ' ' + HEIGHT,
+          'XP por dia da semana',
+          'XP de cada dia da semana atual, de segunda a domingo',
+        ) +
         '<line x1="6" x2="' +
-        (W - 6) +
+        (WIDTH - 6) +
         '" y1="' +
         base +
         '" y2="' +
         base +
         '" stroke="' +
-        INK +
+        INK_COLOR +
         '" stroke-width="2"/>' +
         bars +
         '</svg>',
-      avg: avg,
-      tot: tot,
+      average: average,
+      total: total,
     };
   }
 
   function monthView() {
-    var base = progMonth || date.slice(0, 7),
-      y = +base.slice(0, 4),
-      m = +base.slice(5, 7) - 1;
-    var first = y + '-' + String(m + 1).padStart(2, '0') + '-01',
-      days = new Date(y, m + 1, 0).getDate();
-    var lead = (F.wday(first) + 6) % 7,
+    var monthKey = progressMonth || date.slice(0, 7),
+      year = +monthKey.slice(0, 4),
+      month = +monthKey.slice(5, 7) - 1;
+    var firstDate = year + '-' + String(month + 1).padStart(2, '0') + '-01',
+      daysInMonth = new Date(year, month + 1, 0).getDate();
+    var leadingBlanks = (Forja.weekdayOf(firstDate) + 6) % 7,
       cells = '',
-      i,
-      tot = 0,
-      ses = 0,
-      act = 0,
-      mx = 1;
-    var vals = [];
-    for (i = 1; i <= days; i++) {
-      var d = base + '-' + String(i).padStart(2, '0'),
-        b = F.dayBreakdown(S, d);
-      vals.push({ d: d, i: i, b: b });
-      if (b.total > mx) mx = b.total;
-      tot += b.total;
-      if (b.sets || b.run) ses++;
-      if (b.total) act++;
+      dayNumber,
+      total = 0,
+      sessions = 0,
+      activityCount = 0,
+      maximum = 1;
+    var values = [];
+    for (dayNumber = 1; dayNumber <= daysInMonth; dayNumber++) {
+      var monthDay = monthKey + '-' + String(dayNumber).padStart(2, '0'),
+        breakdown = Forja.dayBreakdown(appState, monthDay);
+      values.push({ date: monthDay, day: dayNumber, breakdown: breakdown });
+      if (breakdown.total > maximum) maximum = breakdown.total;
+      total += breakdown.total;
+      if (breakdown.sets || breakdown.run) sessions++;
+      if (breakdown.total) activityCount++;
     }
-    ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].forEach(function (w) {
-      cells += '<div class="w">' + w + '</div>';
+    ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].forEach(function (initial) {
+      cells += '<div class="calendar-weekday">' + initial + '</div>';
     });
-    for (i = 0; i < lead; i++) cells += '<div></div>';
-    vals.forEach(function (v) {
-      var r = v.b.total / mx,
-        lvl = !v.b.total ? '' : r > 0.75 ? 'l4' : r > 0.5 ? 'l3' : r > 0.25 ? 'l2' : 'l1';
-      var fut = v.d > today();
+    for (dayNumber = 0; dayNumber < leadingBlanks; dayNumber++) cells += '<div></div>';
+    values.forEach(function (entry) {
+      var ratio = entry.breakdown.total / maximum,
+        levelClass = !entry.breakdown.total
+          ? ''
+          : ratio > 0.75
+            ? 'level-4'
+            : ratio > 0.5
+              ? 'level-3'
+              : ratio > 0.25
+                ? 'level-2'
+                : 'level-1';
+      var isFuture = entry.date > today();
       cells +=
-        '<button class="c ' +
-        lvl +
-        (v.d === today() ? ' today' : '') +
-        (fut ? ' off' : '') +
-        '" data-a="pickDay" data-d="' +
-        v.d +
+        '<button class="calendar-day ' +
+        levelClass +
+        (entry.date === today() ? ' is-today' : '') +
+        (isFuture ? ' is-future' : '') +
+        '" data-action="pickDay" data-date="' +
+        entry.date +
         '" style="padding:0"' +
-        (fut ? ' disabled aria-disabled="true"' : '') +
+        (isFuture ? ' disabled aria-disabled="true"' : '') +
         ' aria-label="Dia ' +
-        v.i +
+        entry.day +
         ': ' +
-        v.b.total +
+        entry.breakdown.total +
         ' XP' +
-        (fut ? ' (ainda não chegou)' : '') +
+        (isFuture ? ' (ainda não chegou)' : '') +
         '">' +
-        v.i +
+        entry.day +
         '</button>';
     });
-    var prev = new Date(y, m - 1, 1),
-      next = new Date(y, m + 1, 1);
-    function mk(dt) {
-      return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+    var previousMonth = new Date(year, month - 1, 1),
+      nextMonth = new Date(year, month + 1, 1);
+    function toMonthKey(date) {
+      return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
     }
     return (
-      '<div class="row between" style="margin:8px 0"><button class="iconbtn" data-a="month" data-m="' +
-      mk(prev) +
+      '<div class="row space-between" style="margin:8px 0"><button class="icon-button" data-action="changeMonth" data-month="' +
+      toMonthKey(previousMonth) +
       '" aria-label="Mês anterior">' +
-      ic('left', 22) +
-      '</button><div class="h3">' +
-      MON[m] +
+      renderIcon('left', 22) +
+      '</button><div class="heading-3">' +
+      MONTH_NAMES[month] +
       ' de ' +
-      y +
-      '</div><button class="iconbtn" data-a="month" data-m="' +
-      mk(next) +
+      year +
+      '</div><button class="icon-button" data-action="changeMonth" data-month="' +
+      toMonthKey(nextMonth) +
       '" aria-label="Próximo mês">' +
-      ic('right', 22) +
+      renderIcon('right', 22) +
       '</button></div>' +
-      '<div class="cal">' +
+      '<div class="calendar">' +
       cells +
       '</div><div class="small" style="margin-top:12px">' +
-      ses +
+      sessions +
       ' sessões • ' +
-      act +
+      activityCount +
       ' dias ativos • ' +
-      num(tot, 0) +
+      formatNumber(total, 0) +
       ' XP no mês • média ' +
-      num(act ? tot / act : 0, 0) +
+      formatNumber(activityCount ? total / activityCount : 0, 0) +
       ' XP por dia ativo</div>'
     );
   }
 
   /* ---------- PROGRESSO ---------- */
-  var progTab = 'resumo',
-    progPer = null,
-    bodySer = 'kg',
-    cid = 0;
-  function fmtD(d) {
-    return d.slice(8) + '/' + d.slice(5, 7);
+  var progressTab = 'resumo',
+    progressPeriod = null,
+    bodySeries = 'kg',
+    chartCounter = 0;
+  function formatDayMonth(isoDate) {
+    return isoDate.slice(8) + '/' + isoDate.slice(5, 7);
   }
-  function kfmt(v) {
-    return v >= 1000 ? num(v / 1000, 1) + 'k' : num(v, 0);
+  function formatCompact(value) {
+    return value >= 1000 ? formatNumber(value / 1000, 1) + 'k' : formatNumber(value, 0);
   }
-  function niceTicks(lo, hi, n) {
-    var span = hi - lo || 1,
-      raw = span / n,
-      mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)),
-      f = raw / mag;
-    var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag,
-      a = Math.floor(lo / step + 1e-9) * step,
-      b = Math.ceil(hi / step - 1e-9) * step,
-      t = [];
-    for (var v = a; v <= b + step / 2; v += step) t.push(Math.round(v * 1000) / 1000);
-    return t;
+  function niceTicks(low, high, count) {
+    var span = high - low || 1,
+      rawStep = span / count,
+      magnitude = Math.pow(10, Math.floor(Math.log(rawStep) / Math.LN10)),
+      normalizedStep = rawStep / magnitude;
+    var step = (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude,
+      start = Math.floor(low / step + 1e-9) * step,
+      end = Math.ceil(high / step - 1e-9) * step,
+      ticks = [];
+    for (var tick = start; tick <= end + step / 2; tick += step) ticks.push(Math.round(tick * 1000) / 1000);
+    return ticks;
   }
-  function tblHTML(head, rows) {
+  function tableHtml(head, rows) {
     return (
-      '<table class="tbl"><thead><tr>' +
+      '<table class="data-table"><thead><tr>' +
       head
-        .map(function (x) {
-          return '<th scope="col">' + esc(x) + '</th>';
+        .map(function (cell) {
+          return '<th scope="col">' + escapeHtml(cell) + '</th>';
         })
         .join('') +
       '</tr></thead><tbody>' +
       rows
-        .map(function (r) {
+        .map(function (row) {
           return (
             '<tr>' +
-            r
-              .map(function (x) {
-                return '<td>' + esc(x) + '</td>';
+            row
+              .map(function (cell) {
+                return '<td>' + escapeHtml(cell) + '</td>';
               })
               .join('') +
             '</tr>'
@@ -1193,471 +1103,497 @@
   /* Todo gráfico grande: svg com título e descrição, resumo visível e tabela "Ver números". */
   function chartBox(svg, summary, head, rows) {
     return (
-      '<div class="chartbox">' +
+      '<div class="chart-box">' +
       svg +
       '<div class="small">' +
-      esc(summary) +
-      '</div><details class="nums"><summary>Ver números</summary>' +
-      tblHTML(head, rows) +
+      escapeHtml(summary) +
+      '</div><details class="numbers"><summary>Ver números</summary>' +
+      tableHtml(head, rows) +
       '</details></div>'
     );
   }
-  function svgHead(cls, vb, title, desc) {
-    var i = ++cid;
+  function svgHeader(className, viewBox, title, description) {
+    var chartId = ++chartCounter;
     return (
       '<svg class="' +
-      cls +
+      className +
       '" viewBox="0 0 ' +
-      vb +
-      '" width="100%" role="img" aria-labelledby="t' +
-      i +
-      ' d' +
-      i +
-      '"><title id="t' +
-      i +
+      viewBox +
+      '" width="100%" role="img" aria-labelledby="chart-title-' +
+      chartId +
+      ' chart-description-' +
+      chartId +
+      '"><title id="chart-title-' +
+      chartId +
       '">' +
-      esc(title) +
-      '</title><desc id="d' +
-      i +
+      escapeHtml(title) +
+      '</title><desc id="chart-description-' +
+      chartId +
       '">' +
-      esc(desc) +
+      escapeHtml(description) +
       '</desc>'
     );
   }
-  var SER = {
-    kg: { col: '#1f7f8e', shape: 'circle', name: 'Peso', unit: 'kg' },
-    bf: { col: '#a8790a', shape: 'square', name: 'Gordura', unit: '%' },
-    waist: { col: '#d03a20', shape: 'triangle', name: 'Cintura', unit: 'cm' },
+  var SERIES_STYLES = {
+    kg: { color: '#1f7f8e', shape: 'circle', name: 'Peso', unit: 'kg' },
+    bf: { color: '#a8790a', shape: 'square', name: 'Gordura', unit: '%' },
+    waist: { color: '#d03a20', shape: 'triangle', name: 'Cintura', unit: 'cm' },
   };
-  function marker(shape, x, y, col, attrs, r) {
-    r = r || 5;
-    var sw = r < 3 ? 0 : 1.5; // série densa: ponto pequeno e sem contorno, para não esconder a curva
+  function marker(shape, centerX, centerY, color, attributes, radius) {
+    radius = radius || 5;
+    var strokeWidth = radius < 3 ? 0 : 1.5; // série densa: ponto pequeno e sem contorno, para não esconder a curva
     if (shape === 'square')
       return (
         '<rect ' +
-        attrs +
+        attributes +
         ' x="' +
-        (x - r + 0.5).toFixed(1) +
+        (centerX - radius + 0.5).toFixed(1) +
         '" y="' +
-        (y - r + 0.5).toFixed(1) +
+        (centerY - radius + 0.5).toFixed(1) +
         '" width="' +
-        (2 * r - 1) +
+        (2 * radius - 1) +
         '" height="' +
-        (2 * r - 1) +
+        (2 * radius - 1) +
         '" fill="' +
-        col +
+        color +
         '" stroke="' +
-        INK +
+        INK_COLOR +
         '" stroke-width="' +
-        sw +
+        strokeWidth +
         '"/>'
       );
     if (shape === 'triangle')
       return (
         '<polygon ' +
-        attrs +
+        attributes +
         ' points="' +
-        x.toFixed(1) +
+        centerX.toFixed(1) +
         ',' +
-        (y - r - 1).toFixed(1) +
+        (centerY - radius - 1).toFixed(1) +
         ' ' +
-        (x + r + 0.5).toFixed(1) +
+        (centerX + radius + 0.5).toFixed(1) +
         ',' +
-        (y + r - 0.5).toFixed(1) +
+        (centerY + radius - 0.5).toFixed(1) +
         ' ' +
-        (x - r - 0.5).toFixed(1) +
+        (centerX - radius - 0.5).toFixed(1) +
         ',' +
-        (y + r - 0.5).toFixed(1) +
+        (centerY + radius - 0.5).toFixed(1) +
         '" fill="' +
-        col +
+        color +
         '" stroke="' +
-        INK +
+        INK_COLOR +
         '" stroke-width="' +
-        sw +
+        strokeWidth +
         '"/>'
       );
     return (
       '<circle ' +
-      attrs +
+      attributes +
       ' cx="' +
-      x.toFixed(1) +
+      centerX.toFixed(1) +
       '" cy="' +
-      y.toFixed(1) +
+      centerY.toFixed(1) +
       '" r="' +
-      (r < 3 ? r : 5) +
+      (radius < 3 ? radius : 5) +
       '" fill="' +
-      col +
+      color +
       '" stroke="' +
-      INK +
+      INK_COLOR +
       '" stroke-width="' +
-      sw +
+      strokeWidth +
       '"/>'
     );
   }
-  /* Gráfico de linha por data real. o: {key, pts, x0, x1, goal, proj:{d0,v0,d1,v1}, title, desc, dec} */
-  function lineChart(o) {
-    var W = 300,
-      H = 200,
-      L = 40,
-      R = 12,
-      T = 24,
-      B = 32,
-      sr = SER[o.key];
-    var d0 = F.parse(o.x0).getTime(),
-      span = Math.max(1, F.diffDays(o.x1, o.x0));
-    var vals = o.pts.map(function (p) {
-      return p.v;
+  /* Gráfico de linha por data real. options: {key, points, startDate, endDate, goal, projection:{d0,v0,d1,v1}, title, description, decimals} */
+  function lineChart(options) {
+    var WIDTH = 300,
+      HEIGHT = 200,
+      PADDING_LEFT = 40,
+      PADDING_RIGHT = 12,
+      PADDING_TOP = 24,
+      PADDING_BOTTOM = 32,
+      style = SERIES_STYLES[options.key];
+    var daySpan = Math.max(1, Forja.differenceInDays(options.endDate, options.startDate));
+    var values = options.points.map(function (point) {
+      return point.v;
     });
-    if (o.goal != null) vals.push(o.goal);
-    if (o.proj) vals.push(o.proj.v0, o.proj.v1);
-    var ticks = niceTicks(Math.min.apply(null, vals), Math.max.apply(null, vals), 3),
-      lo = ticks[0],
-      hi = ticks[ticks.length - 1];
-    if (hi === lo) {
-      lo -= 1;
-      hi += 1;
-      ticks = [lo, hi];
+    if (options.goal != null) values.push(options.goal);
+    if (options.projection) values.push(options.projection.v0, options.projection.v1);
+    var ticks = niceTicks(Math.min.apply(null, values), Math.max.apply(null, values), 3),
+      minimum = ticks[0],
+      maximum = ticks[ticks.length - 1];
+    if (maximum === minimum) {
+      minimum -= 1;
+      maximum += 1;
+      ticks = [minimum, maximum];
     }
-    if (o.goal != null && o.goal <= lo) {
-      lo -= ticks[1] - ticks[0];
-      ticks.unshift(Math.round(lo * 1000) / 1000);
+    if (options.goal != null && options.goal <= minimum) {
+      minimum -= ticks[1] - ticks[0];
+      ticks.unshift(Math.round(minimum * 1000) / 1000);
     } // meta fora do eixo X
-    function X(d) {
-      return L + (F.diffDays(d, o.x0) / span) * (W - L - R);
+    function scaleX(date) {
+      return (
+        PADDING_LEFT +
+        (Forja.differenceInDays(date, options.startDate) / daySpan) * (WIDTH - PADDING_LEFT - PADDING_RIGHT)
+      );
     }
-    function Y(v) {
-      return T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    function scaleY(value) {
+      return PADDING_TOP + (1 - (value - minimum) / (maximum - minimum)) * (HEIGHT - PADDING_TOP - PADDING_BOTTOM);
     }
-    var g = '',
-      nx = root.clientWidth && root.clientWidth <= 340 ? 4 : 6,
-      i;
-    ticks.forEach(function (t) {
-      g +=
+    var grid = '',
+      labelCount = root.clientWidth && root.clientWidth <= 340 ? 4 : 6,
+      index;
+    ticks.forEach(function (tick) {
+      grid +=
         '<line x1="' +
-        L +
+        PADDING_LEFT +
         '" x2="' +
-        (W - R) +
+        (WIDTH - PADDING_RIGHT) +
         '" y1="' +
-        Y(t).toFixed(1) +
+        scaleY(tick).toFixed(1) +
         '" y2="' +
-        Y(t).toFixed(1) +
+        scaleY(tick).toFixed(1) +
         '" stroke="#d4c0a3" stroke-width="1"/><text x="' +
-        (L - 6) +
+        (PADDING_LEFT - 6) +
         '" y="' +
-        (Y(t) + 4).toFixed(1) +
+        (scaleY(tick) + 4).toFixed(1) +
         '" text-anchor="end" font-size="12">' +
-        num(t, o.dec == null ? 1 : o.dec) +
+        formatNumber(tick, options.decimals == null ? 1 : options.decimals) +
         '</text>';
     });
-    for (i = 0; i < nx; i++) {
-      var dd = F.addDays(o.x0, Math.round((i * span) / (nx - 1))),
-        xx = X(dd);
-      g +=
+    for (index = 0; index < labelCount; index++) {
+      var labelDate = Forja.addDays(options.startDate, Math.round((index * daySpan) / (labelCount - 1))),
+        labelX = scaleX(labelDate);
+      grid +=
         '<text x="' +
-        xx.toFixed(1) +
+        labelX.toFixed(1) +
         '" y="' +
-        (H - 10) +
+        (HEIGHT - 10) +
         '" text-anchor="' +
-        (i === 0 ? 'start' : i === nx - 1 ? 'end' : 'middle') +
-        '" font-size="12" data-xt="' +
-        dd +
+        (index === 0 ? 'start' : index === labelCount - 1 ? 'end' : 'middle') +
+        '" font-size="12" data-x-tick="' +
+        labelDate +
         '">' +
-        fmtD(dd) +
+        formatDayMonth(labelDate) +
         '</text>';
     }
-    g +=
+    grid +=
       '<line x1="' +
-      L +
+      PADDING_LEFT +
       '" x2="' +
-      L +
+      PADDING_LEFT +
       '" y1="' +
-      T +
+      PADDING_TOP +
       '" y2="' +
-      (H - B) +
+      (HEIGHT - PADDING_BOTTOM) +
       '" stroke="' +
-      INK +
+      INK_COLOR +
       '" stroke-width="2"/><line x1="' +
-      L +
+      PADDING_LEFT +
       '" x2="' +
-      (W - R) +
+      (WIDTH - PADDING_RIGHT) +
       '" y1="' +
-      (H - B) +
+      (HEIGHT - PADDING_BOTTOM) +
       '" y2="' +
-      (H - B) +
+      (HEIGHT - PADDING_BOTTOM) +
       '" stroke="' +
-      INK +
+      INK_COLOR +
       '" stroke-width="2"/>';
-    if (o.goal != null)
-      g +=
+    if (options.goal != null)
+      grid +=
         '<line data-goal x1="' +
-        L +
+        PADDING_LEFT +
         '" x2="' +
-        (W - R) +
+        (WIDTH - PADDING_RIGHT) +
         '" y1="' +
-        Y(o.goal).toFixed(1) +
+        scaleY(options.goal).toFixed(1) +
         '" y2="' +
-        Y(o.goal).toFixed(1) +
+        scaleY(options.goal).toFixed(1) +
         '" stroke="#d03a20" stroke-width="1.5" stroke-dasharray="2 4"/><text x="' +
-        (W - R - 2) +
+        (WIDTH - PADDING_RIGHT - 2) +
         '" y="' +
-        (Y(o.goal) - 4).toFixed(1) +
+        (scaleY(options.goal) - 4).toFixed(1) +
         '" text-anchor="end" font-size="12" fill="#a82a14" style="fill:#a82a14">Meta ' +
-        num(o.goal, o.dec == null ? 1 : o.dec) +
+        formatNumber(options.goal, options.decimals == null ? 1 : options.decimals) +
         '</text>';
     var line = '';
-    o.pts.forEach(function (p, k) {
-      if (!k) return;
-      var a = o.pts[k - 1];
+    options.points.forEach(function (point, pointIndex) {
+      if (!pointIndex) return;
+      var previous = options.points[pointIndex - 1];
       line +=
         '<line x1="' +
-        X(a.d).toFixed(1) +
+        scaleX(previous.d).toFixed(1) +
         '" y1="' +
-        Y(a.v).toFixed(1) +
+        scaleY(previous.v).toFixed(1) +
         '" x2="' +
-        X(p.d).toFixed(1) +
+        scaleX(point.d).toFixed(1) +
         '" y2="' +
-        Y(p.v).toFixed(1) +
+        scaleY(point.v).toFixed(1) +
         '" stroke="' +
-        sr.col +
+        style.color +
         '" stroke-width="3" stroke-linecap="round"' +
-        (p.gap ? ' stroke-dasharray="3 6" data-gap' : '') +
+        (point.gap ? ' stroke-dasharray="3 6" data-gap' : '') +
         '/>';
     });
-    if (o.proj)
+    if (options.projection)
       line +=
-        '<line data-proj x1="' +
-        X(o.proj.d0).toFixed(1) +
+        '<line data-projection x1="' +
+        scaleX(options.projection.d0).toFixed(1) +
         '" y1="' +
-        Y(o.proj.v0).toFixed(1) +
+        scaleY(options.projection.v0).toFixed(1) +
         '" x2="' +
-        X(o.proj.d1).toFixed(1) +
+        scaleX(options.projection.d1).toFixed(1) +
         '" y2="' +
-        Y(o.proj.v1).toFixed(1) +
+        scaleY(options.projection.v1).toFixed(1) +
         '" stroke="' +
-        sr.col +
+        style.color +
         '" stroke-width="2.5" stroke-dasharray="3 5"/>';
-    o.pts.forEach(function (p, k) {
-      var r = o.pts.length > 40 ? 2 : o.pts.length > 12 ? 3.5 : 5;
+    options.points.forEach(function (point, pointIndex) {
+      var radius = options.points.length > 40 ? 2 : options.points.length > 12 ? 3.5 : 5;
       /* peso com muitos pontos: só o primeiro e o último em destaque, para a linha aparecer */
-      if (o.thin && o.pts.length > 12) r = k === 0 || k === o.pts.length - 1 ? 5 : 2.5;
-      line += marker(sr.shape, X(p.d), Y(p.v), sr.col, 'data-pt data-series="' + o.key + '" data-d="' + p.d + '"', r);
+      if (options.thin && options.points.length > 12)
+        radius = pointIndex === 0 || pointIndex === options.points.length - 1 ? 5 : 2.5;
+      line += marker(
+        style.shape,
+        scaleX(point.d),
+        scaleY(point.v),
+        style.color,
+        'data-point data-series="' + options.key + '" data-date="' + point.d + '"',
+        radius,
+      );
     });
-    var lp = o.pts[o.pts.length - 1];
-    if (lp)
+    var lastPoint = options.points[options.points.length - 1];
+    if (lastPoint)
       line +=
         '<text x="' +
-        Math.min(W - R - 2, Math.max(L + 2, X(lp.d))).toFixed(1) +
+        Math.min(WIDTH - PADDING_RIGHT - 2, Math.max(PADDING_LEFT + 2, scaleX(lastPoint.d))).toFixed(1) +
         '" y="' +
-        (Y(lp.v) - 10).toFixed(1) +
+        (scaleY(lastPoint.v) - 10).toFixed(1) +
         '" text-anchor="' +
-        (X(lp.d) > W - 40 ? 'end' : 'middle') +
+        (scaleX(lastPoint.d) > WIDTH - 40 ? 'end' : 'middle') +
         '" font-size="14" font-weight="700">' +
-        num(lp.v, o.dec == null ? 1 : o.dec) +
+        formatNumber(lastPoint.v, options.decimals == null ? 1 : options.decimals) +
         '</text>';
-    return svgHead('chart line', W + ' ' + H, o.title, o.desc) + g + line + '</svg>';
+    return svgHeader('chart line', WIDTH + ' ' + HEIGHT, options.title, options.description) + grid + line + '</svg>';
   }
-  function spark(pts, title, desc) {
-    var W = 72,
-      H = 28,
-      vs = pts.map(function (p) {
-        return p.v;
+  function sparkline(points, title, description) {
+    var WIDTH = 72,
+      HEIGHT = 28,
+      values = points.map(function (point) {
+        return point.v;
       }),
-      lo = Math.min.apply(null, vs),
-      hi = Math.max.apply(null, vs),
-      span = hi - lo || 1;
-    var c = svgHead('spark', W + ' ' + H, title, desc).replace('width="100%"', 'width="72" height="28"');
-    if (pts.length < 2)
+      minimum = Math.min.apply(null, values),
+      maximum = Math.max.apply(null, values),
+      valueSpan = maximum - minimum || 1;
+    var svgStart = svgHeader('sparkline', WIDTH + ' ' + HEIGHT, title, description).replace(
+      'width="100%"',
+      'width="72" height="28"',
+    );
+    if (points.length < 2)
       return (
-        c +
+        svgStart +
         '<circle cx="' +
-        W / 2 +
+        WIDTH / 2 +
         '" cy="' +
-        H / 2 +
+        HEIGHT / 2 +
         '" r="4" fill="#1f7f8e" stroke="' +
-        INK +
+        INK_COLOR +
         '" stroke-width="1.5"/></svg>'
       );
-    var xy = pts.map(function (p, i) {
-      return [(4 + (i * (W - 8)) / (pts.length - 1)).toFixed(1), (H - 5 - ((p.v - lo) / span) * (H - 10)).toFixed(1)];
+    var coordinates = points.map(function (point, index) {
+      return [
+        (4 + (index * (WIDTH - 8)) / (points.length - 1)).toFixed(1),
+        (HEIGHT - 5 - ((point.v - minimum) / valueSpan) * (HEIGHT - 10)).toFixed(1),
+      ];
     });
     return (
-      c +
+      svgStart +
       '<polyline points="' +
-      xy
-        .map(function (p) {
-          return p.join(',');
+      coordinates
+        .map(function (point) {
+          return point.join(',');
         })
         .join(' ') +
       '" fill="none" stroke="#1f7f8e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="' +
-      xy[xy.length - 1][0] +
+      coordinates[coordinates.length - 1][0] +
       '" cy="' +
-      xy[xy.length - 1][1] +
+      coordinates[coordinates.length - 1][1] +
       '" r="3.5" fill="#1f7f8e" stroke="' +
-      INK +
+      INK_COLOR +
       '" stroke-width="1.5"/></svg>'
     );
   }
   /* Barras por semana. items: {l, v, c (total previsto, opcional), t (texto do valor), empty} */
-  function barChart(items, title, desc, fill) {
-    var W = 300,
-      H = 150,
-      base = 112,
-      top = 22,
-      n = items.length,
+  function barChart(items, title, description, fill) {
+    var WIDTH = 300,
+      HEIGHT = 150,
+      baseline = 112,
+      topPadding = 22,
+      count = items.length,
       gap = 4,
-      bw = Math.max(6, Math.min(26, (W - 16 - gap * (n - 1)) / n)),
-      x0 = (W - (bw * n + gap * (n - 1))) / 2;
-    var mx = 1;
-    items.forEach(function (it) {
-      mx = Math.max(mx, it.v, it.c || 0);
+      barWidth = Math.max(6, Math.min(26, (WIDTH - 16 - gap * (count - 1)) / count)),
+      startX = (WIDTH - (barWidth * count + gap * (count - 1))) / 2;
+    var maximum = 1;
+    items.forEach(function (item) {
+      maximum = Math.max(maximum, item.value, item.planned || 0);
     });
-    var every = Math.ceil(n / 6),
-      mi = -1,
-      mv = -1;
-    items.forEach(function (it, i) {
-      if (it.v > mv) {
-        mv = it.v;
-        mi = i;
+    var labelInterval = Math.ceil(count / 6),
+      maximumIndex = -1,
+      maximumValue = -1;
+    items.forEach(function (item, index) {
+      if (item.value > maximumValue) {
+        maximumValue = item.value;
+        maximumIndex = index;
       }
     });
-    var g =
-      '<line x1="6" x2="' + (W - 6) + '" y1="' + base + '" y2="' + base + '" stroke="' + INK + '" stroke-width="2"/>';
-    items.forEach(function (it, i) {
-      var x = x0 + i * (bw + gap),
-        hh = (it.v / mx) * (base - top),
-        y = base - hh;
-      if (it.empty)
-        g +=
+    var svg =
+      '<line x1="6" x2="' +
+      (WIDTH - 6) +
+      '" y1="' +
+      baseline +
+      '" y2="' +
+      baseline +
+      '" stroke="' +
+      INK_COLOR +
+      '" stroke-width="2"/>';
+    items.forEach(function (item, index) {
+      var left = startX + index * (barWidth + gap),
+        barHeight = (item.value / maximum) * (baseline - topPadding),
+        top = baseline - barHeight;
+      if (item.empty)
+        svg +=
           '<rect data-bar="empty" x="' +
-          x.toFixed(1) +
+          left.toFixed(1) +
           '" y="' +
-          (base - 8) +
+          (baseline - 8) +
           '" width="' +
-          bw.toFixed(1) +
+          barWidth.toFixed(1) +
           '" height="8" fill="none" stroke="#7d6a58" stroke-width="1.5" stroke-dasharray="3 3"/>';
       else {
-        if (it.c) {
-          var ch = (it.c / mx) * (base - top);
-          g +=
+        if (item.planned) {
+          var innerHeight = (item.planned / maximum) * (baseline - topPadding);
+          svg +=
             '<rect data-bar="plan" x="' +
-            x.toFixed(1) +
+            left.toFixed(1) +
             '" y="' +
-            (base - ch).toFixed(1) +
+            (baseline - innerHeight).toFixed(1) +
             '" width="' +
-            bw.toFixed(1) +
+            barWidth.toFixed(1) +
             '" height="' +
-            ch.toFixed(1) +
+            innerHeight.toFixed(1) +
             '" fill="none" stroke="' +
-            INK +
+            INK_COLOR +
             '" stroke-width="1.5" stroke-dasharray="3 2"/>';
         }
-        if (it.v > 0)
-          g +=
-            '<rect data-bar="val" x="' +
-            x.toFixed(1) +
+        if (item.value > 0)
+          svg +=
+            '<rect data-bar="value" x="' +
+            left.toFixed(1) +
             '" y="' +
-            y.toFixed(1) +
+            top.toFixed(1) +
             '" width="' +
-            bw.toFixed(1) +
+            barWidth.toFixed(1) +
             '" height="' +
-            Math.max(hh, 1).toFixed(1) +
+            Math.max(barHeight, 1).toFixed(1) +
             '" fill="' +
             (fill || '#f8d96a') +
             '" stroke="' +
-            INK +
+            INK_COLOR +
             '" stroke-width="2"/>';
-        if (n <= 13 || i === mi || i === n - 1)
-          g +=
+        if (count <= 13 || index === maximumIndex || index === count - 1)
+          svg +=
             '<text x="' +
-            (x + bw / 2).toFixed(1) +
+            (left + barWidth / 2).toFixed(1) +
             '" y="' +
-            (Math.min(y, base - ((it.c || 0) / mx) * (base - top)) - 5).toFixed(1) +
+            (Math.min(top, baseline - ((item.planned || 0) / maximum) * (baseline - topPadding)) - 5).toFixed(1) +
             '" text-anchor="middle" font-size="12" font-weight="700">' +
-            esc(it.t) +
+            escapeHtml(item.valueLabel) +
             '</text>';
       }
-      if (i % every === 0 || i === n - 1)
-        g +=
+      if (index % labelInterval === 0 || index === count - 1)
+        svg +=
           '<text x="' +
-          (x + bw / 2).toFixed(1) +
+          (left + barWidth / 2).toFixed(1) +
           '" y="' +
-          (base + 18) +
+          (baseline + 18) +
           '" text-anchor="middle" font-size="12">' +
-          esc(it.l) +
+          escapeHtml(item.label) +
           '</text>';
     });
-    return svgHead('chart bars', W + ' ' + H, title, desc) + g + '</svg>';
+    return svgHeader('chart bars', WIDTH + ' ' + HEIGHT, title, description) + svg + '</svg>';
   }
-  function heat(days, cols) {
-    var W = 300,
-      lp = 16,
-      cs = Math.min(18, Math.floor((W - lp - 4) / cols)),
-      H = 6 + 7 * cs + 4,
-      g = '',
-      r,
-      c;
-    ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].forEach(function (w, i) {
-      g +=
+  function heatmap(days, columns) {
+    var WIDTH = 300,
+      labelPadding = 16,
+      cellSize = Math.min(18, Math.floor((WIDTH - labelPadding - 4) / columns)),
+      HEIGHT = 6 + 7 * cellSize + 4,
+      svg = '',
+      row,
+      column;
+    ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].forEach(function (initial, index) {
+      svg +=
         '<text x="8" y="' +
-        (6 + i * cs + cs * 0.72).toFixed(1) +
+        (6 + index * cellSize + cellSize * 0.72).toFixed(1) +
         '" text-anchor="middle" font-size="' +
-        Math.min(11, cs) +
+        Math.min(11, cellSize) +
         '" fill="#6b5546" style="fill:#6b5546">' +
-        w +
+        initial +
         '</text>';
     });
-    days.forEach(function (x, i) {
-      c = Math.floor(i / 7);
-      r = i % 7;
-      var px = lp + c * cs,
-        py = 6 + r * cs;
-      g +=
-        '<rect data-d="' +
-        x.d +
-        '" data-l="' +
-        x.lvl +
-        '" class="hc' +
-        (x.future ? ' f' : ' l' + x.lvl) +
+    days.forEach(function (day, index) {
+      column = Math.floor(index / 7);
+      row = index % 7;
+      var left = labelPadding + column * cellSize,
+        top = 6 + row * cellSize;
+      svg +=
+        '<rect data-date="' +
+        day.d +
+        '" data-level="' +
+        day.level +
+        '" class="heatmap-cell' +
+        (day.future ? ' is-future' : ' level-' + day.level) +
         '" x="' +
-        (px + 1) +
+        (left + 1) +
         '" y="' +
-        py +
+        top +
         '" width="' +
-        (cs - 2) +
+        (cellSize - 2) +
         '" height="' +
-        (cs - 2) +
+        (cellSize - 2) +
         '" rx="2"/>';
-      if (x.w || x.r || x.a)
-        g +=
-          '<circle data-done class="hd" cx="' +
-          (px + cs / 2).toFixed(1) +
+      if (day.workoutDone || day.runDone || day.activityDone)
+        svg +=
+          '<circle data-done class="heatmap-done-dot" cx="' +
+          (left + cellSize / 2).toFixed(1) +
           '" cy="' +
-          (py + (cs - 2) / 2).toFixed(1) +
+          (top + (cellSize - 2) / 2).toFixed(1) +
           '" r="' +
-          Math.max(1.6, cs * 0.17).toFixed(1) +
+          Math.max(1.6, cellSize * 0.17).toFixed(1) +
           '"/>';
     });
-    return { g: g, W: W, H: H };
+    return { content: svg, width: WIDTH, height: HEIGHT };
   }
 
-  function emptyBox(msg, btn) {
-    return '<div class="card"><div class="empty" role="status">' + esc(msg) + '</div>' + btn + '</div>';
+  function emptyBox(message, button) {
+    return '<div class="card"><div class="empty" role="status">' + escapeHtml(message) + '</div>' + button + '</div>';
   }
-  function btnWeight() {
+  function weightButton() {
     return (
-      '<button class="btn ghost sm" style="width:100%" data-a="sheet" data-t="weight">' +
-      ic('scale', 20, INK, 2) +
+      '<button class="button ghost small-size" style="width:100%" data-action="openSheet" data-sheet="weight">' +
+      renderIcon('scale', 20, INK_COLOR, 2) +
       ' Registrar peso</button>'
     );
   }
-  function btnHoje() {
-    return '<button class="btn ghost sm" style="width:100%" data-a="nav" data-v="hoje">Ir para Hoje</button>';
+  function todayButton() {
+    return '<button class="button ghost small-size" style="width:100%" data-action="nav" data-view="hoje">Ir para Hoje</button>';
   }
-  function trend(sign, v, unit, d) {
-    return (v < 0 ? '−' : v > 0 ? '+' : '') + num(Math.abs(v), d == null ? 1 : d) + ' ' + unit;
+  function trendBadge(sign, value, unit, digits) {
+    return (
+      (value < 0 ? '−' : value > 0 ? '+' : '') + formatNumber(Math.abs(value), digits == null ? 1 : digits) + ' ' + unit
+    );
   }
 
-  function progSeg(cur) {
+  function progressSegments(current) {
     var tabs = [
       ['resumo', 'Resumo'],
       ['corpo', 'Corpo'],
@@ -1665,18 +1601,18 @@
       ['rotina', 'Rotina'],
     ];
     return (
-      '<div class="seg four" role="group" aria-label="Seções do progresso">' +
+      '<div class="segmented four-options" role="group" aria-label="Seções do progresso">' +
       tabs
-        .map(function (t) {
+        .map(function (tab) {
           return (
             '<button class="' +
-            (cur === t[0] ? 'on' : '') +
-            '" data-a="ptab2" data-k="' +
-            t[0] +
+            (current === tab[0] ? 'is-active' : '') +
+            '" data-action="selectProgressTab" data-key="' +
+            tab[0] +
             '" aria-pressed="' +
-            (cur === t[0]) +
+            (current === tab[0]) +
             '">' +
-            t[1] +
+            tab[1] +
             '</button>'
           );
         })
@@ -1684,25 +1620,25 @@
       '</div>'
     );
   }
-  function perSeg(cur) {
-    var ps = [
+  function periodSegments(current) {
+    var periods = [
       ['4s', '4 sem'],
       ['3m', '3 meses'],
       ['tudo', 'Tudo'],
     ];
     return (
-      '<div class="seg" style="margin-top:8px" role="group" aria-label="Período">' +
-      ps
-        .map(function (t) {
+      '<div class="segmented" style="margin-top:8px" role="group" aria-label="Período">' +
+      periods
+        .map(function (period) {
           return (
             '<button class="' +
-            (cur === t[0] ? 'on' : '') +
-            '" data-a="pper" data-k="' +
-            t[0] +
+            (current === period[0] ? 'is-active' : '') +
+            '" data-action="selectProgressPeriod" data-key="' +
+            period[0] +
             '" aria-pressed="' +
-            (cur === t[0]) +
+            (current === period[0]) +
             '">' +
-            t[1] +
+            period[1] +
             '</button>'
           );
         })
@@ -1711,777 +1647,864 @@
     );
   }
 
-  function progResumo(H) {
-    var sm = H.summary,
-      kgAll = H.body.kg.all,
-      h = '';
-    h +=
-      '<div class="card"><div class="cap">Como estou indo</div><div class="verdict" role="status">' +
-      esc(sm.verdict) +
+  function renderProgressSummary(report) {
+    var summary = report.summary,
+      allWeights = report.body.kg.all,
+      html = '';
+    html +=
+      '<div class="card"><div class="caption">Como estou indo</div><div class="verdict" role="status">' +
+      escapeHtml(summary.verdict) +
       '</div>';
-    sm.highlights.forEach(function (x) {
-      h +=
-        '<div class="hl"><div class="hlb"><span class="ar" aria-hidden="true">' +
-        x.arrow +
+    summary.highlights.forEach(function (highlight) {
+      html +=
+        '<div class="highlight"><div class="highlight-value"><span class="highlight-arrow" aria-hidden="true">' +
+        highlight.arrow +
         '</span> ' +
-        esc(x.big) +
-        '</div><div class="hlt"><b>' +
-        esc(x.title) +
+        escapeHtml(highlight.big) +
+        '</div><div class="highlight-text"><b>' +
+        escapeHtml(highlight.title) +
         '</b><span class="small">' +
-        esc(x.ctx) +
+        escapeHtml(highlight.ctx) +
         '</span></div></div>';
     });
-    h += '</div>';
-    var hasAny = kgAll.length > 0 || H.strength.length > 0 || H.run.total > 0;
-    if (!sm.highlights.length) {
-      var t = '';
-      if (kgAll.length < 2)
-        t +=
-          '<div class="todo"><span>Registrar o peso em 2 dias diferentes</span><button class="btn ghost sm" data-a="sheet" data-t="weight">Registrar peso</button></div>';
-      if (!H.strength.length)
-        t +=
-          '<div class="todo"><span>Marcar as séries de um treino</span><button class="btn ghost sm" data-a="nav" data-v="hoje">Ir para Hoje</button></div>';
-      if (!H.run.total && runDays().length)
-        t +=
-          '<div class="todo"><span>Concluir uma corrida</span><button class="btn ghost sm" data-a="nav" data-v="hoje">Ir para Hoje</button></div>';
-      h +=
-        '<div class="card"><h2 class="h2" style="margin-bottom:8px">O que registrar</h2>' +
-        (t ||
+    html += '</div>';
+    var hasAny = allWeights.length > 0 || report.strength.length > 0 || report.run.total > 0;
+    if (!summary.highlights.length) {
+      var tilesHtml = '';
+      if (allWeights.length < 2)
+        tilesHtml +=
+          '<div class="pending-task"><span>Registrar o peso em 2 dias diferentes</span><button class="button ghost small-size" data-action="openSheet" data-sheet="weight">Registrar peso</button></div>';
+      if (!report.strength.length)
+        tilesHtml +=
+          '<div class="pending-task"><span>Marcar as séries de um treino</span><button class="button ghost small-size" data-action="nav" data-view="hoje">Ir para Hoje</button></div>';
+      if (!report.run.total && runDays().length)
+        tilesHtml +=
+          '<div class="pending-task"><span>Concluir uma corrida</span><button class="button ghost small-size" data-action="nav" data-view="hoje">Ir para Hoje</button></div>';
+      html +=
+        '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">O que registrar</h2>' +
+        (tilesHtml ||
           '<div class="small">Continue registrando: os destaques aparecem com 2 medições separadas por uma semana.</div>') +
         '</div>';
     }
     if (hasAny) {
-      var b = H.body,
-        st = S.settings,
+      var body = report.body,
+        settings = appState.settings,
         rows = [];
-      function row(l, a, z, m) {
-        rows.push('<tr><th scope="row">' + esc(l) + '</th><td>' + a + '</td><td>' + z + '</td><td>' + m + '</td></tr>');
+      function renderRow(label, initial, current, goal) {
+        rows.push(
+          '<tr><th scope="row">' +
+            escapeHtml(label) +
+            '</th><td>' +
+            initial +
+            '</td><td>' +
+            current +
+            '</td><td>' +
+            goal +
+            '</td></tr>',
+        );
       }
-      var kgL = kgAll.length ? kgAll[kgAll.length - 1].v : null;
-      row(
+      var lastWeight = allWeights.length ? allWeights[allWeights.length - 1].v : null;
+      renderRow(
         'Peso',
-        num(b.start.kg) + ' kg' + (b.start.kgSrc === 'metas' ? '*' : ''),
-        kgL != null ? num(kgL) + ' kg' : '–',
-        num(st.wg) + ' kg',
+        formatNumber(body.start.kg) + ' kg' + (body.start.kgSrc === 'metas' ? '*' : ''),
+        lastWeight != null ? formatNumber(lastWeight) + ' kg' : '–',
+        formatNumber(settings.wg) + ' kg',
       );
-      var bfL = b.bf.last ? b.bf.last.v : null;
-      row(
+      var lastFat = body.bf.last ? body.bf.last.v : null;
+      renderRow(
         'Gordura',
-        num(b.start.bf) + '%' + (b.start.bfSrc === 'metas' ? '*' : ''),
-        bfL != null ? num(bfL) + '%' : '–',
-        num(st.bfg) + '%',
+        formatNumber(body.start.bf) + '%' + (body.start.bfSrc === 'metas' ? '*' : ''),
+        lastFat != null ? formatNumber(lastFat) + '%' : '–',
+        formatNumber(settings.bfg) + '%',
       );
-      row(
+      renderRow(
         'Cintura',
-        b.start.waist != null ? num(b.start.waist) + ' cm' : '–',
-        b.waist.last ? num(b.waist.last.v) + ' cm' : '–',
+        body.start.waist != null ? formatNumber(body.start.waist) + ' cm' : '–',
+        body.waist.last ? formatNumber(body.waist.last.v) + ' cm' : '–',
         '–',
       );
-      H.strength
-        .filter(function (x) {
-          return x.kind === 'kg' && !x.removed;
+      report.strength
+        .filter(function (exercise) {
+          return exercise.kind === 'kg' && !exercise.removed;
         })
-        .sort(function (a, z) {
-          return z.best.v - a.best.v;
+        .sort(function (first, second) {
+          return second.best.v - first.best.v;
         })
         .slice(0, 3)
-        .forEach(function (x) {
-          row(x.name, num(x.first.v) + ' kg', num(x.last.v) + ' kg', '–');
+        .forEach(function (exercise) {
+          renderRow(exercise.name, formatNumber(exercise.first.v) + ' kg', formatNumber(exercise.last.v) + ' kg', '–');
         });
-      if (H.run.longest)
-        row('Maior corrida', '–', H.run.longest.km ? num(H.run.longest.km) + ' km' : H.run.longest.min + ' min', '–');
-      if (H.run.bestPace) row('Melhor ritmo', '–', num(H.run.bestPace.v, 1) + ' min/km', '–');
-      h +=
-        '<div class="card"><h2 class="h2" style="margin-bottom:8px">Antes × agora</h2><table class="tbl ba"><thead><tr><th scope="col"><span class="sr-only">Medida</span></th><th scope="col">Início</th><th scope="col">Atual</th><th scope="col">Meta</th></tr></thead><tbody>' +
+      if (report.run.longest)
+        renderRow(
+          'Maior corrida',
+          '–',
+          report.run.longest.km ? formatNumber(report.run.longest.km) + ' km' : report.run.longest.min + ' min',
+          '–',
+        );
+      if (report.run.bestPace) renderRow('Melhor ritmo', '–', formatNumber(report.run.bestPace.v, 1) + ' min/km', '–');
+      html +=
+        '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Antes × agora</h2><table class="data-table before-after"><thead><tr><th scope="col"><span class="screen-reader-only">Medida</span></th><th scope="col">Início</th><th scope="col">Atual</th><th scope="col">Meta</th></tr></thead><tbody>' +
         rows.join('') +
         '</tbody></table>' +
-        (b.start.kgSrc === 'metas' || b.start.bfSrc === 'metas'
+        (body.start.kgSrc === 'metas' || body.start.bfSrc === 'metas'
           ? '<div class="small">* valor inicial das Metas (ainda sem medição)</div>'
           : '') +
         '</div>';
     }
-    return h;
+    return html;
   }
 
-  function progCorpo(H) {
-    var b = H.body,
-      k = bodySer,
-      sr = SER[k],
-      s = b[k],
-      pts = s.pts,
-      h = '',
-      st = S.settings;
-    var segB =
-      '<div class="seg" style="margin-bottom:12px" role="group" aria-label="Medida">' +
+  function renderProgressBody(report) {
+    var body = report.body,
+      seriesKey = bodySeries,
+      style = SERIES_STYLES[seriesKey],
+      series = body[seriesKey],
+      points = series.pts,
+      html = '',
+      settings = appState.settings;
+    var segments =
+      '<div class="segmented" style="margin-bottom:12px" role="group" aria-label="Medida">' +
       ['kg', 'bf', 'waist']
-        .map(function (x) {
+        .map(function (option) {
           return (
             '<button class="' +
-            (k === x ? 'on' : '') +
-            '" data-a="bser" data-k="' +
-            x +
+            (seriesKey === option ? 'is-active' : '') +
+            '" data-action="selectBodySeries" data-key="' +
+            option +
             '" aria-pressed="' +
-            (k === x) +
+            (seriesKey === option) +
             '">' +
-            SER[x].name +
+            SERIES_STYLES[option].name +
             '</button>'
           );
         })
         .join('') +
       '</div>';
-    h +=
-      '<div class="card"><h2 class="h2" style="margin-bottom:8px">Curva de ' +
-      sr.name.toLowerCase() +
+    html +=
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Curva de ' +
+      style.name.toLowerCase() +
       ' &amp; metas</h2>' +
-      segB;
-    var goal = k === 'kg' ? st.wg : k === 'bf' ? st.bfg : null;
-    if (!s.all.length) {
-      h +=
+      segments;
+    var goal = seriesKey === 'kg' ? settings.wg : seriesKey === 'bf' ? settings.bfg : null;
+    if (!series.all.length) {
+      html +=
         '<div class="empty" role="status">' +
-        (k === 'kg'
+        (seriesKey === 'kg'
           ? 'Registre seu peso em pelo menos 2 dias diferentes para ver a curva. Gordura e cintura são opcionais no mesmo registro.'
           : 'Sem medição de ' +
-            sr.name.toLowerCase() +
+            style.name.toLowerCase() +
             ' ainda. Preencha esse campo ao registrar o peso para ver a curva.') +
         '</div>' +
-        btnWeight() +
+        weightButton() +
         '</div>';
-      return h;
+      return html;
     }
-    var lastD = s.last.d,
-      x1 = H.range.to,
-      x0 = H.range.from;
-    if (pts.length) {
-      if (pts[0].d < x0) x0 = pts[0].d;
+    var endDate = report.range.to,
+      startDate = report.range.from;
+    if (points.length) {
+      if (points[0].d < startDate) startDate = points[0].d;
     } else {
-      x0 = F.addDays(x1, -28);
+      startDate = Forja.addDays(endDate, -28);
     }
-    var proj = null;
-    if (k === 'kg' && b.slope !== null && pts.length >= 2) {
-      var cur = b.fit !== null ? b.fit : s.last.v,
-        wks = F.weeksToGoal(cur, st.wg, b.slope);
-      var ext = H.range.per === '4s' ? 14 : H.range.per === '3m' ? 28 : 56;
-      var days = wks !== null ? Math.min(ext, Math.round(wks * 7)) : ext;
-      proj = { d0: x1, v0: cur, d1: F.addDays(x1, days), v1: cur + (b.slope / 7) * days };
-      x1 = F.addDays(x1, ext);
-      if (proj.v1 < st.wg) proj.v1 = st.wg;
+    var projection = null;
+    if (seriesKey === 'kg' && body.slope !== null && points.length >= 2) {
+      var currentValue = body.fit !== null ? body.fit : series.last.v,
+        weeksLeft = Forja.weeksToGoal(currentValue, settings.wg, body.slope);
+      var extensionDays = report.range.period === '4s' ? 14 : report.range.period === '3m' ? 28 : 56;
+      var projectedDays = weeksLeft !== null ? Math.min(extensionDays, Math.round(weeksLeft * 7)) : extensionDays;
+      projection = {
+        d0: endDate,
+        v0: currentValue,
+        d1: Forja.addDays(endDate, projectedDays),
+        v1: currentValue + (body.slope / 7) * projectedDays,
+      };
+      endDate = Forja.addDays(endDate, extensionDays);
+      if (projection.v1 < settings.wg) projection.v1 = settings.wg;
     }
-    if (F.diffDays(x1, x0) < 7) x0 = F.addDays(x1, -7);
-    var first = pts[0],
-      last = pts[pts.length - 1];
-    var dl = pts.length >= 2 ? Math.round((last.v - first.v) * 10) / 10 : null;
-    var title = 'Curva de ' + sr.name.toLowerCase() + ' de ' + fmtD(H.range.from) + ' a ' + fmtD(H.range.to);
-    var desc = pts.length
-      ? pts.length +
-        (pts.length === 1 ? ' medição' : ' medições') +
+    if (Forja.differenceInDays(endDate, startDate) < 7) startDate = Forja.addDays(endDate, -7);
+    var firstPoint = points[0],
+      lastPoint = points[points.length - 1];
+    var change = points.length >= 2 ? Math.round((lastPoint.v - firstPoint.v) * 10) / 10 : null;
+    var title =
+      'Curva de ' +
+      style.name.toLowerCase() +
+      ' de ' +
+      formatDayMonth(report.range.from) +
+      ' a ' +
+      formatDayMonth(report.range.to);
+    var description = points.length
+      ? points.length +
+        (points.length === 1 ? ' medição' : ' medições') +
         ', de ' +
-        num(first.v) +
+        formatNumber(firstPoint.v) +
         ' a ' +
-        num(last.v) +
+        formatNumber(lastPoint.v) +
         ' ' +
-        sr.unit +
-        (goal != null ? ', meta ' + num(goal) + ' ' + sr.unit : '')
+        style.unit +
+        (goal != null ? ', meta ' + formatNumber(goal) + ' ' + style.unit : '')
       : 'Sem medições no período';
-    var chart = pts.length
+    var chart = points.length
       ? lineChart({
-          key: k,
-          thin: k === 'kg',
-          pts: pts,
-          x0: x0,
-          x1: x1,
+          key: seriesKey,
+          thin: seriesKey === 'kg',
+          points: points,
+          startDate: startDate,
+          endDate: endDate,
           goal: goal,
-          proj: proj,
+          projection: projection,
           title: title,
-          desc: desc,
-          dec: 1,
+          description: description,
+          decimals: 1,
         })
       : '';
-    var sum = !pts.length
+    var summary = !points.length
       ? 'Nenhuma medição neste período. Escolha um período maior.'
-      : dl === null
+      : change === null
         ? 'Uma medição no período: ' +
-          num(last.v) +
+          formatNumber(lastPoint.v) +
           ' ' +
-          sr.unit +
+          style.unit +
           ' em ' +
-          fmtD(last.d) +
+          formatDayMonth(lastPoint.d) +
           '. Registre em outro dia para ver a curva.'
-        : trend(0, dl, sr.unit) +
+        : trendBadge(0, change, style.unit) +
           ' no período (' +
-          fmtD(first.d) +
+          formatDayMonth(firstPoint.d) +
           ' a ' +
-          fmtD(last.d) +
+          formatDayMonth(lastPoint.d) +
           ')' +
-          (k === 'kg' && b.slope !== null ? '; tendência ' + trend(0, b.slope, 'kg/sem', 2) : '') +
-          (goal != null && last.v > goal ? '; faltam ' + num(last.v - goal) + ' ' + sr.unit : '');
-    if (pts.length)
-      h += chartBox(
+          (seriesKey === 'kg' && body.slope !== null ? '; tendência ' + trendBadge(0, body.slope, 'kg/sem', 2) : '') +
+          (goal != null && lastPoint.v > goal ? '; faltam ' + formatNumber(lastPoint.v - goal) + ' ' + style.unit : '');
+    if (points.length)
+      html += chartBox(
         chart,
-        sum,
-        ['Data', sr.name + ' (' + sr.unit + ')'],
-        pts.map(function (p) {
-          return [fmtD(p.d), num(p.v)];
+        summary,
+        ['Data', style.name + ' (' + style.unit + ')'],
+        points.map(function (point) {
+          return [formatDayMonth(point.d), formatNumber(point.v)];
         }),
       );
-    else h += '<div class="small">' + esc(sum) + '</div>';
-    var cur2 = s.last.v;
-    h +=
-      '<div class="grid3 nums3"><div><div class="k">Atual</div><div class="v">' +
-      num(cur2) +
+    else html += '<div class="small">' + escapeHtml(summary) + '</div>';
+    var latestValue = series.last.v;
+    html +=
+      '<div class="three-columns number-summary"><div><div class="number-label">Atual</div><div class="number-value">' +
+      formatNumber(latestValue) +
       ' ' +
-      sr.unit +
-      '</div></div><div><div class="k">Meta</div><div class="v">' +
-      (goal != null ? num(goal) + ' ' + sr.unit : '–') +
-      '</div></div><div><div class="k">Faltam</div><div class="v">' +
-      (goal != null ? (cur2 <= goal ? 'META ATINGIDA' : num(cur2 - goal) + ' ' + sr.unit) : '–') +
+      style.unit +
+      '</div></div><div><div class="number-label">Meta</div><div class="number-value">' +
+      (goal != null ? formatNumber(goal) + ' ' + style.unit : '–') +
+      '</div></div><div><div class="number-label">Faltam</div><div class="number-value">' +
+      (goal != null
+        ? latestValue <= goal
+          ? 'META ATINGIDA'
+          : formatNumber(latestValue - goal) + ' ' + style.unit
+        : '–') +
       '</div></div></div>';
-    if (k === 'kg') {
-      var cf = b.fit !== null ? b.fit : cur2,
-        wk2 = F.weeksToGoal(cf, st.wg, b.slope);
-      h +=
+    if (seriesKey === 'kg') {
+      var fittedValue = body.fit !== null ? body.fit : latestValue,
+        weeksRemaining = Forja.weeksToGoal(fittedValue, settings.wg, body.slope);
+      html +=
         '<div class="small" style="margin-top:8px">Ritmo: ' +
-        (cf <= st.wg
+        (fittedValue <= settings.wg
           ? 'meta atingida'
-          : wk2 !== null
-            ? 'chegada em ' + wk2 + (wk2 === 1 ? ' semana' : ' semanas')
+          : weeksRemaining !== null
+            ? 'chegada em ' + weeksRemaining + (weeksRemaining === 1 ? ' semana' : ' semanas')
             : 'registre mais pesos para estimar') +
         '.</div>';
     }
-    if (pts.length < 2)
-      h +=
+    if (points.length < 2)
+      html +=
         '<div class="empty" role="status" style="padding:8px 0">' +
-        (k === 'kg'
+        (seriesKey === 'kg'
           ? 'Registre seu peso em pelo menos 2 dias diferentes para ver a curva. Gordura e cintura são opcionais no mesmo registro.'
-          : 'Registre ' + sr.name.toLowerCase() + ' em pelo menos 2 dias diferentes para ver a curva.') +
+          : 'Registre ' + style.name.toLowerCase() + ' em pelo menos 2 dias diferentes para ver a curva.') +
         '</div>';
-    h +=
-      '<button class="btn ghost sm" style="margin-top:12px;width:100%" data-a="sheet" data-t="weight">' +
-      ic('scale', 20, INK, 2) +
+    html +=
+      '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="openSheet" data-sheet="weight">' +
+      renderIcon('scale', 20, INK_COLOR, 2) +
       ' Registrar peso</button></div>';
-    return h;
+    return html;
   }
 
-  function exLine(x) {
-    var unit = x.unit;
+  function exerciseLine(exercise) {
+    var unit = exercise.unit;
     return (
       'Melhor ' +
-      num(x.best.v) +
+      formatNumber(exercise.best.v) +
       ' ' +
       unit +
-      (x.best.extra > 0 ? ' (+' + num(x.best.extra) + ' kg)' : '') +
-      (x.delta !== null ? ' • ' + trend(0, x.delta, unit) : '') +
-      (x.sessions.length === 1 ? ' • 1 sessão' : '')
+      (exercise.best.extra > 0 ? ' (+' + formatNumber(exercise.best.extra) + ' kg)' : '') +
+      (exercise.delta !== null ? ' • ' + trendBadge(0, exercise.delta, unit) : '') +
+      (exercise.sessions.length === 1 ? ' • 1 sessão' : '')
     );
   }
-  function progForca(H) {
-    if (!H.strength.length)
+  function renderProgressStrength(report) {
+    if (!report.strength.length)
       return emptyBox(
         'Marque as séries de um treino em Hoje. A partir da 2ª sessão do mesmo exercício aparece a evolução.',
-        btnHoje(),
+        todayButton(),
       );
-    var h =
-      '<div class="card"><h2 class="h2" style="margin-bottom:4px">Força por exercício</h2><div class="small" style="margin-bottom:8px">Carga de trabalho: maior carga com o mínimo de repetições do exercício. Toque para ver as sessões.</div>';
-    H.strength.forEach(function (x) {
-      var pts = x.period.map(function (s) {
-        return { d: s.d, v: s.v };
+    var html =
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:4px">Força por exercício</h2><div class="small" style="margin-bottom:8px">Carga de trabalho: maior carga com o mínimo de repetições do exercício. Toque para ver as sessões.</div>';
+    report.strength.forEach(function (exercise) {
+      var points = exercise.period.map(function (session) {
+        return { d: session.d, v: session.v };
       });
-      h +=
-        '<button class="exrow" data-a="sheet" data-t="exhist" data-id="' +
-        esc(x.id) +
+      html +=
+        '<button class="exercise-row" data-action="openSheet" data-sheet="exerciseHistory" data-id="' +
+        escapeHtml(exercise.id) +
         '" aria-label="' +
-        esc(x.name) +
+        escapeHtml(exercise.name) +
         ': ' +
-        esc(exLine(x)) +
-        (x.pr ? ' • recorde' : '') +
-        '"><span class="exm"><span class="exn">' +
-        esc(x.name) +
-        (x.removed ? ' <span class="small">(removido)</span>' : '') +
-        '</span><span class="exs">' +
-        esc(exLine(x)) +
-        (x.pr ? ' • <em>PR</em>' : '') +
+        escapeHtml(exerciseLine(exercise)) +
+        (exercise.pr ? ' • recorde' : '') +
+        '"><span class="exercise-row-main"><span class="exercise-row-name">' +
+        escapeHtml(exercise.name) +
+        (exercise.removed ? ' <span class="small">(removido)</span>' : '') +
+        '</span><span class="exercise-row-sets">' +
+        escapeHtml(exerciseLine(exercise)) +
+        (exercise.pr ? ' • <em>PR</em>' : '') +
         '</span></span>' +
-        spark(pts, x.name, pts.length + ' sessões no período, última ' + num(x.last.v) + ' ' + x.unit) +
+        sparkline(
+          points,
+          exercise.name,
+          points.length + ' sessões no período, última ' + formatNumber(exercise.last.v) + ' ' + exercise.unit,
+        ) +
         '</button>';
     });
-    return h + '</div>';
+    return html + '</div>';
   }
   function exDetail(id) {
-    var H = F.history(S, { today: today(), per: 'tudo' }),
-      x = H.strength.filter(function (y) {
-        return y.id === id;
+    var report = Forja.history(appState, { today: today(), period: 'tudo' }),
+      exercise = report.strength.filter(function (entry) {
+        return entry.id === id;
       })[0];
-    if (!x)
-      return '<h2 class="h2" id="sheet-title">Exercício</h2><p class="small">Sem sessões registradas.</p><button class="btn ghost" data-a="closeSheet">Fechar</button>';
-    var pts = x.sessions.map(function (s) {
-        return { d: s.d, v: s.v, gap: false };
+    if (!exercise)
+      return '<h2 class="heading-2" id="sheet-title">Exercício</h2><p class="small">Sem sessões registradas.</p><button class="button ghost" data-action="closeSheet">Fechar</button>';
+    var points = exercise.sessions.map(function (session) {
+        return { d: session.d, v: session.v, gap: false };
       }),
-      h =
-        '<h2 class="h2">' +
-        esc(x.name) +
+      html =
+        '<h2 class="heading-2">' +
+        escapeHtml(exercise.name) +
         '</h2><div class="small">' +
-        esc(exLine(x)) +
+        escapeHtml(exerciseLine(exercise)) +
         ' • melhor em ' +
-        fmtD(x.best.d) +
+        formatDayMonth(exercise.best.d) +
         '</div>';
-    if (x.sessions.length === 1)
-      h += '<div class="small" style="margin:8px 0">1 sessão registrada. A evolução aparece a partir da 2ª.</div>';
+    if (exercise.sessions.length === 1)
+      html += '<div class="small" style="margin:8px 0">1 sessão registrada. A evolução aparece a partir da 2ª.</div>';
     else {
-      var x0 = pts[0].d,
-        x1 = pts[pts.length - 1].d;
-      h +=
-        '<div class="chartbox">' +
+      var startDate = points[0].d,
+        endDate = points[points.length - 1].d;
+      html +=
+        '<div class="chart-box">' +
         lineChart({
           key: 'kg',
-          pts: pts,
-          x0: x0,
-          x1: F.diffDays(x1, x0) < 7 ? F.addDays(x0, 7) : x1,
+          points: points,
+          startDate: startDate,
+          endDate: Forja.differenceInDays(endDate, startDate) < 7 ? Forja.addDays(startDate, 7) : endDate,
           goal: null,
-          proj: null,
-          dec: 1,
-          title: 'Evolução de ' + x.name,
-          desc: pts.length + ' sessões, de ' + num(pts[0].v) + ' a ' + num(pts[pts.length - 1].v) + ' ' + x.unit,
+          projection: null,
+          decimals: 1,
+          title: 'Evolução de ' + exercise.name,
+          description:
+            points.length +
+            ' sessões, de ' +
+            formatNumber(points[0].v) +
+            ' a ' +
+            formatNumber(points[points.length - 1].v) +
+            ' ' +
+            exercise.unit,
         }) +
         '</div>';
     }
-    h += tblHTML(
-      ['Data', 'Melhor (' + x.unit + ')', 'Séries'],
-      x.sessions
+    html += tableHtml(
+      ['Data', 'Melhor (' + exercise.unit + ')', 'Séries'],
+      exercise.sessions
         .slice()
         .reverse()
-        .map(function (s) {
+        .map(function (session) {
           return [
-            fmtD(s.d),
-            num(s.v) + (s.extra > 0 ? ' (+' + num(s.extra) + ' kg)' : ''),
-            s.sets
-              .map(function (t) {
-                return t.r + (t.l ? '×' + num(t.l) : '');
+            formatDayMonth(session.d),
+            formatNumber(session.v) + (session.extra > 0 ? ' (+' + formatNumber(session.extra) + ' kg)' : ''),
+            session.sets
+              .map(function (loggedSet) {
+                return loggedSet.r + (loggedSet.l ? '×' + formatNumber(loggedSet.l) : '');
               })
               .join(' '),
           ];
         }),
     );
-    return h + '<button class="btn ghost" data-a="closeSheet" style="margin-top:12px">Fechar</button>';
+    return html + '<button class="button ghost" data-action="closeSheet" style="margin-top:12px">Fechar</button>';
   }
 
-  function progRotina(H, map) {
-    var weeks = H.weeks,
-      h = '',
-      any =
-        weeks.some(function (w) {
-          return w.hasData;
-        }) || H.run.total > 0;
-    if (!any)
-      return emptyBox('Conclua treinos e corridas em Hoje. A primeira semana completa aparece aqui.', btnHoje());
-    var pl = 0,
-      dn = 0,
-      pa = 0;
-    weeks.forEach(function (w) {
-      pl += w.planned;
-      dn += w.done;
-      pa += w.partial;
+  function renderProgressRoutine(report, xpMap) {
+    var weeks = report.weeks,
+      html = '',
+      hasAny =
+        weeks.some(function (week) {
+          return week.hasData;
+        }) || report.run.total > 0;
+    if (!hasAny)
+      return emptyBox('Conclua treinos e corridas em Hoje. A primeira semana completa aparece aqui.', todayButton());
+    var planned = 0,
+      done = 0,
+      partial = 0;
+    weeks.forEach(function (week) {
+      planned += week.planned;
+      done += week.done;
+      partial += week.partial;
     });
     /* aderência */
-    var items = weeks.map(function (w) {
+    var items = weeks.map(function (week) {
       return {
-        l: fmtD(w.start),
-        v: w.done,
-        c: w.planned,
-        t: w.planned ? w.done + '/' + w.planned : '–',
-        empty: !w.hasData,
+        label: formatDayMonth(week.start),
+        value: week.done,
+        planned: week.planned,
+        valueLabel: week.planned ? week.done + '/' + week.planned : '–',
+        empty: !week.hasData,
       };
     });
-    h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Treinos por semana</h2>';
-    var tline = pl
-      ? dn + ' de ' + pl + ' completos' + (pa ? ' (+' + pa + ' parcial)' : '')
+    html += '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Treinos por semana</h2>';
+    var plannedLine = planned
+      ? done + ' de ' + planned + ' completos' + (partial ? ' (+' + partial + ' parcial)' : '')
       : 'Nenhum treino previsto no período';
-    h +=
-      '<div class="verdict sm">' +
-      esc(tline) +
+    html +=
+      '<div class="verdict small-size">' +
+      escapeHtml(plannedLine) +
       '</div>' +
       chartBox(
-        barChart(items.slice(-26), 'Treinos completos por semana', tline, '#1f7f8e'),
+        barChart(items.slice(-26), 'Treinos completos por semana', plannedLine, '#1f7f8e'),
         'Barra cheia: completos. Contorno tracejado: previstos. Semana sem registro: contorno pontilhado.',
         ['Semana', 'Completos', 'Previstos', 'Parciais'],
-        weeks.map(function (w) {
-          return [fmtD(w.start), w.hasData ? String(w.done) : 'sem registro', String(w.planned), String(w.partial)];
+        weeks.map(function (week) {
+          return [
+            formatDayMonth(week.start),
+            week.hasData ? String(week.done) : 'sem registro',
+            String(week.planned),
+            String(week.partial),
+          ];
         }),
       ) +
       '</div>';
     /* mapa */
-    var cols = H.days.length / 7,
-      hm = heat(H.days, cols),
+    var columns = report.days.length / 7,
+      heatmapSvg = heatmap(report.days, columns),
       doneWhat =
         runDays().length ||
-        H.days.some(function (x) {
-          return x.r;
+        report.days.some(function (day) {
+          return day.runDone;
         })
           ? 'treino, corrida ou atividade'
           : 'treino ou atividade',
-      doneN = H.days.filter(function (x) {
-        return x.w || x.r || x.a;
+      doneN = report.days.filter(function (day) {
+        return day.workoutDone || day.runDone || day.activityDone;
       }).length;
-    h +=
-      '<div class="card"><h2 class="h2" style="margin-bottom:8px">Mapa de dias</h2><div class="chartbox">' +
-      svgHead(
-        'heat',
-        hm.W + ' ' + hm.H,
+    html +=
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Mapa de dias</h2><div class="chart-box">' +
+      svgHeader(
+        'heatmap',
+        heatmapSvg.width + ' ' + heatmapSvg.height,
         'Mapa de dias',
-        cols + ' semanas, ' + doneN + ' dias com ' + doneWhat + ' concluídos',
+        columns + ' semanas, ' + doneN + ' dias com ' + doneWhat + ' concluídos',
       ) +
-      hm.g +
+      heatmapSvg.content +
       '</svg>' +
       '<div class="small">' +
-      (H.truncated ? 'Mostrando as últimas 26 semanas. ' : '') +
+      (report.truncated ? 'Mostrando as últimas 26 semanas. ' : '') +
       'Linhas: segunda a domingo. Cor: XP do dia. Ponto: ' +
       doneWhat +
       ' concluídos (' +
       doneN +
       ' dias).</div>' +
-      '<div class="legend" aria-hidden="true"><span class="hc l0"></span> 0 <span class="hc l1"></span><span class="hc l2"></span><span class="hc l3"></span><span class="hc l4"></span> mais XP</div>' +
-      '<details class="nums"><summary>Ver números</summary>' +
-      tblHTML(
+      '<div class="legend" aria-hidden="true"><span class="heatmap-cell level-0"></span> 0 <span class="heatmap-cell level-1"></span><span class="heatmap-cell level-2"></span><span class="heatmap-cell level-3"></span><span class="heatmap-cell level-4"></span> mais XP</div>' +
+      '<details class="numbers"><summary>Ver números</summary>' +
+      tableHtml(
         ['Semana', 'Dias com XP', 'Dias concluídos'],
-        weeks.slice(-26).map(function (w) {
-          var ds = H.days.filter(function (x) {
-            return x.d >= w.start && x.d <= F.addDays(w.start, 6);
+        weeks.slice(-26).map(function (week) {
+          var weekDays = report.days.filter(function (day) {
+            return day.d >= week.start && day.d <= Forja.addDays(week.start, 6);
           });
           return [
-            fmtD(w.start),
+            formatDayMonth(week.start),
             String(
-              ds.filter(function (x) {
-                return x.xp > 0;
+              weekDays.filter(function (day) {
+                return day.xp > 0;
               }).length,
             ),
             String(
-              ds.filter(function (x) {
-                return x.w || x.r || x.a;
+              weekDays.filter(function (day) {
+                return day.workoutDone || day.runDone || day.activityDone;
               }).length,
             ),
           ];
         }),
       ) +
       '</details></div>' +
-      '<button class="btn ghost sm" style="margin-top:8px;width:100%" data-a="heatMonth">Ver calendário do mês</button></div>';
+      '<button class="button ghost small-size" style="margin-top:8px;width:100%" data-action="showMonthCalendar">Ver calendário do mês</button></div>';
     /* corrida */
-    var R = H.run,
-      rItems = weeks.map(function (w) {
-        return { l: fmtD(w.start), v: w.runMin, t: String(Math.round(w.runMin)), empty: !w.hasData };
+    var run = report.run,
+      minuteItems = weeks.map(function (week) {
+        return {
+          label: formatDayMonth(week.start),
+          value: week.runMin,
+          valueLabel: String(Math.round(week.runMin)),
+          empty: !week.hasData,
+        };
       });
-    if (runDays().length || R.total) h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Corrida</h2>';
-    if (!runDays().length && !R.total) {
+    if (runDays().length || run.total)
+      html += '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Corrida</h2>';
+    if (!runDays().length && !run.total) {
       /* sem dias de corrida no cronograma: o bloco inteiro some */
-    } else if (R.sessions.length) {
-      h +=
+    } else if (run.sessions.length) {
+      html +=
         '<div class="small" style="margin-bottom:6px">' +
-        (R.longest ? 'Maior corrida: ' + (R.longest.km ? num(R.longest.km) + ' km' : R.longest.min + ' min') : '') +
-        (R.bestPace ? ' • Melhor ritmo: ' + num(R.bestPace.v, 1) + ' min/km' : ' • Ritmo: registre minutos e km') +
+        (run.longest
+          ? 'Maior corrida: ' + (run.longest.km ? formatNumber(run.longest.km) + ' km' : run.longest.min + ' min')
+          : '') +
+        (run.bestPace
+          ? ' • Melhor ritmo: ' + formatNumber(run.bestPace.v, 1) + ' min/km'
+          : ' • Ritmo: registre minutos e km') +
         '</div>' +
         chartBox(
           barChart(
-            rItems.slice(-26),
+            minuteItems.slice(-26),
             'Minutos de corrida por semana',
-            R.sessions.length + ' corridas no período',
+            run.sessions.length + ' corridas no período',
             '#f8d96a',
           ),
           'Minutos de corrida por semana.',
           ['Semana', 'Minutos', 'Km'],
-          weeks.map(function (w) {
-            return [fmtD(w.start), w.hasData ? num(w.runMin, 0) : 'sem registro', num(w.runKm)];
+          weeks.map(function (week) {
+            return [
+              formatDayMonth(week.start),
+              week.hasData ? formatNumber(week.runMin, 0) : 'sem registro',
+              formatNumber(week.runKm),
+            ];
           }),
         );
     } else
-      h += '<div class="empty" role="status">Nenhuma corrida neste período. Conclua a corrida do dia em Hoje.</div>';
-    if (R.total)
-      h +=
-        '<div class="li"><b>Corrida:</b> ' +
-        R.total +
-        (R.total === 1 ? ' sessão' : ' sessões') +
-        (R.km ? ' • ' + num(R.km) + ' km' : '') +
+      html += '<div class="empty" role="status">Nenhuma corrida neste período. Conclua a corrida do dia em Hoje.</div>';
+    if (run.total)
+      html +=
+        '<div class="list-item"><b>Corrida:</b> ' +
+        run.total +
+        (run.total === 1 ? ' sessão' : ' sessões') +
+        (run.km ? ' • ' + formatNumber(run.km) + ' km' : '') +
         '</div>';
-    if (runDays().length || R.total) h += '</div>';
+    if (runDays().length || run.total) html += '</div>';
     /* xp por semana */
-    var xItems = weeks.map(function (w) {
-      return { l: fmtD(w.start), v: w.xp, t: kfmt(w.xp), empty: !w.hasData };
+    var xpItems = weeks.map(function (week) {
+      return {
+        label: formatDayMonth(week.start),
+        value: week.xp,
+        valueLabel: formatCompact(week.xp),
+        empty: !week.hasData,
+      };
     });
-    h +=
-      '<div class="card"><h2 class="h2" style="margin-bottom:8px">XP por semana</h2>' +
+    html +=
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">XP por semana</h2>' +
       chartBox(
-        barChart(xItems.slice(-26), 'XP por semana', 'Total de XP ganho em cada semana', '#f8d96a'),
+        barChart(xpItems.slice(-26), 'XP por semana', 'Total de XP ganho em cada semana', '#f8d96a'),
         'XP ganho em cada semana do período.',
         ['Semana', 'XP'],
-        weeks.map(function (w) {
-          return [fmtD(w.start), w.hasData ? num(w.xp, 0) : 'sem registro'];
+        weeks.map(function (week) {
+          return [formatDayMonth(week.start), week.hasData ? formatNumber(week.xp, 0) : 'sem registro'];
         }),
       ) +
       '</div>';
     /* xp por dia (existente) */
-    h +=
-      '<div class="card" id="xpdia"><h2 class="h2" style="margin-bottom:12px">XP por dia • ' +
-      (progMode === 'semana' ? 'Semana atual' : 'Mês') +
-      '</h2><div class="seg" style="margin-bottom:12px"><button class="' +
-      (progMode === 'semana' ? 'on' : '') +
-      '" data-a="pmode" data-m="semana">Semana</button><button class="' +
-      (progMode === 'mes' ? 'on' : '') +
-      '" data-a="pmode" data-m="mes">Mês</button></div>';
-    if (progMode === 'semana') {
-      var wb = weekBars(map);
-      h +=
-        '<div class="chartbox">' +
-        wb.svg +
+    html +=
+      '<div class="card" id="xp-by-day"><h2 class="heading-2" style="margin-bottom:12px">XP por dia • ' +
+      (progressMode === 'semana' ? 'Semana atual' : 'Mês') +
+      '</h2><div class="segmented" style="margin-bottom:12px"><button class="' +
+      (progressMode === 'semana' ? 'is-active' : '') +
+      '" data-action="selectProgressMode" data-mode="semana">Semana</button><button class="' +
+      (progressMode === 'mes' ? 'is-active' : '') +
+      '" data-action="selectProgressMode" data-mode="mes">Mês</button></div>';
+    if (progressMode === 'semana') {
+      var weekSummary = weekBars();
+      html +=
+        '<div class="chart-box">' +
+        weekSummary.svg +
         '<div class="small" style="margin-top:8px"><span style="display:inline-block;width:12px;height:12px;background:#1f7f8e;border:2px solid ' +
-        INK +
+        INK_COLOR +
         ';vertical-align:-2px"></span> ' +
         (runDays().length ? 'corrida e ' : '') +
         'atividades &nbsp; <span style="display:inline-block;width:12px;height:12px;background:#f8d96a;border:2px solid ' +
-        INK +
-        ';vertical-align:-2px"></span> treino e hábitos</div><details class="nums"><summary>Ver números</summary>' +
-        tblHTML(
+        INK_COLOR +
+        ';vertical-align:-2px"></span> treino e hábitos</div><details class="numbers"><summary>Ver números</summary>' +
+        tableHtml(
           ['Dia', 'XP'],
-          wb.vals.map(function (v) {
-            return [DOW3[F.wday(v.d)] + ' ' + fmtD(v.d), num(v.t, 0)];
+          weekSummary.values.map(function (entry) {
+            return [
+              WEEKDAY_SHORT_NAMES[Forja.weekdayOf(entry.date)] + ' ' + formatDayMonth(entry.date),
+              formatNumber(entry.total, 0),
+            ];
           }),
         ) +
-        '</details></div><div class="cap" style="margin-top:8px;color:var(--ink)">MÉDIA: ' +
-        num(wb.avg, 0) +
+        '</details></div><div class="caption" style="margin-top:8px;color:var(--ink)">MÉDIA: ' +
+        formatNumber(weekSummary.average, 0) +
         ' XP/DIA • SEQUÊNCIA: ' +
-        F.streak(S, today(), map) +
+        Forja.streak(appState, today(), xpMap) +
         ' DIAS ' +
-        ic('flame', 14, '#d03a20', 1.8, '#d03a20') +
+        renderIcon('flame', 14, '#d03a20', 1.8, '#d03a20') +
         '</div>';
-    } else h += monthView();
-    h += '</div>';
+    } else html += monthView();
+    html += '</div>';
     /* banhos gelados (existente) */
-    if (F.habitKeys(S).indexOf('ice') >= 0) {
-      var last10 = [],
-        i,
-        got = 0;
-      for (i = 9; i >= 0; i--) {
-        var d = F.addDays(today(), -i),
-          ok = !!F.habitValues(S, d).ice;
-        last10.push(ok);
-        if (ok) got++;
+    if (Forja.habitKeys(appState).indexOf('ice') >= 0) {
+      var lastDays = [],
+        index,
+        doneCount = 0;
+      for (index = 9; index >= 0; index--) {
+        var date = Forja.addDays(today(), -index),
+          ok = !!Forja.habitValues(appState, date).ice;
+        lastDays.push(ok);
+        if (ok) doneCount++;
       }
-      var allIce = 0;
-      Object.keys(S.logs).forEach(function (dd) {
-        if (S.logs[dd].h && S.logs[dd].h.ice) allIce++;
+      var totalIce = 0;
+      Object.keys(appState.logs).forEach(function (logDate) {
+        if (appState.logs[logDate].h && appState.logs[logDate].h.ice) totalIce++;
       });
-      h +=
-        '<div class="card"><div class="li"><b>Banhos gelados ' +
-        ic('snow', 15, '#1f7f8e', 2) +
+      html +=
+        '<div class="card"><div class="list-item"><b>Banhos gelados ' +
+        renderIcon('snow', 15, '#1f7f8e', 2) +
         ':</b> ' +
-        got +
+        doneCount +
         ' / 10 dias concluídos • ' +
-        allIce +
-        ' no total</div><div class="dots10">' +
-        last10
+        totalIce +
+        ' no total</div><div class="ten-dots">' +
+        lastDays
           .map(function (ok) {
             return (
-              '<span class="dot ' + (ok ? '' : 'no') + '">' + (ok ? ic('snow', 18, '#1f7f8e', 2.2) : '') + '</span>'
+              '<span class="dot ' +
+              (ok ? '' : 'is-missed') +
+              '">' +
+              (ok ? renderIcon('snow', 18, '#1f7f8e', 2.2) : '') +
+              '</span>'
             );
           })
           .join('') +
         '</div></div>';
     }
-    return h;
+    return html;
   }
 
-  function viewProgresso() {
-    var map = progTab === 'rotina' ? F.xpMap(S) : null,
-      per = progPer || F.defaultPeriod(S, today());
-    var H = F.history(S, { today: today(), per: progTab === 'resumo' ? 'tudo' : per });
-    var h = '<div class="screen">' + smallHead('PROGRESSO', goalLine()) + progSeg(progTab);
-    if (progTab !== 'resumo') h += perSeg(per);
-    h += '<div class="pbody" style="margin-top:12px">';
-    if (progTab === 'resumo') h += progResumo(H);
-    else if (progTab === 'corpo') h += progCorpo(H);
-    else if (progTab === 'forca') h += progForca(H);
-    else h += progRotina(H, map);
-    h += '</div>';
+  function viewProgress() {
+    var xpMap = progressTab === 'rotina' ? Forja.xpByDate(appState) : null,
+      period = progressPeriod || Forja.defaultPeriod(appState, today());
+    var report = Forja.history(appState, { today: today(), period: progressTab === 'resumo' ? 'tudo' : period });
+    var html = '<div class="screen">' + smallHead('PROGRESSO', goalLine()) + progressSegments(progressTab);
+    if (progressTab !== 'resumo') html += periodSegments(period);
+    html += '<div class="progress-body" style="margin-top:12px">';
+    if (progressTab === 'resumo') html += renderProgressSummary(report);
+    else if (progressTab === 'corpo') html += renderProgressBody(report);
+    else if (progressTab === 'forca') html += renderProgressStrength(report);
+    else html += renderProgressRoutine(report, xpMap);
+    html += '</div>';
     if (
-      progTab === 'rotina' &&
-      Object.keys(map).some(function (d) {
-        return map[d] > 0;
+      progressTab === 'rotina' &&
+      Object.keys(xpMap).some(function (date) {
+        return xpMap[date] > 0;
       })
     )
-      h += '<button class="btn ghost" data-a="sheet" data-t="hist">Ver histórico completo</button>';
-    return h + '</div>';
+      html +=
+        '<button class="button ghost" data-action="openSheet" data-sheet="history">Ver histórico completo</button>';
+    return html + '</div>';
   }
 
   /* ---------- PLANO ---------- */
-  function curActs() {
-    return S.settings.activities.filter(function (a) {
-      return a.on;
+  function currentActivities() {
+    return appState.settings.activities.filter(function (activity) {
+      return activity.on;
     });
   }
   function runDays() {
-    return [1, 2, 3, 4, 5, 6, 0].filter(function (d) {
-      return S.settings.schedule[d] === 'R';
+    return [1, 2, 3, 4, 5, 6, 0].filter(function (weekday) {
+      return appState.settings.schedule[weekday] === 'R';
     });
   }
   function planSummary() {
-    var sc = S.settings.schedule,
-      f = [0, 1, 2, 3, 4, 5, 6].filter(function (d) {
-        return ['A', 'B', 'C'].indexOf(sc[d]) >= 0;
+    var schedule = appState.settings.schedule,
+      workoutDays = [0, 1, 2, 3, 4, 5, 6].filter(function (weekday) {
+        return ['A', 'B', 'C'].indexOf(schedule[weekday]) >= 0;
       }).length,
-      r = runDays().length,
-      p = [];
-    if (f) p.push(f + ' FORÇA');
-    if (r) p.push(r + ' CORRIDA');
-    curActs().forEach(function (a) {
-      p.push(esc(a.name));
+      runCount = runDays().length,
+      parts = [];
+    if (workoutDays) parts.push(workoutDays + ' FORÇA');
+    if (runCount) parts.push(runCount + ' CORRIDA');
+    currentActivities().forEach(function (activity) {
+      parts.push(escapeHtml(activity.name));
     });
-    return p.length ? p.join(' + ') + ' • ' : '';
+    return parts.length ? parts.join(' + ') + ' • ' : '';
   }
-  function viewPlano() {
-    var st = S.settings,
-      wk = F.programWeek(S, today()),
-      rw = F.runWeek(S, today()),
-      total = st.months * 4.345;
+  function viewPlan() {
+    var settings = appState.settings,
+      week = Forja.programWeek(appState, today()),
+      runningWeek = Forja.runWeek(appState, today()),
+      totalWeeks = settings.months * 4.345;
     var hasRun = runDays().length > 0;
     if (!hasRun && planTab === 'R') planTab = 'A';
-    var h =
+    var html =
       '<div class="screen">' +
-      smallHead('PLANO', planSummary() + st.months + ' MESES', 'SEMANA ' + wk + ' DE ' + Math.round(total));
-    h += '<div class="card"><h2 class="h2" style="margin-bottom:12px">Semana</h2><div class="week">';
-    [1, 2, 3, 4, 5, 6, 0].forEach(function (dw) {
-      var k = st.schedule[dw],
-        on = !!k,
-        lab = k === 'R' ? 'Co' : k || '–';
-      var dayActs = curActs().filter(function (a) {
-        return a.days.indexOf(dw) >= 0;
+      smallHead(
+        'PLANO',
+        planSummary() + settings.months + ' MESES',
+        'SEMANA ' + week + ' DE ' + Math.round(totalWeeks),
+      );
+    html += '<div class="card"><h2 class="heading-2" style="margin-bottom:12px">Semana</h2><div class="week">';
+    [1, 2, 3, 4, 5, 6, 0].forEach(function (weekday) {
+      var workoutKey = settings.schedule[weekday],
+        on = !!workoutKey,
+        label = workoutKey === 'R' ? 'Co' : workoutKey || '–';
+      var activities = currentActivities().filter(function (activity) {
+        return activity.days.indexOf(weekday) >= 0;
       });
-      h +=
-        '<button class="wd" data-a="sheet" data-t="dow" data-w="' +
-        dw +
+      html +=
+        '<button class="weekday" data-action="openSheet" data-sheet="weekday" data-weekday="' +
+        weekday +
         '" aria-label="' +
-        DOW[dw] +
+        WEEKDAY_NAMES[weekday] +
         ': ' +
-        (k === 'R' ? 'corrida' : k ? 'treino ' + k : 'descanso') +
-        dayActs
-          .map(function (a) {
-            return ', ' + esc(a.name);
+        (workoutKey === 'R' ? 'corrida' : workoutKey ? 'treino ' + workoutKey : 'descanso') +
+        activities
+          .map(function (activity) {
+            return ', ' + escapeHtml(activity.name);
           })
           .join('') +
-        '"><span class="a">' +
-        DOW3[dw] +
-        '</span><span class="t ' +
-        (on ? 'on' : '') +
-        (dw === F.wday(today()) ? ' today' : '') +
+        '"><span class="weekday-name">' +
+        WEEKDAY_SHORT_NAMES[weekday] +
+        '</span><span class="weekday-workout ' +
+        (on ? 'is-active' : '') +
+        (weekday === Forja.weekdayOf(today()) ? ' is-today' : '') +
         '">' +
-        lab +
-        '</span><span class="f">' +
-        (dayActs.length ? esc(dayActs[0].name.slice(0, 4).toLowerCase()) + (dayActs.length > 1 ? '+' : '') : '') +
+        label +
+        '</span><span class="weekday-activity">' +
+        (activities.length
+          ? escapeHtml(activities[0].name.slice(0, 4).toLowerCase()) + (activities.length > 1 ? '+' : '')
+          : '') +
         '</span></button>';
     });
-    h +=
+    html +=
       '</div><div class="small" style="margin-top:8px">A, B e C: força. ' +
       (runDays().length ? 'Co: corrida. ' : '') +
       'Atividades extras ficam em Ajustes. Toque num dia para mudar.</div></div>';
-    h +=
-      '<div class="seg"><button class="' +
-      (planTab === 'A' ? 'on' : '') +
-      '" data-a="ptab" data-k="A">A</button><button class="' +
-      (planTab === 'B' ? 'on' : '') +
-      '" data-a="ptab" data-k="B">B</button><button class="' +
-      (planTab === 'C' ? 'on' : '') +
-      '" data-a="ptab" data-k="C">C</button>' +
+    html +=
+      '<div class="segmented"><button class="' +
+      (planTab === 'A' ? 'is-active' : '') +
+      '" data-action="selectPlanTab" data-key="A">A</button><button class="' +
+      (planTab === 'B' ? 'is-active' : '') +
+      '" data-action="selectPlanTab" data-key="B">B</button><button class="' +
+      (planTab === 'C' ? 'is-active' : '') +
+      '" data-action="selectPlanTab" data-key="C">C</button>' +
       (hasRun
-        ? '<button class="' + (planTab === 'R' ? 'on' : '') + '" data-a="ptab" data-k="R">Corrida</button>'
+        ? '<button class="' +
+          (planTab === 'R' ? 'is-active' : '') +
+          '" data-action="selectPlanTab" data-key="R">Corrida</button>'
         : '') +
       '</div>';
     if (planTab === 'R') {
-      h +=
-        '<div class="card"><h2 class="h2">Corrida</h2><p class="small" style="margin:4px 0 8px">Dias: ' +
+      html +=
+        '<div class="card"><h2 class="heading-2">Corrida</h2><p class="small" style="margin:4px 0 8px">Dias: ' +
         runDays()
-          .map(function (d) {
-            return DOW[d];
+          .map(function (weekday) {
+            return WEEKDAY_NAMES[weekday];
           })
           .join(', ') +
-        (itemOf('run') ? '. Início às ' + fmtTime(itemOf('run').time) : '') +
+        (itemOf('run') ? '. Início às ' + formatTime(itemOf('run').time) : '') +
         '. Quem está voltando começa alternando trote e caminhada e só depois acrescenta os tiros da 2ª corrida da semana.</p><table class="table"><tbody>';
-      F.RUN.forEach(function (r) {
-        var cur = rw >= r.a && rw <= r.b;
-        h +=
+      Forja.RUN_STAGES.forEach(function (stage) {
+        var isCurrent = runningWeek >= stage.firstWeek && runningWeek <= stage.lastWeek;
+        html +=
           '<tr class="' +
-          (cur ? 'cur' : '') +
+          (isCurrent ? 'is-current' : '') +
           '"><td>' +
-          (r.b === 999 ? 'Sem. ' + r.a + '+' : 'Sem. ' + r.a + '-' + r.b) +
+          (stage.lastWeek === 999
+            ? 'Sem. ' + stage.firstWeek + '+'
+            : 'Sem. ' + stage.firstWeek + '-' + stage.lastWeek) +
           '</td><td>' +
-          (r.t ? esc(r.t) : '<b>1ª corrida:</b> ' + esc(r.tue) + '<br><b>2ª corrida:</b> ' + esc(r.thu)) +
+          (stage.text
+            ? escapeHtml(stage.text)
+            : '<b>1ª corrida:</b> ' +
+              escapeHtml(stage.firstRun) +
+              '<br><b>2ª corrida:</b> ' +
+              escapeHtml(stage.secondRun)) +
           '</td></tr>';
       });
-      h +=
-        '</tbody></table><div class="notebox" style="margin-top:12px">Ritmo de conversa: você consegue falar frases inteiras correndo. Se a canela ou o joelho doerem, troque uma corrida por bicicleta ou elíptico.</div></div>';
+      html +=
+        '</tbody></table><div class="note-box" style="margin-top:12px">Ritmo de conversa: você consegue falar frases inteiras correndo. Se a canela ou o joelho doerem, troque uma corrida por bicicleta ou elíptico.</div></div>';
     } else {
-      var w = S.plan[planTab];
-      h +=
-        '<div class="card"><div class="row between"><div class="grow"><h2 class="h2">' +
-        esc(w.name) +
+      var workout = appState.plan[planTab];
+      html +=
+        '<div class="card"><div class="row space-between"><div class="grow"><h2 class="heading-2">' +
+        escapeHtml(workout.name) +
         '</h2><div class="small">' +
-        esc(w.sub) +
-        ' • cerca de 50 min</div></div><button class="iconbtn" data-a="sheet" data-t="wname" aria-label="Renomear treino">' +
-        ic('pencil', 20) +
+        escapeHtml(workout.sub) +
+        ' • cerca de 50 min</div></div><button class="icon-button" data-action="openSheet" data-sheet="workoutName" aria-label="Renomear treino">' +
+        renderIcon('pencil', 20) +
         '</button></div><div style="margin-top:8px">';
-      w.ex.forEach(function (e, idx) {
-        var grp =
-          e.g &&
-          w.ex.filter(function (o) {
-            return o.g === e.g;
+      workout.ex.forEach(function (exercise) {
+        var group =
+          exercise.g &&
+          workout.ex.filter(function (other) {
+            return other.g === exercise.g;
           }).length > 1;
-        h +=
-          '<div class="pex' +
-          (grp ? ' ss' : '') +
-          '"><span class="o">' +
-          esc(e.o) +
-          '</span><div><div class="n">' +
-          esc(e.n) +
+        html +=
+          '<div class="plan-exercise' +
+          (group ? ' is-superset' : '') +
+          '"><span class="plan-exercise-order">' +
+          escapeHtml(exercise.o) +
+          '</span><div><div class="plan-exercise-name">' +
+          escapeHtml(exercise.n) +
           '</div><div class="small">' +
-          e.sets +
+          exercise.sets +
           ' × ' +
-          (e.min === e.max ? e.min : e.min + '-' + e.max) +
-          (e.kind === 'tempo' ? ' s' : '') +
+          (exercise.min === exercise.max ? exercise.min : exercise.min + '-' + exercise.max) +
+          (exercise.kind === 'tempo' ? ' s' : '') +
           ' • ' +
-          KIND[e.kind] +
-          (grp ? ' • superset' : '') +
-          '</div></div><a class="iconbtn" href="' +
-          F.q(e.q || e.n + ' execução') +
+          EXERCISE_KIND_LABELS[exercise.kind] +
+          (group ? ' • superset' : '') +
+          '</div></div><a class="icon-button" href="' +
+          Forja.videoSearchUrl(exercise.q || exercise.n + ' execução') +
           '" target="_blank" rel="noopener" aria-label="Ver vídeo de ' +
-          esc(e.n) +
+          escapeHtml(exercise.n) +
           '">' +
-          ic('play', 18, INK, 2, INK) +
-          '</a><button class="iconbtn" data-a="sheet" data-t="ex" data-id="' +
-          e.id +
+          renderIcon('play', 18, INK_COLOR, 2, INK_COLOR) +
+          '</a><button class="icon-button" data-action="openSheet" data-sheet="exercise" data-id="' +
+          exercise.id +
           '" aria-label="Editar ' +
-          esc(e.n) +
+          escapeHtml(exercise.n) +
           '">' +
-          ic('pencil', 20) +
+          renderIcon('pencil', 20) +
           '</button></div>';
       });
-      h +=
-        '</div><button class="btn ghost" style="margin-top:12px;border-style:dashed;box-shadow:none" data-a="sheet" data-t="exnew">' +
-        ic('plus', 20) +
+      html +=
+        '</div><button class="button ghost" style="margin-top:12px;border-style:dashed;box-shadow:none" data-action="openSheet" data-sheet="exerciseNew">' +
+        renderIcon('plus', 20) +
         ' Adicionar exercício</button><div class="small" style="margin-top:12px">Exercícios com o mesmo número de superset (2A e 2B) são feitos em sequência: um, depois o outro, descanso de 1:30 a 2 min.</div></div>';
     }
-    return h + '</div>';
+    return html + '</div>';
   }
 
   /* ---------- AJUSTES ---------- */
-  function viewAjustes() {
-    var st = S.settings,
-      n = st.notif,
-      h =
+  function viewSettings() {
+    var settings = appState.settings,
+      notifications = settings.notif,
+      html =
         '<div class="screen">' +
         smallHead('AJUSTES', 'Lembretes, metas e backup') +
-        '<button class="btn ghost" data-a="sheet" data-t="how" data-k="aj">Como funciona</button>';
-    var granted = perm === 'granted',
-      denied = perm === 'denied',
-      unsup = perm === 'unsupported';
-    h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Notificações</h2>';
-    h +=
-      '<div class="set-row"><div class="grow"><div class="t">Receber lembretes</div><div class="small" style="color:' +
+        '<button class="button ghost" data-action="openSheet" data-sheet="howItWorks" data-key="settings">Como funciona</button>';
+    var granted = notificationPermission === 'granted',
+      denied = notificationPermission === 'denied',
+      isUnsupported = notificationPermission === 'unsupported';
+    html += '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Notificações</h2>';
+    html +=
+      '<div class="setting-row"><div class="grow"><div class="setting-title">Receber lembretes</div><div class="small" style="color:' +
       (granted ? '#3f8f4f' : denied ? '#a82a14' : 'var(--muted)') +
       '">' +
-      (unsup
+      (isUnsupported
         ? 'Este navegador não suporta notificações'
         : granted
           ? 'Permitido neste aparelho'
@@ -2489,190 +2512,190 @@
             ? 'Bloqueado nas configurações do navegador'
             : 'Toque para permitir') +
       '</div></div><button class="switch ' +
-      (n.on && granted ? 'on' : '') +
+      (notifications.on && granted ? 'is-active' : '') +
       '" role="switch" aria-checked="' +
-      (n.on && granted) +
-      '" aria-label="Receber lembretes" data-a="notifMain"><i></i></button></div>';
-    n.items.forEach(function (it) {
-      if (it.id === 'run' && !runDays().length) return;
-      var dl =
-        it.id === 'train'
-          ? [1, 2, 3, 4, 5, 6, 0].filter(function (d) {
-              return ['A', 'B', 'C'].indexOf(S.settings.schedule[d]) >= 0;
+      (notifications.on && granted) +
+      '" aria-label="Receber lembretes" data-action="toggleNotifications"><i></i></button></div>';
+    notifications.items.forEach(function (item) {
+      if (item.id === 'run' && !runDays().length) return;
+      var weekdayLabel =
+        item.id === 'train'
+          ? [1, 2, 3, 4, 5, 6, 0].filter(function (weekday) {
+              return ['A', 'B', 'C'].indexOf(appState.settings.schedule[weekday]) >= 0;
             })
-          : it.id === 'run'
+          : item.id === 'run'
             ? runDays()
-            : it.days;
+            : item.days;
       var days =
-        dl.length === 7
+        weekdayLabel.length === 7
           ? 'Todo dia'
-          : dl.length
-            ? dl
-                .map(function (d) {
-                  return DOW3[d];
+          : weekdayLabel.length
+            ? weekdayLabel
+                .map(function (weekday) {
+                  return WEEKDAY_SHORT_NAMES[weekday];
                 })
                 .join(', ')
             : 'Nenhum dia';
-      h +=
-        '<div class="set-row"><button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-a="sheet" data-t="rem" data-id="' +
-        it.id +
-        '"><div class="t">' +
-        esc(it.label) +
+      html +=
+        '<div class="setting-row"><button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-action="openSheet" data-sheet="reminder" data-id="' +
+        item.id +
+        '"><div class="setting-title">' +
+        escapeHtml(item.label) +
         '</div><div class="small">' +
         days +
         ' • ' +
-        it.time +
-        (it.id === 'train' || it.id === 'run' ? ' • aviso ' + (it.lead || 0) + ' min antes' : '') +
+        item.time +
+        (item.id === 'train' || item.id === 'run' ? ' • aviso ' + (item.lead || 0) + ' min antes' : '') +
         '</div></button><button class="switch ' +
-        (it.on ? 'on' : '') +
+        (item.on ? 'is-active' : '') +
         '" role="switch" aria-checked="' +
-        it.on +
+        item.on +
         '" aria-label="' +
-        esc(it.label) +
-        '" data-a="remOn" data-id="' +
-        it.id +
+        escapeHtml(item.label) +
+        '" data-action="toggleReminder" data-id="' +
+        item.id +
         '"><i></i></button></div>';
     });
-    h +=
-      '<div class="row" style="margin-top:12px"><button class="btn ghost sm grow" data-a="testNotif">Testar notificação</button></div>';
-    h +=
-      '<div class="row" style="margin-top:12px"><button class="btn ghost sm grow" data-a="exportIcs">Exportar lembretes (.ics)</button></div><div class="small" style="margin-top:8px">No iPhone, adicione o app à Tela de Início antes de ativar.' +
-      (st.icsAt
+    html +=
+      '<div class="row" style="margin-top:12px"><button class="button ghost small-size grow" data-action="testNotification">Testar notificação</button></div>';
+    html +=
+      '<div class="row" style="margin-top:12px"><button class="button ghost small-size grow" data-action="exportCalendar">Exportar lembretes (.ics)</button></div><div class="small" style="margin-top:8px">No iPhone, adicione o app à Tela de Início antes de ativar.' +
+      (settings.icsAt
         ? ' Último arquivo gerado em ' +
-          shortDate(st.icsAt) +
+          shortDate(settings.icsAt) +
           '/' +
-          st.icsAt.slice(0, 4) +
+          settings.icsAt.slice(0, 4) +
           '; exporte de novo se mudar a rotina.'
         : '') +
       '</div>';
-    h +=
-      '<div class="notebox" style="margin-top:12px">Os lembretes aparecem só com o app aberto ou aberto há pouco. Para ser avisado com o app fechado, importe o arquivo de calendário (.ics) no celular.</div></div>';
-    h +=
-      '<div class="card"><h2 class="h2" style="margin-bottom:8px">Atividades</h2><p class="small" style="margin:0 0 8px">Natação, futebol, yoga ou o que você fizer além do treino. Cada uma tem dias, horário, aviso e XP próprios.</p>';
-    if (!st.activities.length) h += '<div class="empty">Nenhuma atividade cadastrada.</div>';
-    st.activities.forEach(function (a) {
-      var dl =
-        a.days.length === 7
+    html +=
+      '<div class="note-box" style="margin-top:12px">Os lembretes aparecem só com o app aberto ou aberto há pouco. Para ser avisado com o app fechado, importe o arquivo de calendário (.ics) no celular.</div></div>';
+    html +=
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Atividades</h2><p class="small" style="margin:0 0 8px">Natação, futebol, yoga ou o que você fizer além do treino. Cada uma tem dias, horário, aviso e XP próprios.</p>';
+    if (!settings.activities.length) html += '<div class="empty">Nenhuma atividade cadastrada.</div>';
+    settings.activities.forEach(function (activity) {
+      var weekdayLabel =
+        activity.days.length === 7
           ? 'Todo dia'
-          : a.days.length
+          : activity.days.length
             ? [1, 2, 3, 4, 5, 6, 0]
-                .filter(function (d) {
-                  return a.days.indexOf(d) >= 0;
+                .filter(function (weekday) {
+                  return activity.days.indexOf(weekday) >= 0;
                 })
-                .map(function (d) {
-                  return DOW3[d];
+                .map(function (weekday) {
+                  return WEEKDAY_SHORT_NAMES[weekday];
                 })
                 .join(', ')
             : 'Sem dias fixos';
-      h +=
-        '<div class="set-row"><button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-a="sheet" data-t="act" data-id="' +
-        a.id +
-        '"><div class="t">' +
-        esc(a.name) +
+      html +=
+        '<div class="setting-row"><button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-action="openSheet" data-sheet="activity" data-id="' +
+        activity.id +
+        '"><div class="setting-title">' +
+        escapeHtml(activity.name) +
         '</div><div class="small">' +
-        dl +
-        (a.time ? ' • ' + a.time : '') +
-        (a.remind.on && a.time ? ' • aviso ' + a.remind.lead + ' min' : '') +
+        weekdayLabel +
+        (activity.time ? ' • ' + activity.time : '') +
+        (activity.remind.on && activity.time ? ' • aviso ' + activity.remind.lead + ' min' : '') +
         ' • ' +
-        a.xp +
+        activity.xp +
         ' XP</div></button><button class="switch ' +
-        (a.on ? 'on' : '') +
+        (activity.on ? 'is-active' : '') +
         '" role="switch" aria-checked="' +
-        a.on +
+        activity.on +
         '" aria-label="' +
-        esc(a.name) +
-        '" data-a="actPause" data-id="' +
-        a.id +
+        escapeHtml(activity.name) +
+        '" data-action="toggleActivity" data-id="' +
+        activity.id +
         '"><i></i></button></div>';
     });
-    h +=
-      '<button class="btn ghost sm" style="margin-top:12px;width:100%" data-a="actNew">' +
-      ic('plus', 18) +
+    html +=
+      '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="newActivity">' +
+      renderIcon('plus', 18) +
       ' Adicionar atividade</button></div>';
-    h +=
-      '<div class="card"><h2 class="h2" style="margin-bottom:8px">Hábitos</h2><p class="small" style="margin:0 0 8px">Ligue só o que faz sentido para você. Você também pode criar hábitos de sim ou não.</p>';
-    st.habitDefs.forEach(function (hd) {
-      var nm = esc(hd.type === 'builtin' ? HNAME[hd.id] : hd.name);
-      h +=
-        '<div class="set-row">' +
-        (hd.type === 'builtin'
-          ? '<div class="grow"><div class="t">' + nm + '</div></div>'
-          : '<button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-a="sheet" data-t="hdef" data-id="' +
-            hd.id +
-            '"><div class="t">' +
-            nm +
+    html +=
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Hábitos</h2><p class="small" style="margin:0 0 8px">Ligue só o que faz sentido para você. Você também pode criar hábitos de sim ou não.</p>';
+    settings.habitDefs.forEach(function (definition) {
+      var habitName = escapeHtml(definition.type === 'builtin' ? HABIT_NAMES[definition.id] : definition.name);
+      html +=
+        '<div class="setting-row">' +
+        (definition.type === 'builtin'
+          ? '<div class="grow"><div class="setting-title">' + habitName + '</div></div>'
+          : '<button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-action="openSheet" data-sheet="habitDefinition" data-id="' +
+            definition.id +
+            '"><div class="setting-title">' +
+            habitName +
             '</div><div class="small">Sim ou não</div></button>') +
         '<button class="switch ' +
-        (hd.on ? 'on' : '') +
+        (definition.on ? 'is-active' : '') +
         '" role="switch" aria-checked="' +
-        hd.on +
+        definition.on +
         '" aria-label="' +
-        nm +
-        '" data-a="hdefOn" data-id="' +
-        hd.id +
+        habitName +
+        '" data-action="toggleHabitDefinition" data-id="' +
+        definition.id +
         '"><i></i></button></div>';
     });
-    h +=
-      '<button class="btn ghost sm" style="margin-top:12px;width:100%" data-a="hdefNew">' +
-      ic('plus', 18) +
+    html +=
+      '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="newHabitDefinition">' +
+      renderIcon('plus', 18) +
       ' Adicionar hábito</button></div>';
-    h +=
-      '<div class="card"><h2 class="h2" style="margin-bottom:12px">Metas</h2><div class="gap12"><div class="grid2"><div class="field"><label for="f1">Peso inicial (kg)</label><input id="f1" data-f="s.w0" inputmode="decimal" value="' +
-      dec(st.w0) +
-      '"></div><div class="field"><label for="f2">Peso meta (kg)</label><input id="f2" data-f="s.wg" inputmode="decimal" value="' +
-      dec(st.wg) +
-      '"></div></div><div class="grid2"><div class="field"><label for="f3">Gordura inicial (%)</label><input id="f3" data-f="s.bf0" inputmode="decimal" value="' +
-      dec(st.bf0) +
-      '"></div><div class="field"><label for="f4">Gordura meta (%)</label><input id="f4" data-f="s.bfg" inputmode="decimal" value="' +
-      dec(st.bfg) +
-      '"></div></div><div class="grid2"><div class="field"><label for="f5">Início</label><input id="f5" type="date" data-f="s.start" value="' +
-      st.start +
-      '"></div><div class="field"><label for="f6">Duração (meses)</label><input id="f6" data-f="s.months" inputmode="numeric" value="' +
-      st.months +
+    html +=
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:12px">Metas</h2><div class="stack-12"><div class="two-columns"><div class="field"><label for="goal-start-weight">Peso inicial (kg)</label><input id="goal-start-weight" data-field="settings.w0" inputmode="decimal" value="' +
+      formatDecimal(settings.w0) +
+      '"></div><div class="field"><label for="goal-target-weight">Peso meta (kg)</label><input id="goal-target-weight" data-field="settings.wg" inputmode="decimal" value="' +
+      formatDecimal(settings.wg) +
+      '"></div></div><div class="two-columns"><div class="field"><label for="goal-start-fat">Gordura inicial (%)</label><input id="goal-start-fat" data-field="settings.bf0" inputmode="decimal" value="' +
+      formatDecimal(settings.bf0) +
+      '"></div><div class="field"><label for="goal-target-fat">Gordura meta (%)</label><input id="goal-target-fat" data-field="settings.bfg" inputmode="decimal" value="' +
+      formatDecimal(settings.bfg) +
+      '"></div></div><div class="two-columns"><div class="field"><label for="goal-start-date">Início</label><input id="goal-start-date" type="date" data-field="settings.start" value="' +
+      settings.start +
+      '"></div><div class="field"><label for="goal-months">Duração (meses)</label><input id="goal-months" data-field="settings.months" inputmode="numeric" value="' +
+      settings.months +
       '"></div></div></div></div>';
-    h +=
-      '<div class="card"><h2 class="h2" style="margin-bottom:12px">Metas de hábitos por dia</h2><div class="gap12"><div class="grid2"><div class="field"><label for="g1">Água (litros)</label><input id="g1" data-f="h.water" inputmode="decimal" value="' +
-      dec(st.habits.water) +
-      '"></div><div class="field"><label for="g2">Proteína (g)</label><input id="g2" data-f="h.protein" inputmode="numeric" value="' +
-      st.habits.protein +
-      '"></div></div><div class="grid2"><div class="field"><label for="g3">Sono (horas)</label><input id="g3" data-f="h.sleep" inputmode="decimal" value="' +
-      dec(st.habits.sleep) +
-      '"></div><div class="field"><label for="g4">Passos</label><input id="g4" data-f="h.steps" inputmode="numeric" value="' +
-      st.habits.steps +
+    html +=
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:12px">Metas de hábitos por dia</h2><div class="stack-12"><div class="two-columns"><div class="field"><label for="goal-water">Água (litros)</label><input id="goal-water" data-field="habits.water" inputmode="decimal" value="' +
+      formatDecimal(settings.habits.water) +
+      '"></div><div class="field"><label for="goal-protein">Proteína (g)</label><input id="goal-protein" data-field="habits.protein" inputmode="numeric" value="' +
+      settings.habits.protein +
+      '"></div></div><div class="two-columns"><div class="field"><label for="goal-sleep">Sono (horas)</label><input id="goal-sleep" data-field="habits.sleep" inputmode="decimal" value="' +
+      formatDecimal(settings.habits.sleep) +
+      '"></div><div class="field"><label for="goal-steps">Passos</label><input id="goal-steps" data-field="habits.steps" inputmode="numeric" value="' +
+      settings.habits.steps +
       '"></div></div></div></div>';
-    var lb = lsGet(KEY_BKP),
-      prevAt = lsGet(KEY_PREV_AT),
-      hasPrev = !!lsGet(KEY_PREV),
-      hasCorrupt = !!lsGet(KEY_CORRUPT);
-    var lbTxt = lb
+    var lastBackup = readStorage(KEY_LAST_BACKUP),
+      previousAt = readStorage(KEY_PREVIOUS_AT),
+      hasPrev = !!readStorage(KEY_PREVIOUS),
+      hasCorrupt = !!readStorage(KEY_CORRUPT);
+    var lastBackupText = lastBackup
       ? 'Último backup: ' +
-        shortDate(lb) +
+        shortDate(lastBackup) +
         '/' +
-        lb.slice(0, 4) +
-        (F.diffDays(today(), lb) > 14 ? '. Faz mais de 14 dias, exporte de novo.' : '.')
+        lastBackup.slice(0, 4) +
+        (Forja.differenceInDays(today(), lastBackup) > 14 ? '. Faz mais de 14 dias, exporte de novo.' : '.')
       : 'Você ainda não exportou nenhum backup.';
-    h +=
-      '<div class="card"><h2 class="h2" style="margin-bottom:8px">Seus dados</h2><p class="small" style="margin:0 0 8px">Tudo fica só neste aparelho. Exporte um backup de vez em quando, principalmente antes de trocar de celular.</p><p class="small" style="margin:0 0 12px">' +
-      lbTxt +
+    html +=
+      '<div class="card"><h2 class="heading-2" style="margin-bottom:8px">Seus dados</h2><p class="small" style="margin:0 0 8px">Tudo fica só neste aparelho. Exporte um backup de vez em quando, principalmente antes de trocar de celular.</p><p class="small" style="margin:0 0 12px">' +
+      lastBackupText +
       (persisted === true ? ' Armazenamento protegido pelo navegador.' : '') +
-      '</p><div class="grid2"><button class="btn ghost sm" data-a="export">Exportar</button><button class="btn ghost sm" data-a="importPick">Importar</button></div><input type="file" id="imp" accept="application/json,.json" hidden><div class="grid2" style="margin-top:12px"><button class="btn ghost sm" data-a="sheet" data-t="demo">Ver com dados de exemplo</button><button class="btn danger sm" data-a="sheet" data-t="wipe">Apagar tudo</button></div>' +
-      '<button class="btn ghost sm" style="margin-top:12px;width:100%" data-a="sheet" data-t="bkptext">Copiar backup como texto</button>' +
+      '</p><div class="two-columns"><button class="button ghost small-size" data-action="exportBackup">Exportar</button><button class="button ghost small-size" data-action="pickImportFile">Importar</button></div><input type="file" id="import-file" accept="application/json,.json" hidden><div class="two-columns" style="margin-top:12px"><button class="button ghost small-size" data-action="openSheet" data-sheet="demo">Ver com dados de exemplo</button><button class="button danger small-size" data-action="openSheet" data-sheet="wipe">Apagar tudo</button></div>' +
+      '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="openSheet" data-sheet="backupText">Copiar backup como texto</button>' +
       (hasPrev
-        ? '<button class="btn ghost sm" style="margin-top:12px;width:100%" data-a="sheet" data-t="restore">Restaurar versão anterior' +
-          (prevAt ? ' (' + shortDate(prevAt) + ')' : '') +
+        ? '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="openSheet" data-sheet="restore">Restaurar versão anterior' +
+          (previousAt ? ' (' + shortDate(previousAt) + ')' : '') +
           '</button><div class="small" style="margin-top:8px">Guardada automaticamente antes de importar, apagar ou carregar o exemplo.</div>'
         : '') +
       (hasCorrupt
-        ? '<button class="btn ghost sm" style="margin-top:12px;width:100%" data-a="corruptDl">Baixar cópia dos dados ilegíveis</button>'
+        ? '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="downloadCorruptData">Baixar cópia dos dados ilegíveis</button>'
         : '') +
       '</div>';
-    if (deferredPrompt) h += '<button class="btn yellow" data-a="install">Instalar o app</button>';
-    h += '<div class="small" style="text-align:center">Forja 1.0 • dados guardados no aparelho</div></div>';
-    return h;
+    if (deferredPrompt) html += '<button class="button yellow" data-action="installApp">Instalar o app</button>';
+    html += '<div class="small" style="text-align:center">Forja 1.0 • dados guardados no aparelho</div></div>';
+    return html;
   }
 
   /* ---------- sheets ---------- */
-  function field(id, label, val, attrs) {
+  function field(id, label, value, attributes) {
     return (
       '<div class="field"><label for="' +
       id +
@@ -2681,195 +2704,207 @@
       '</label><input id="' +
       id +
       '" ' +
-      (attrs || '') +
+      (attributes || '') +
       ' value="' +
-      esc(val) +
+      escapeHtml(value) +
       '"></div>'
     );
   }
-  function stepper(id, val, step, label) {
+  function stepper(id, value, step, label) {
     return (
       '<div class="field"><label for="' +
       id +
       '">' +
       label +
-      '</label><div class="step" style="justify-content:space-between"><button type="button" data-a="nudge" data-for="' +
+      '</label><div class="stepper" style="justify-content:space-between"><button type="button" data-action="stepInputValue" data-target-input="' +
       id +
-      '" data-d="-' +
+      '" data-delta="-' +
       step +
       '" aria-label="Diminuir ' +
       label.toLowerCase() +
       '">−</button><input id="' +
       id +
       '" inputmode="decimal" value="' +
-      dec(val) +
-      '" style="text-align:center;max-width:140px"><button type="button" data-a="nudge" data-for="' +
+      formatDecimal(value) +
+      '" style="text-align:center;max-width:140px"><button type="button" data-action="stepInputValue" data-target-input="' +
       id +
-      '" data-d="' +
+      '" data-delta="' +
       step +
       '" aria-label="Aumentar ' +
       label.toLowerCase() +
       '">+</button></div></div>'
     );
   }
-  function readNum(id, thousands) {
-    var el = $('#' + id);
-    if (!el) return NaN;
-    return F.parseNum(el.value, thousands);
+  function readNumber(id, thousands) {
+    var input = queryElement('#' + id);
+    if (!input) return NaN;
+    return Forja.parseNumber(input.value, thousands);
   }
-  function dowActs(dw) {
-    return S.settings.activities
-      .map(function (a) {
+  function weekdayActivities(weekday) {
+    return appState.settings.activities
+      .map(function (activity) {
         return (
-          '<div class="set-row"><div class="t" id="dw-' +
-          a.id +
+          '<div class="setting-row"><div class="setting-title" id="weekday-activity-' +
+          activity.id +
           '">' +
-          esc(a.name) +
+          escapeHtml(activity.name) +
           '</div><button class="switch ' +
-          (a.days.indexOf(dw) >= 0 ? 'on' : '') +
+          (activity.days.indexOf(weekday) >= 0 ? 'is-active' : '') +
           '" role="switch" aria-checked="' +
-          (a.days.indexOf(dw) >= 0) +
-          '" aria-labelledby="dw-' +
-          a.id +
-          '" data-a="dowAct" data-w="' +
-          dw +
+          (activity.days.indexOf(weekday) >= 0) +
+          '" aria-labelledby="weekday-activity-' +
+          activity.id +
+          '" data-action="toggleWeekdayActivity" data-weekday="' +
+          weekday +
           '" data-id="' +
-          a.id +
+          activity.id +
           '"><i></i></button></div>'
         );
       })
       .join('');
   }
-  function extrasHTML() {
-    var l = S.logs[date] || {},
-      sched = F.actIdsAt(S, date),
-      out = '';
-    S.settings.activities.forEach(function (a) {
-      if (!a.on || sched.indexOf(a.id) >= 0 || (l.acts && l.acts[a.id])) return;
-      var inOn = (l.actOn || []).indexOf(a.id) >= 0;
-      out +=
-        '<button class="btn ghost" data-a="' +
-        (inOn ? 'delExtra' : 'addExtra') +
+  function extrasHtml() {
+    var log = appState.logs[date] || {},
+      scheduledIds = Forja.activityIdsOn(appState, date),
+      html = '';
+    appState.settings.activities.forEach(function (activity) {
+      if (!activity.on || scheduledIds.indexOf(activity.id) >= 0 || (log.acts && log.acts[activity.id])) return;
+      var isAdded = (log.actOn || []).indexOf(activity.id) >= 0;
+      html +=
+        '<button class="button ghost" data-action="' +
+        (isAdded ? 'delExtra' : 'addExtra') +
         '" data-id="' +
-        a.id +
+        activity.id +
         '">' +
-        (inOn ? 'Tirar ' : 'Adicionar atividade extra: ') +
-        esc(a.name) +
-        (inOn ? ' de hoje' : '') +
+        (isAdded ? 'Tirar ' : 'Adicionar atividade extra: ') +
+        escapeHtml(activity.name) +
+        (isAdded ? ' de hoje' : '') +
         '</button>';
     });
-    return out;
+    return html;
   }
-  function actForm(a, id) {
-    var ic2 = F.ACT_ICONS.map(function (k) {
+  function activityForm(activity, id) {
+    var iconOptions = Forja.ACTIVITY_ICONS.map(function (iconName) {
       return (
         '<button type="button" role="radio" aria-checked="' +
-        (a.icon === k) +
-        '" data-a="actIcon" data-i="' +
-        k +
+        (activity.icon === iconName) +
+        '" data-action="chooseActivityIcon" data-icon="' +
+        iconName +
         '" aria-label="' +
-        ICON_NAME[k] +
+        HABIT_ICON_NAMES[iconName] +
         '" style="' +
-        (a.icon === k ? 'background:var(--yellow)' : '') +
+        (activity.icon === iconName ? 'background:var(--yellow)' : '') +
         '">' +
-        actIcon(k) +
+        activityIcon(iconName) +
         '</button>'
       );
     }).join('');
-    var dy = [1, 2, 3, 4, 5, 6, 0]
-      .map(function (d) {
+    var weekdayButtons = [1, 2, 3, 4, 5, 6, 0]
+      .map(function (weekday) {
         return (
-          '<button type="button" data-a="actDay" data-d="' +
-          d +
+          '<button type="button" data-action="toggleActivityDay" data-weekday="' +
+          weekday +
           '" aria-pressed="' +
-          (a.days.indexOf(d) >= 0) +
+          (activity.days.indexOf(weekday) >= 0) +
           '" aria-label="' +
-          DOW[d] +
+          WEEKDAY_NAMES[weekday] +
           '" style="' +
-          (a.days.indexOf(d) >= 0 ? 'background:var(--yellow)' : '') +
+          (activity.days.indexOf(weekday) >= 0 ? 'background:var(--yellow)' : '') +
           '">' +
-          DOW3[d] +
+          WEEKDAY_SHORT_NAMES[weekday] +
           '</button>'
         );
       })
       .join('');
-    function sw(flag, label, on) {
+    function switchRow(flag, label, on) {
       return (
-        '<div class="set-row"><div class="t" id="sw-' +
+        '<div class="setting-row"><div class="setting-title" id="switch-' +
         flag +
         '">' +
         label +
         '</div><button type="button" class="switch ' +
-        (on ? 'on' : '') +
+        (on ? 'is-active' : '') +
         '" role="switch" aria-checked="' +
         on +
-        '" aria-labelledby="sw-' +
+        '" aria-labelledby="switch-' +
         flag +
-        '" data-a="actFlag" data-f="' +
+        '" data-action="toggleActivityFlag" data-field="' +
         flag +
         '"><i></i></button></div>'
       );
     }
     return (
-      '<h2 class="h2">' +
+      '<h2 class="heading-2">' +
       (id ? 'Editar atividade' : 'Nova atividade') +
       '</h2>' +
-      field('an', 'Nome', a.name, 'maxlength="24" autocomplete="off"') +
-      '<div class="field"><label id="ai-l">Ícone</label><div class="quick" role="radiogroup" aria-labelledby="ai-l">' +
-      ic2 +
+      field('activity-name', 'Nome', activity.name, 'maxlength="24" autocomplete="off"') +
+      '<div class="field"><label id="activity-icon-label">Ícone</label><div class="quick-options" role="radiogroup" aria-labelledby="activity-icon-label">' +
+      iconOptions +
       '</div></div>' +
-      '<div class="field"><label id="ad-l">Dias</label><div class="quick" role="group" aria-labelledby="ad-l">' +
-      dy +
+      '<div class="field"><label id="activity-days-label">Dias</label><div class="quick-options" role="group" aria-labelledby="activity-days-label">' +
+      weekdayButtons +
       '</div></div>' +
-      '<div class="grid2">' +
-      field('at', 'Início', a.time || '', 'type="time"') +
-      field('ae', 'Fim (opcional)', a.end || '', 'type="time"') +
+      '<div class="two-columns">' +
+      field('activity-time', 'Início', activity.time || '', 'type="time"') +
+      field('activity-end', 'Fim (opcional)', activity.end || '', 'type="time"') +
       '</div>' +
-      '<div class="grid2">' +
-      field('al', 'Avisar antes (min)', a.remind.lead, 'inputmode="numeric"') +
-      field('ax', 'XP', a.xp, 'inputmode="numeric"') +
+      '<div class="two-columns">' +
+      field('activity-lead', 'Avisar antes (min)', activity.remind.lead, 'inputmode="numeric"') +
+      field('activity-xp', 'XP', activity.xp, 'inputmode="numeric"') +
       '</div>' +
-      sw('remind', 'Avisar no horário', a.remind.on) +
-      sw('streak', 'Conta para a sequência', a.streak) +
+      switchRow('remind', 'Avisar no horário', activity.remind.on) +
+      switchRow('streak', 'Conta para a sequência', activity.streak) +
       '<div class="small">Ao marcar, o XP fica gravado: mudar o valor depois não altera dias já marcados. Atividades novas não quebram a sequência se você perder.</div>' +
-      '<div id="acterr" class="small" role="alert" style="color:var(--red-d);min-height:18px"></div>' +
-      '<button class="btn" data-a="actSave" data-id="' +
+      '<div id="activity-error" class="small" role="alert" style="color:var(--red-dark);min-height:18px"></div>' +
+      '<button class="button" data-action="saveActivity" data-id="' +
       (id || '') +
       '">Salvar</button>' +
       (id
-        ? '<button class="btn danger" data-a="sheet" data-t="actdel" data-id="' + id + '">Remover atividade</button>'
+        ? '<button class="button danger" data-action="openSheet" data-sheet="activityDelete" data-id="' +
+          id +
+          '">Remover atividade</button>'
         : '') +
-      '<button class="btn ghost" data-a="closeSheet">Cancelar</button>'
+      '<button class="button ghost" data-action="closeSheet">Cancelar</button>'
     );
   }
-  function sheetHTML() {
-    var s = sheet,
-      h = '';
-    if (s.t === 'set') {
-      var e = F.currentExercise(S, s.id),
-        x = F.exerciseToday(S, e, date),
-        cur = x.sets[s.i];
-      var kind = e.kind;
-      h =
-        '<h2 class="h2">' +
-        esc(e.n) +
+  function sheetHtml() {
+    var current = sheet,
+      html = '';
+    if (current.name === 'series') {
+      var setExercise = Forja.currentExercise(appState, current.id),
+        today = Forja.exerciseToday(appState, setExercise, date),
+        currentSet = today.sets[current.index];
+      var kind = setExercise.kind;
+      html =
+        '<h2 class="heading-2">' +
+        escapeHtml(setExercise.n) +
         ' • série ' +
-        (s.i + 1) +
+        (current.index + 1) +
         '</h2>' +
-        stepper('sr', cur ? cur.r : x.targets[s.i], 1, kind === 'tempo' ? 'Segundos' : 'Repetições') +
+        stepper(
+          'set-reps',
+          currentSet ? currentSet.r : today.targets[current.index],
+          1,
+          kind === 'tempo' ? 'Segundos' : 'Repetições',
+        ) +
         (kind !== 'tempo'
-          ? stepper('sl', cur ? cur.l || 0 : x.load, e.step || 2.5, kind === 'kg' ? 'Carga (kg)' : 'Lastro (kg)')
+          ? stepper(
+              'set-load',
+              currentSet ? currentSet.l || 0 : today.load,
+              setExercise.step || 2.5,
+              kind === 'kg' ? 'Carga (kg)' : 'Lastro (kg)',
+            )
           : '') +
-        '<button class="btn" data-a="setSave">Salvar</button><button class="btn danger" data-a="setUndo">Desfazer série</button>';
-    } else if (s.t === 'hab') {
-      var k = s.k,
-        hv = F.habitValues(S, date),
-        cfg = S.settings.habits;
-      var T = {
+        '<button class="button" data-action="saveSet">Salvar</button><button class="button danger" data-action="undoSet">Desfazer série</button>';
+    } else if (current.name === 'habit') {
+      var habitKey = current.key,
+        values = Forja.habitValues(appState, date),
+        goals = appState.settings.habits;
+      var titles = {
         water: [
           'Água',
           'ml',
-          hv.water || 0,
+          values.water || 0,
           [
             ['-250', -250],
             ['+250', 250],
@@ -2880,7 +2915,7 @@
         protein: [
           'Proteína',
           'g',
-          hv.protein || 0,
+          values.protein || 0,
           [
             ['-10', -10],
             ['+10', 10],
@@ -2891,7 +2926,7 @@
         sleep: [
           'Sono',
           'horas',
-          hv.sleep || 0,
+          values.sleep || 0,
           [
             ['-0,5', -0.5],
             ['+0,5', 0.5],
@@ -2901,237 +2936,268 @@
         steps: [
           'Passos',
           'passos',
-          hv.steps || 0,
+          values.steps || 0,
           [
             ['-1.000', -1000],
             ['+1.000', 1000],
             ['+2.500', 2500],
           ],
         ],
-      }[k];
+      }[habitKey];
       var goal = {
-        water: num(cfg.water) + ' L',
-        protein: cfg.protein + ' g',
-        sleep: cfg.sleep + ' h',
-        steps: num(cfg.steps, 0),
-      }[k];
-      h =
-        '<h2 class="h2">' +
-        T[0] +
+        water: formatNumber(goals.water) + ' L',
+        protein: goals.protein + ' g',
+        sleep: goals.sleep + ' h',
+        steps: formatNumber(goals.steps, 0),
+      }[habitKey];
+      html =
+        '<h2 class="heading-2">' +
+        titles[0] +
         '</h2><div class="small">Meta do dia: ' +
         goal +
         '</div>' +
-        field('hv', T[0] + ' (' + T[1] + ')', dec(T[2]), 'inputmode="decimal"') +
-        '<div class="quick">' +
-        T[3]
-          .map(function (q) {
-            return '<button data-a="habAdd" data-k="' + k + '" data-d="' + q[1] + '">' + q[0] + '</button>';
+        field('habit-amount', titles[0] + ' (' + titles[1] + ')', formatDecimal(titles[2]), 'inputmode="decimal"') +
+        '<div class="quick-options">' +
+        titles[3]
+          .map(function (amount) {
+            return (
+              '<button data-action="addHabitAmount" data-key="' +
+              habitKey +
+              '" data-delta="' +
+              amount[1] +
+              '">' +
+              amount[0] +
+              '</button>'
+            );
           })
           .join('') +
-        '</div><button class="btn" data-a="habSave" data-k="' +
-        k +
+        '</div><button class="button" data-action="saveHabit" data-key="' +
+        habitKey +
         '">Salvar</button>';
-    } else if (s.t === 'weight') {
-      var wt =
-          S.weights.filter(function (w) {
-            return w.d === date;
+    } else if (current.name === 'weight') {
+      var recentWeighings =
+          appState.weights.filter(function (entry) {
+            return entry.d === date;
           })[0] || {},
-        lw = S.weights[S.weights.length - 1] || {};
-      h =
-        '<h2 class="h2">Peso • ' +
+        lastWeighing = appState.weights[appState.weights.length - 1] || {};
+      html =
+        '<h2 class="heading-2">Peso • ' +
         dayLabel(date) +
         '</h2><div class="small">Pese em jejum, depois de ir ao banheiro. Olhe a média da semana, não o dia. Gordura e cintura são opcionais.</div>' +
-        '<div class="grid3">' +
-        field('wk', 'Peso (kg)', dec(wt.kg || lw.kg), 'inputmode="decimal" placeholder="' + dec(S.settings.w0) + '"') +
-        field('wb', 'Gordura (%)', dec(wt.bf || ''), 'inputmode="decimal" placeholder="–"') +
-        field('ww', 'Cintura (cm)', dec(wt.waist || ''), 'inputmode="decimal" placeholder="–"') +
-        '</div><div id="wterr" class="small" role="alert" style="color:var(--red-d)" hidden></div><button class="btn" data-a="weightSave">Salvar +' +
-        F.XP.weigh +
+        '<div class="three-columns">' +
+        field(
+          'weigh-weight',
+          'Peso (kg)',
+          formatDecimal(recentWeighings.kg || lastWeighing.kg),
+          'inputmode="decimal" placeholder="' + formatDecimal(appState.settings.w0) + '"',
+        ) +
+        field(
+          'weigh-body-fat',
+          'Gordura (%)',
+          formatDecimal(recentWeighings.bf || ''),
+          'inputmode="decimal" placeholder="–"',
+        ) +
+        field(
+          'weigh-waist',
+          'Cintura (cm)',
+          formatDecimal(recentWeighings.waist || ''),
+          'inputmode="decimal" placeholder="–"',
+        ) +
+        '</div><div id="weight-error" class="small" role="alert" style="color:var(--red-dark)" hidden></div><button class="button" data-action="saveWeight">Salvar +' +
+        Forja.XP.weigh +
         ' XP</button>' +
-        (wt.kg ? '<button class="btn danger" data-a="weightDel">Remover registro</button>' : '');
-    } else if (s.t === 'wk') {
-      var cur2 = F.workoutFor(S, date);
-      function opt(k, lab) {
+        (recentWeighings.kg
+          ? '<button class="button danger" data-action="deleteWeight">Remover registro</button>'
+          : '');
+    } else if (current.name === 'workoutOfDay') {
+      var todayWorkoutKey = Forja.workoutFor(appState, date);
+      function option(key, label) {
         return (
-          '<button class="btn ' +
-          (cur2 === k ? 'yellow' : 'ghost') +
-          '" data-a="setWk" data-k="' +
-          (k || '') +
+          '<button class="button ' +
+          (todayWorkoutKey === key ? 'yellow' : 'ghost') +
+          '" data-action="chooseWorkout" data-key="' +
+          (key || '') +
           '">' +
-          lab +
+          label +
           '</button>'
         );
       }
-      h =
-        '<h2 class="h2">Treino de ' +
+      html =
+        '<h2 class="heading-2">Treino de ' +
         dayLabel(date) +
         '</h2>' +
-        opt('A', 'A • ' + esc(S.plan.A.sub)) +
-        opt('B', 'B • ' + esc(S.plan.B.sub)) +
-        opt('C', 'C • ' + esc(S.plan.C.sub)) +
-        opt('R', 'Corrida') +
-        opt(null, 'Descanso') +
-        (cur2 !== 'R' &&
-        !(S.logs[date] && S.logs[date].run && (S.logs[date].run.done || S.logs[date].run.min || S.logs[date].run.km))
-          ? '<button class="btn ghost" data-a="toggleRun">' +
-            (S.logs[date] && S.logs[date].runOn ? 'Tirar a corrida de hoje' : 'Também registrar corrida hoje') +
+        option('A', 'A • ' + escapeHtml(appState.plan.A.sub)) +
+        option('B', 'B • ' + escapeHtml(appState.plan.B.sub)) +
+        option('C', 'C • ' + escapeHtml(appState.plan.C.sub)) +
+        option('R', 'Corrida') +
+        option(null, 'Descanso') +
+        (todayWorkoutKey !== 'R' &&
+        !(
+          appState.logs[date] &&
+          appState.logs[date].run &&
+          (appState.logs[date].run.done || appState.logs[date].run.min || appState.logs[date].run.km)
+        )
+          ? '<button class="button ghost" data-action="toggleRunForDay">' +
+            (appState.logs[date] && appState.logs[date].runOn
+              ? 'Tirar a corrida de hoje'
+              : 'Também registrar corrida hoje') +
             '</button>'
           : '') +
-        extrasHTML();
-    } else if (s.t === 'dow') {
-      var dw = s.w,
-        k2 = S.settings.schedule[dw];
-      function o2(k, lab) {
+        extrasHtml();
+    } else if (current.name === 'weekday') {
+      var pickedWeekday = current.weekday,
+        scheduledKey = appState.settings.schedule[pickedWeekday];
+      function weekdayOption(key, label) {
         return (
-          '<button class="btn sm ' +
-          (k2 === k ? 'yellow' : 'ghost') +
-          '" style="flex:1" data-a="dowSet" data-w="' +
-          dw +
-          '" data-k="' +
-          (k || '') +
+          '<button class="button small-size ' +
+          (scheduledKey === key ? 'yellow' : 'ghost') +
+          '" style="flex:1" data-action="setWeekdayWorkout" data-weekday="' +
+          pickedWeekday +
+          '" data-key="' +
+          (key || '') +
           '">' +
-          lab +
+          label +
           '</button>'
         );
       }
-      h =
-        '<h2 class="h2">' +
-        DOW[dw] +
+      html =
+        '<h2 class="heading-2">' +
+        WEEKDAY_NAMES[pickedWeekday] +
         '</h2><div class="row" style="flex-wrap:wrap">' +
-        o2('A', 'A') +
-        o2('B', 'B') +
-        o2('C', 'C') +
-        o2('R', 'Corrida') +
-        o2(null, 'Descanso') +
+        weekdayOption('A', 'A') +
+        weekdayOption('B', 'B') +
+        weekdayOption('C', 'C') +
+        weekdayOption('R', 'Corrida') +
+        weekdayOption(null, 'Descanso') +
         '</div>' +
-        dowActs(dw) +
-        '<button class="btn ghost" data-a="closeSheet">Fechar</button>';
-    } else if (s.t === 'ex' || s.t === 'exnew') {
-      var ex =
-        s.t === 'ex'
-          ? F.currentExercise(S, s.id)
+        weekdayActivities(pickedWeekday) +
+        '<button class="button ghost" data-action="closeSheet">Fechar</button>';
+    } else if (current.name === 'exercise' || current.name === 'exerciseNew') {
+      var editedExercise =
+        current.name === 'exercise'
+          ? Forja.currentExercise(appState, current.id)
           : { n: '', o: '', sets: 3, min: 8, max: 12, kind: 'kg', load: 0, g: '', tip: '', q: '' };
-      h =
-        '<h2 class="h2">' +
-        (s.t === 'ex' ? 'Editar exercício' : 'Novo exercício') +
+      html =
+        '<h2 class="heading-2">' +
+        (current.name === 'exercise' ? 'Editar exercício' : 'Novo exercício') +
         '</h2>' +
-        field('en', 'Nome', ex.n, 'maxlength="60"') +
-        '<div class="grid3">' +
-        field('eo', 'Ordem', ex.o, 'maxlength="4" placeholder="2A"') +
-        field('es', 'Séries', ex.sets, 'inputmode="numeric"') +
-        field('eg', 'Superset', ex.g, 'maxlength="2" placeholder="2"') +
-        '</div><div class="grid2">' +
-        field('emi', 'Repetições (mín.)', ex.min, 'inputmode="numeric"') +
-        field('ema', 'Repetições (máx.)', ex.max, 'inputmode="numeric"') +
-        '</div><div class="grid2"><div class="field"><label for="ek">Tipo</label><select id="ek"><option value="kg"' +
-        (ex.kind === 'kg' ? ' selected' : '') +
+        field('exercise-name', 'Nome', editedExercise.n, 'maxlength="60"') +
+        '<div class="three-columns">' +
+        field('exercise-order', 'Ordem', editedExercise.o, 'maxlength="4" placeholder="2A"') +
+        field('exercise-sets', 'Séries', editedExercise.sets, 'inputmode="numeric"') +
+        field('exercise-superset', 'Superset', editedExercise.g, 'maxlength="2" placeholder="2"') +
+        '</div><div class="two-columns">' +
+        field('exercise-min-reps', 'Repetições (mín.)', editedExercise.min, 'inputmode="numeric"') +
+        field('exercise-max-reps', 'Repetições (máx.)', editedExercise.max, 'inputmode="numeric"') +
+        '</div><div class="two-columns"><div class="field"><label for="exercise-kind">Tipo</label><select id="exercise-kind"><option value="kg"' +
+        (editedExercise.kind === 'kg' ? ' selected' : '') +
         '>Com carga</option><option value="corpo"' +
-        (ex.kind === 'corpo' ? ' selected' : '') +
+        (editedExercise.kind === 'corpo' ? ' selected' : '') +
         '>Peso do corpo</option><option value="tempo"' +
-        (ex.kind === 'tempo' ? ' selected' : '') +
+        (editedExercise.kind === 'tempo' ? ' selected' : '') +
         '>Por tempo</option></select></div>' +
-        field('el', 'Carga inicial (kg)', ex.load, 'inputmode="decimal"') +
-        '</div><div class="field"><label for="et">Como fazer</label><textarea id="et">' +
-        esc(ex.tip) +
-        '</textarea></div><button class="btn" data-a="exSave" data-id="' +
-        (s.id || '') +
+        field('exercise-load', 'Carga inicial (kg)', editedExercise.load, 'inputmode="decimal"') +
+        '</div><div class="field"><label for="exercise-tip">Como fazer</label><textarea id="exercise-tip">' +
+        escapeHtml(editedExercise.tip) +
+        '</textarea></div><button class="button" data-action="saveExercise" data-id="' +
+        (current.id || '') +
         '">Salvar</button>' +
-        (s.t === 'ex'
-          ? '<div class="grid2"><button class="btn ghost sm" data-a="exMove" data-id="' +
-            s.id +
-            '" data-d="-1">Subir na lista</button><button class="btn ghost sm" data-a="exMove" data-id="' +
-            s.id +
-            '" data-d="1">Descer na lista</button></div><button class="btn danger" data-a="sheet" data-t="exdel" data-id="' +
-            s.id +
+        (current.name === 'exercise'
+          ? '<div class="two-columns"><button class="button ghost small-size" data-action="moveExercise" data-id="' +
+            current.id +
+            '" data-delta="-1">Subir na lista</button><button class="button ghost small-size" data-action="moveExercise" data-id="' +
+            current.id +
+            '" data-delta="1">Descer na lista</button></div><button class="button danger" data-action="openSheet" data-sheet="exerciseDelete" data-id="' +
+            current.id +
             '">Remover exercício</button>'
           : '');
-    } else if (s.t === 'exdel') {
-      var xe = F.currentExercise(S, s.id);
-      h =
-        '<h2 class="h2">Remover exercício?</h2><p class="small">' +
-        esc(xe ? xe.n : '') +
-        ' sai do treino. As séries que você já registrou continuam guardadas no histórico.</p><button class="btn danger" data-a="exDel" data-id="' +
-        s.id +
-        '">Remover</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
-    } else if (s.t === 'restore') {
-      var pa = lsGet(KEY_PREV_AT);
-      var after = ' Os dados de agora ficam guardados no lugar, então dá para desfazer.';
-      if (S.settings.demo)
-        after =
+    } else if (current.name === 'exerciseDelete') {
+      var found = Forja.currentExercise(appState, current.id);
+      html =
+        '<h2 class="heading-2">Remover exercício?</h2><p class="small">' +
+        escapeHtml(found ? found.n : '') +
+        ' sai do treino. As séries que você já registrou continuam guardadas no histórico.</p><button class="button danger" data-action="confirmDeleteExercise" data-id="' +
+        current.id +
+        '">Remover</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+    } else if (current.name === 'restore') {
+      var previousAt = readStorage(KEY_PREVIOUS_AT);
+      var warning = ' Os dados de agora ficam guardados no lugar, então dá para desfazer.';
+      if (appState.settings.demo)
+        warning =
           ' Os dados de exemplo são descartados.' +
           (hasData(realState())
             ? ' Os seus, de antes do exemplo, ficam guardados no lugar, então dá para desfazer.'
             : '');
-      h =
-        '<h2 class="h2">Restaurar versão anterior?</h2><p class="small">Volta para a cópia guardada automaticamente' +
-        (pa ? ' em ' + shortDate(pa) : '') +
+      html =
+        '<h2 class="heading-2">Restaurar versão anterior?</h2><p class="small">Volta para a cópia guardada automaticamente' +
+        (previousAt ? ' em ' + shortDate(previousAt) : '') +
         '.' +
-        after +
-        '</p><button class="btn" data-a="restoreGo">Restaurar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
-    } else if (s.t === 'importErr') {
-      h =
-        '<h2 class="h2">' +
-        esc(s.title || 'Não foi possível importar') +
+        warning +
+        '</p><button class="button" data-action="confirmRestore">Restaurar</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+    } else if (current.name === 'importError') {
+      html =
+        '<h2 class="heading-2">' +
+        escapeHtml(current.title || 'Não foi possível importar') +
         '</h2><p class="small">' +
-        esc(s.msg) +
-        (s.title ? '' : ' Seus dados atuais não foram alterados.') +
-        '</p><button class="btn ghost" data-a="closeSheet">Fechar</button>';
-    } else if (s.t === 'bkptext') {
-      h =
-        '<h2 class="h2">' +
-        esc(s.title || 'Backup como texto') +
-        '</h2><p class="small">Se o download não funcionar, copie o texto abaixo e cole em um arquivo ou em uma nota.</p><div class="field"><label for="bt">Conteúdo</label><textarea id="bt" readonly rows="6">' +
-        esc(s.text != null ? s.text : JSON.stringify(S)) +
-        '</textarea></div><button class="btn" data-a="copyText">Copiar</button><button class="btn ghost" data-a="closeSheet">Fechar</button>';
-    } else if (s.t === 'wname') {
-      var w = S.plan[planTab];
-      h =
-        '<h2 class="h2">Renomear treino</h2>' +
-        field('wn', 'Nome', w.name) +
-        field('ws', 'Foco', w.sub) +
-        '<button class="btn" data-a="wnameSave">Salvar</button>';
-    } else if (s.t === 'rem') {
-      var it = itemOf(s.id),
-        derived = it.id === 'train' || it.id === 'run';
-      h =
-        '<h2 class="h2">' +
-        esc(it.label) +
-        '</h2><div class="field"><label for="rt">' +
+        escapeHtml(current.message) +
+        (current.title ? '' : ' Seus dados atuais não foram alterados.') +
+        '</p><button class="button ghost" data-action="closeSheet">Fechar</button>';
+    } else if (current.name === 'backupText') {
+      html =
+        '<h2 class="heading-2">' +
+        escapeHtml(current.title || 'Backup como texto') +
+        '</h2><p class="small">Se o download não funcionar, copie o texto abaixo e cole em um arquivo ou em uma nota.</p><div class="field"><label for="backup-text">Conteúdo</label><textarea id="backup-text" readonly rows="6">' +
+        escapeHtml(current.text != null ? current.text : JSON.stringify(appState)) +
+        '</textarea></div><button class="button" data-action="copyText">Copiar</button><button class="button ghost" data-action="closeSheet">Fechar</button>';
+    } else if (current.name === 'workoutName') {
+      var workout = appState.plan[planTab];
+      html =
+        '<h2 class="heading-2">Renomear treino</h2>' +
+        field('workout-name', 'Nome', workout.name) +
+        field('workout-subtitle', 'Foco', workout.sub) +
+        '<button class="button" data-action="saveWorkoutName">Salvar</button>';
+    } else if (current.name === 'reminder') {
+      var reminder = itemOf(current.id),
+        derived = reminder.id === 'train' || reminder.id === 'run';
+      html =
+        '<h2 class="heading-2">' +
+        escapeHtml(reminder.label) +
+        '</h2><div class="field"><label for="reminder-time">' +
         (derived ? 'Horário de início' : 'Horário') +
-        '</label><input id="rt" type="time" value="' +
-        it.time +
+        '</label><input id="reminder-time" type="time" value="' +
+        reminder.time +
         '"></div>' +
         (derived
-          ? '<div class="field"><label for="rl">Avisar antes (min)</label><input id="rl" inputmode="numeric" value="' +
-            (it.lead || 0) +
+          ? '<div class="field"><label for="reminder-lead">Avisar antes (min)</label><input id="reminder-lead" inputmode="numeric" value="' +
+            (reminder.lead || 0) +
             '"></div><div class="small">Os dias vêm do cronograma do Plano.</div>'
-          : '<div class="field"><label>Dias</label><div class="quick">' +
+          : '<div class="field"><label>Dias</label><div class="quick-options">' +
             [1, 2, 3, 4, 5, 6, 0]
-              .map(function (d) {
+              .map(function (weekday) {
                 return (
-                  '<button type="button" data-a="remDay" data-id="' +
-                  it.id +
-                  '" data-d="' +
-                  d +
+                  '<button type="button" data-action="toggleReminderDay" data-id="' +
+                  reminder.id +
+                  '" data-weekday="' +
+                  weekday +
                   '" aria-pressed="' +
-                  (it.days.indexOf(d) >= 0) +
+                  (reminder.days.indexOf(weekday) >= 0) +
                   '" style="' +
-                  (it.days.indexOf(d) >= 0 ? 'background:var(--yellow)' : '') +
+                  (reminder.days.indexOf(weekday) >= 0 ? 'background:var(--yellow)' : '') +
                   '">' +
-                  DOW3[d] +
+                  WEEKDAY_SHORT_NAMES[weekday] +
                   '</button>'
                 );
               })
               .join('') +
             '</div></div>') +
-        '<button class="btn" data-a="remSave" data-id="' +
-        it.id +
+        '<button class="button" data-action="saveReminder" data-id="' +
+        reminder.id +
         '">Salvar</button>';
-    } else if (s.t === 'act') {
-      var a0 = s.id ? F.activityById(S, s.id) : null;
-      h = actForm(
-        a0
-          ? JSON.parse(JSON.stringify(a0))
+    } else if (current.name === 'activity') {
+      var existing = current.id ? Forja.activityById(appState, current.id) : null;
+      html = activityForm(
+        existing
+          ? JSON.parse(JSON.stringify(existing))
           : {
               name: '',
               icon: 'fist',
@@ -3142,146 +3208,163 @@
               xp: 150,
               streak: false,
             },
-        s.id,
+        current.id,
       );
-    } else if (s.t === 'actdel') {
-      var a1 = F.activityById(S, s.id);
-      h =
-        '<h2 class="h2">Remover atividade?</h2><p class="small">' +
-        esc(a1 ? a1.name : '') +
-        ' sai da sua rotina e dos lembretes. O XP já ganho continua valendo e os dias marcados mantêm o nome.</p><button class="btn danger" data-a="actDelGo" data-id="' +
-        s.id +
-        '">Remover</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
-    } else if (s.t === 'hdef') {
-      var hd = s.id
-        ? S.settings.habitDefs.filter(function (x) {
-            return x.id === s.id;
+    } else if (current.name === 'activityDelete') {
+      var editedActivity = Forja.activityById(appState, current.id);
+      html =
+        '<h2 class="heading-2">Remover atividade?</h2><p class="small">' +
+        escapeHtml(editedActivity ? editedActivity.name : '') +
+        ' sai da sua rotina e dos lembretes. O XP já ganho continua valendo e os dias marcados mantêm o nome.</p><button class="button danger" data-action="confirmDeleteActivity" data-id="' +
+        current.id +
+        '">Remover</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+    } else if (current.name === 'habitDefinition') {
+      var editedDefinition = current.id
+        ? appState.settings.habitDefs.filter(function (definition) {
+            return definition.id === current.id;
           })[0]
         : null;
-      h =
-        '<h2 class="h2">' +
-        (hd ? 'Editar hábito' : 'Novo hábito') +
+      html =
+        '<h2 class="heading-2">' +
+        (editedDefinition ? 'Editar hábito' : 'Novo hábito') +
         '</h2>' +
-        field('hn', 'Nome', hd ? hd.name : '', 'maxlength="24" autocomplete="off"') +
+        field(
+          'habit-name',
+          'Nome',
+          editedDefinition ? editedDefinition.name : '',
+          'maxlength="24" autocomplete="off"',
+        ) +
         '<div class="small">Hábito de sim ou não: um toque conclui e vale +' +
-        F.XP.habit +
-        ' XP.</div><div id="hderr" class="small" role="alert" style="color:var(--red-d);min-height:18px"></div><button class="btn" data-a="hdefSave" data-id="' +
-        (s.id || '') +
+        Forja.XP.habit +
+        ' XP.</div><div id="habit-error" class="small" role="alert" style="color:var(--red-dark);min-height:18px"></div><button class="button" data-action="saveHabitDefinition" data-id="' +
+        (current.id || '') +
         '">Salvar</button>' +
-        (hd
-          ? '<button class="btn danger" data-a="sheet" data-t="hdefdel" data-id="' + s.id + '">Apagar hábito</button>'
+        (editedDefinition
+          ? '<button class="button danger" data-action="openSheet" data-sheet="habitDefinitionDelete" data-id="' +
+            current.id +
+            '">Apagar hábito</button>'
           : '') +
-        '<button class="btn ghost" data-a="closeSheet">Cancelar</button>';
-    } else if (s.t === 'hdefdel') {
-      var hd2 = S.settings.habitDefs.filter(function (x) {
-        return x.id === s.id;
+        '<button class="button ghost" data-action="closeSheet">Cancelar</button>';
+    } else if (current.name === 'habitDefinitionDelete') {
+      var removedDefinition = appState.settings.habitDefs.filter(function (definition) {
+        return definition.id === current.id;
       })[0];
-      h =
-        '<h2 class="h2">Apagar hábito?</h2><p class="small">' +
-        esc(hd2 ? hd2.name : '') +
-        ' some de Hoje. O XP dos dias passados continua valendo.</p><button class="btn danger" data-a="hdefDelGo" data-id="' +
-        s.id +
-        '">Apagar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
-    } else if (s.t === 'exhist') {
-      h = exDetail(s.id);
-    } else if (s.t === 'hist') {
-      var dates = F.xpMap(S),
-        ks = Object.keys(dates).sort().reverse();
-      h = '<h2 class="h2">Histórico completo</h2>';
-      if (!ks.length) h += '<div class="empty">Nada registrado ainda.</div>';
-      ks.forEach(function (d) {
-        var b = F.dayBreakdown(S, d),
-          k3 = F.workoutFor(S, d),
+      html =
+        '<h2 class="heading-2">Apagar hábito?</h2><p class="small">' +
+        escapeHtml(removedDefinition ? removedDefinition.name : '') +
+        ' some de Hoje. O XP dos dias passados continua valendo.</p><button class="button danger" data-action="confirmDeleteHabitDefinition" data-id="' +
+        current.id +
+        '">Apagar</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+    } else if (current.name === 'exerciseHistory') {
+      html = exDetail(current.id);
+    } else if (current.name === 'history') {
+      var dates = Forja.xpByDate(appState),
+        sortedDates = Object.keys(dates).sort().reverse();
+      html = '<h2 class="heading-2">Histórico completo</h2>';
+      if (!sortedDates.length) html += '<div class="empty">Nada registrado ainda.</div>';
+      sortedDates.forEach(function (logDate) {
+        var breakdown = Forja.dayBreakdown(appState, logDate),
+          workoutKey = Forja.workoutFor(appState, logDate),
           parts = [];
-        if (b.sets) parts.push(b.sets + ' séries' + (k3 && k3 !== 'R' ? ' (' + k3 + ')' : ''));
-        if (b.run) parts.push('corrida');
-        b.acts.forEach(function (a) {
-          parts.push(esc(a.n));
+        if (breakdown.sets)
+          parts.push(breakdown.sets + ' séries' + (workoutKey && workoutKey !== 'R' ? ' (' + workoutKey + ')' : ''));
+        if (breakdown.run) parts.push('corrida');
+        breakdown.acts.forEach(function (activity) {
+          parts.push(escapeHtml(activity.n));
         });
-        if (b.habits.length) {
-          parts.push(b.habits.length + '/' + b.habitTotal + ' hábitos');
-          S.settings.habitDefs.forEach(function (hd) {
-            if (hd.type === 'bool' && b.habits.indexOf(hd.id) >= 0) parts.push(esc(hd.name));
+        if (breakdown.habits.length) {
+          parts.push(breakdown.habits.length + '/' + breakdown.habitTotal + ' hábitos');
+          appState.settings.habitDefs.forEach(function (definition) {
+            if (definition.type === 'bool' && breakdown.habits.indexOf(definition.id) >= 0)
+              parts.push(escapeHtml(definition.name));
           });
         }
-        if (b.weigh) {
-          var wv = S.weights.filter(function (w) {
-            return w.d === d;
+        if (breakdown.weigh) {
+          var weighings = appState.weights.filter(function (entry) {
+            return entry.d === logDate;
           })[0];
-          parts.push(num(wv.kg) + ' kg');
+          parts.push(formatNumber(weighings.kg) + ' kg');
         }
-        h +=
-          '<button class="hab" style="grid-template-columns:1fr auto" data-a="pickDay" data-d="' +
-          d +
-          '"><div><div class="n">' +
-          dayLabel(d) +
+        html +=
+          '<button class="habit" style="grid-template-columns:1fr auto" data-action="pickDay" data-date="' +
+          logDate +
+          '"><div><div class="habit-name">' +
+          dayLabel(logDate) +
           '</div><div class="small">' +
           (parts.join(' • ') || 'sem registro') +
-          '</div></div><span class="chip y">+' +
-          num(b.total, 0) +
+          '</div></div><span class="chip is-yellow">+' +
+          formatNumber(breakdown.total, 0) +
           ' XP</span></button>';
       });
-      h += '<button class="btn ghost" data-a="closeSheet">Fechar</button>';
-    } else if (s.t === 'how') {
-      var tot = totalNow(),
-        lvl = F.levelInfo(tot).level,
-        nr = F.nextRank(tot),
-        X = F.XP;
-      h =
-        '<h2 class="h2">Como funciona</h2><p class="small">Patente atual: <b>' +
-        F.rankOf(lvl) +
+      html += '<button class="button ghost" data-action="closeSheet">Fechar</button>';
+    } else if (current.name === 'howItWorks') {
+      var total = totalNow(),
+        level = Forja.levelInfo(total).level,
+        next = Forja.nextRank(total),
+        XP_VALUES = Forja.XP;
+      html =
+        '<h2 class="heading-2">Como funciona</h2><p class="small">Patente atual: <b>' +
+        Forja.rankOf(level) +
         '</b> (nível ' +
-        lvl +
+        level +
         ').' +
-        (nr ? ' Próxima: <b>' + nr.name + '</b> no nível ' + nr.level + ', faltam ' + num(nr.xp, 0) + ' XP.' : '') +
+        (next
+          ? ' Próxima: <b>' +
+            next.name +
+            '</b> no nível ' +
+            next.level +
+            ', faltam ' +
+            formatNumber(next.xp, 0) +
+            ' XP.'
+          : '') +
         '</p>' +
-        tblHTML(
+        tableHtml(
           ['Ação', 'XP'],
           [
-            ['Série concluída', X.set],
-            ['Treino completo (bônus)', '+' + X.workout],
-            ['Corrida concluída', X.run],
+            ['Série concluída', XP_VALUES.set],
+            ['Treino completo (bônus)', '+' + XP_VALUES.workout],
+            ['Corrida concluída', XP_VALUES.run],
             ['Atividade', 'o XP de cada uma'],
-            ['Hábito concluído', X.habit],
-            ['Todos os hábitos do dia (2 ou mais ativos)', '+' + X.allHabits],
-            ['Pesagem', X.weigh],
+            ['Hábito concluído', XP_VALUES.habit],
+            ['Todos os hábitos do dia (2 ou mais ativos)', '+' + XP_VALUES.allHabits],
+            ['Pesagem', XP_VALUES.weigh],
           ],
         ) +
-        '<h3 class="h3">Sequência</h3><p class="small">Conta os dias seguidos com XP. Dia de descanso agendado e o dia de hoje ainda vazio não quebram. Perder uma atividade que não conta para a sequência também não.</p><button class="btn ghost" data-a="closeSheet">Fechar</button>';
-    } else if (s.t === 'demo') {
-      h =
-        '<h2 class="h2">Dados de exemplo</h2><p class="small">Isto substitui o que você registrou por 9 semanas de dados fictícios, só para ver o app cheio. Exporte um backup antes se já tem dados seus.</p><button class="btn" data-a="demoGo">Carregar exemplo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
-    } else if (s.t === 'wipe') {
-      h =
-        '<h2 class="h2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes saem deste aparelho. Se houver registros, uma cópia fica em Ajustes, Restaurar versão anterior, até a próxima importação, exclusão ou exemplo.</p><button class="btn danger" data-a="wipeGo">Apagar tudo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
-    } else if (s.t === 'import') {
-      var line = function (x) {
+        '<h3 class="heading-3">Sequência</h3><p class="small">Conta os dias seguidos com XP. Dia de descanso agendado e o dia de hoje ainda vazio não quebram. Perder uma atividade que não conta para a sequência também não.</p><button class="button ghost" data-action="closeSheet">Fechar</button>';
+    } else if (current.name === 'demo') {
+      html =
+        '<h2 class="heading-2">Dados de exemplo</h2><p class="small">Isto substitui o que você registrou por 9 semanas de dados fictícios, só para ver o app cheio. Exporte um backup antes se já tem dados seus.</p><button class="button" data-action="confirmDemo">Carregar exemplo</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+    } else if (current.name === 'wipe') {
+      html =
+        '<h2 class="heading-2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes saem deste aparelho. Se houver registros, uma cópia fica em Ajustes, Restaurar versão anterior, até a próxima importação, exclusão ou exemplo.</p><button class="button danger" data-action="confirmWipe">Apagar tudo</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+    } else if (current.name === 'importConfirm') {
+      var formatLine = function (entry) {
         return (
-          x.days +
-          (x.days === 1 ? ' dia' : ' dias') +
+          entry.days +
+          (entry.days === 1 ? ' dia' : ' dias') +
           ' com registro, ' +
-          x.weights +
-          (x.weights === 1 ? ' pesagem' : ' pesagens') +
-          (x.last ? ', último em ' + shortDate(x.last) + '/' + x.last.slice(0, 4) : '')
+          entry.weights +
+          (entry.weights === 1 ? ' pesagem' : ' pesagens') +
+          (entry.last ? ', último em ' + shortDate(entry.last) + '/' + entry.last.slice(0, 4) : '')
         );
       };
-      h =
-        '<h2 class="h2">Importar backup?</h2><p class="small">O backup substitui o que está neste aparelho.</p><p class="small"><b>Arquivo:</b> ' +
-        line(s.file) +
+      html =
+        '<h2 class="heading-2">Importar backup?</h2><p class="small">O backup substitui o que está neste aparelho.</p><p class="small"><b>Arquivo:</b> ' +
+        formatLine(current.file) +
         '.<br><b>Neste aparelho:</b> ' +
-        line(s.here) +
+        formatLine(current.here) +
         '.</p>' +
-        (F.backupLooksOlder(s.file, s.here)
-          ? '<div class="notebox" role="alert">Atenção: o arquivo parece ter menos registros, ou mais antigos, que este aparelho.</div>'
+        (Forja.backupLooksOlder(current.file, current.here)
+          ? '<div class="note-box" role="alert">Atenção: o arquivo parece ter menos registros, ou mais antigos, que este aparelho.</div>'
           : '') +
-        '<button class="btn" data-a="importGo">Importar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
+        '<button class="button" data-action="confirmImport">Importar</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
     }
-    h = h.replace('<h2 class="h2">', '<h2 class="h2" id="sheet-title">');
+    html = html.replace('<h2 class="heading-2">', '<h2 class="heading-2" id="sheet-title">');
     return (
-      '<div class="scrim" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheethead"><div class="grab"></div><button type="button" class="iconbtn sheetx" data-a="closeSheet" aria-label="Fechar">' +
-      ic('x', 22) +
+      '<div class="scrim" data-action="dismissSheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-header"><div class="sheet-grabber"></div><button type="button" class="icon-button sheet-close" data-action="closeSheet" aria-label="Fechar">' +
+      renderIcon('x', 22) +
       '</button></div>' +
-      h +
+      html +
       '</div></div>'
     );
   }
@@ -3290,288 +3373,310 @@
   var layer = null,
     root = null,
     mini = null;
-  var RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var fx = [],
-    navFx = false,
-    prevBars = {},
-    prevCnt = {},
-    seenTotal = null,
-    seenLevel = null,
+  var prefersReducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var effects = [],
+    navigationEffect = false,
+    previousBars = {},
+    previousCounters = {},
     closing = false;
 
   /* ---- foco: render recria o DOM, então guardamos e devolvemos o foco ---- */
-  var FOCUS_ATTRS = ['a', 'id', 'i', 'k', 'v', 'd', 't', 'm', 'w', 'for', 'f'];
-  function selFor(el) {
-    if (!el || !el.dataset || !el.dataset.a) return el && el.id ? '#' + el.id : null;
+  var FOCUS_ATTRIBUTES = [
+    'action',
+    'id',
+    'index',
+    'icon',
+    'key',
+    'view',
+    'value',
+    'delta',
+    'date',
+    'sheet',
+    'mode',
+    'month',
+    'weekday',
+    'targetInput',
+    'field',
+  ];
+  function toKebabCase(name) {
+    return name.replace(/[A-Z]/g, function (letter) {
+      return '-' + letter.toLowerCase();
+    });
+  }
+  function selectorFor(element) {
+    if (!element || !element.dataset || !element.dataset.action) return element && element.id ? '#' + element.id : null;
     return (
-      '[data-a="' +
-      el.dataset.a +
+      '[data-action="' +
+      element.dataset.action +
       '"]' +
-      FOCUS_ATTRS.slice(1)
-        .filter(function (a) {
-          return el.dataset[a] !== undefined;
+      FOCUS_ATTRIBUTES.slice(1)
+        .filter(function (attribute) {
+          return element.dataset[attribute] !== undefined;
         })
-        .map(function (a) {
-          return '[data-' + a + '="' + el.dataset[a] + '"]';
+        .map(function (attribute) {
+          return '[data-' + toKebabCase(attribute) + '="' + element.dataset[attribute] + '"]';
         })
         .join('')
     );
   }
   function captureFocus() {
-    var el = document.activeElement;
-    if (!el || el === document.body || !(root.contains(el) || layer.contains(el) || (mini && mini.contains(el))))
+    var element = document.activeElement;
+    if (
+      !element ||
+      element === document.body ||
+      !(root.contains(element) || layer.contains(element) || (mini && mini.contains(element)))
+    )
       return null;
-    return selFor(el);
+    return selectorFor(element);
   }
-  function restoreFocus(sel) {
-    if (!sel) return false;
-    var el = null;
+  function restoreFocus(selector) {
+    if (!selector) return false;
+    var element = null;
     try {
-      el = $(sel, layer) || $(sel, root) || $(sel);
-    } catch (e) {}
-    if (el && el !== document.activeElement) {
+      element = queryElement(selector, layer) || queryElement(selector, root) || queryElement(selector);
+    } catch (error) {}
+    if (element && element !== document.activeElement) {
       try {
-        el.focus({ preventScroll: true });
-      } catch (e) {}
+        element.focus({ preventScroll: true });
+      } catch (error) {}
     }
-    return !!el;
+    return !!element;
   }
   function restoreOpener() {
-    if (!openerSel) return;
-    var sel = openerSel;
-    openerSel = null;
-    restoreFocus(sel);
+    if (!openerSelector) return;
+    var selector = openerSelector;
+    openerSelector = null;
+    restoreFocus(selector);
   }
   function render() {
-    if (view !== 'hoje') bkpShow = null;
-    var y = window.scrollY,
-      fsel = captureFocus(),
-      hadSheet = !!$('.sheet', layer);
-    prevBars = {};
-    $$('[data-bk]', root).forEach(function (el) {
-      prevBars[view + '|' + date + '|' + el.dataset.bk] = el.style.width;
+    if (view !== 'hoje') backupShown = null;
+    var scrollTop = window.scrollY,
+      focusSelector = captureFocus(),
+      hadSheet = !!queryElement('.sheet', layer);
+    previousBars = {};
+    queryAllElements('[data-bar-key]', root).forEach(function (element) {
+      previousBars[view + '|' + date + '|' + element.dataset.barKey] = element.style.width;
     });
-    root.className = (navFx ? 'nav ' : '') + 'nohero';
+    root.className = (navigationEffect ? 'is-navigating ' : '') + 'below-compact-header';
     root.innerHTML =
       (view === 'hoje'
-        ? viewHoje()
+        ? viewToday()
         : view === 'progresso'
-          ? viewProgresso()
+          ? viewProgress()
           : view === 'plano'
-            ? viewPlano()
-            : viewAjustes()) + tabbar();
-    layer.innerHTML = sheet ? sheetHTML() : '';
-    window.scrollTo(0, y);
+            ? viewPlan()
+            : viewSettings()) + renderTabBar();
+    layer.innerHTML = sheet ? sheetHtml() : '';
+    window.scrollTo(0, scrollTop);
     afterRender();
-    lockBg(!!sheet || !!$('.levelup'));
-    var sh = $('.sheet', layer);
-    if (sh) {
-      sh.setAttribute('tabindex', '-1');
-      if (hadSheet) sh.style.animation = 'none'; // redesenhar o sheet aberto não repete a entrada
+    lockBg(!!sheet || !!queryElement('.level-up'));
+    var sheetElement = queryElement('.sheet', layer);
+    if (sheetElement) {
+      sheetElement.setAttribute('tabindex', '-1');
+      if (hadSheet) sheetElement.style.animation = 'none'; // redesenhar o sheet aberto não repete a entrada
       if (!hadSheet) {
-        var f1 = sheet && (sheet.t === 'act' || sheet.t === 'hdef') ? $('#an, #hn', sh) : null;
-        if (f1) f1.focus({ preventScroll: true });
-        else if (!(sheet && (sheet.t === 'hab' || sheet.t === 'weight'))) sh.focus({ preventScroll: true });
-      } else restoreFocus(fsel);
+        var firstField =
+          sheet && (sheet.name === 'activity' || sheet.name === 'habitDefinition')
+            ? queryElement('#activity-name, #habit-name', sheetElement)
+            : null;
+        if (firstField) firstField.focus({ preventScroll: true });
+        else if (!(sheet && (sheet.name === 'habit' || sheet.name === 'weight')))
+          sheetElement.focus({ preventScroll: true });
+      } else restoreFocus(focusSelector);
     } else if (hadSheet) restoreOpener();
-    else restoreFocus(fsel);
+    else restoreFocus(focusSelector);
   }
   function afterRender() {
-    var tn = totalNow(),
-      lv = F.levelInfo(tn).level;
-    if (seenTotal !== null && tn > seenTotal) fx.push({ sel: '.hero .burst', cls: 'pulse' });
-    if (seenLevel !== null && lv !== seenLevel) fx.push({ sel: '.hero .lvl', cls: 'bump' });
-    seenTotal = tn;
-    seenLevel = lv;
-    if (!RM) {
-      $$('[data-bk]', root).forEach(function (el) {
-        var old = prevBars[view + '|' + date + '|' + el.dataset.bk],
-          nw = el.style.width;
-        if (old !== undefined && old !== nw) {
-          el.style.transition = 'none';
-          el.style.width = old;
-          void el.offsetWidth;
-          el.style.transition = 'width .7s cubic-bezier(.2,.8,.2,1)';
-          el.style.width = nw;
+    if (!prefersReducedMotion) {
+      queryAllElements('[data-bar-key]', root).forEach(function (element) {
+        var previous = previousBars[view + '|' + date + '|' + element.dataset.barKey],
+          next = element.style.width;
+        if (previous !== undefined && previous !== next) {
+          element.style.transition = 'none';
+          element.style.width = previous;
+          void element.offsetWidth;
+          element.style.transition = 'width .7s cubic-bezier(.2,.8,.2,1)';
+          element.style.width = next;
         }
       });
-      $$('[data-cnt]', root).forEach(function (el) {
-        var key = el.dataset.cnt,
-          nv = +el.dataset.v,
-          ov = prevCnt[key];
-        prevCnt[key] = nv;
-        if (ov !== undefined && nv > ov) {
-          var t0 = performance.now(),
-            dur = 700;
-          (function step(t) {
-            var p = Math.min(1, (t - t0) / dur),
-              e = 1 - Math.pow(1 - p, 3);
-            el.textContent = num(Math.round(ov + (nv - ov) * e), 0);
-            if (p < 1 && el.isConnected) requestAnimationFrame(step);
-            else if (el.isConnected) el.textContent = num(nv, 0);
-          })(t0);
+      queryAllElements('[data-counter]', root).forEach(function (element) {
+        var key = element.dataset.counter,
+          target = +element.dataset.value,
+          previous = previousCounters[key];
+        previousCounters[key] = target;
+        if (previous !== undefined && target > previous) {
+          var startTime = performance.now(),
+            duration = 700;
+          (function step(timestamp) {
+            var progress = Math.min(1, (timestamp - startTime) / duration),
+              eased = 1 - Math.pow(1 - progress, 3);
+            element.textContent = formatNumber(Math.round(previous + (target - previous) * eased), 0);
+            if (progress < 1 && element.isConnected) requestAnimationFrame(step);
+            else if (element.isConnected) element.textContent = formatNumber(target, 0);
+          })(startTime);
         }
       });
-      fx.forEach(function (f) {
-        $$(f.sel, root).forEach(function (el) {
-          el.classList.remove(f.cls);
-          void el.offsetWidth;
-          el.classList.add(f.cls);
-          el.addEventListener('animationend', function h(ev) {
-            if (ev.target !== el) return;
-            el.classList.remove(f.cls);
-            el.removeEventListener('animationend', h);
+      effects.forEach(function (effect) {
+        queryAllElements(effect.selector, root).forEach(function (element) {
+          element.classList.remove(effect.className);
+          void element.offsetWidth;
+          element.classList.add(effect.className);
+          element.addEventListener('animationend', function handleEnd(event) {
+            if (event.target !== element) return;
+            element.classList.remove(effect.className);
+            element.removeEventListener('animationend', handleEnd);
           });
         });
       });
     }
-    fx = [];
-    navFx = false;
+    effects = [];
+    navigationEffect = false;
     updateMini();
     onScroll();
   }
   function updateMini() {
     if (!mini) return;
-    var map = F.xpMap(S),
-      tot = 0;
-    Object.keys(map).forEach(function (d) {
-      tot += map[d];
+    var xpMap = Forja.xpByDate(appState),
+      total = 0;
+    Object.keys(xpMap).forEach(function (date) {
+      total += xpMap[date];
     });
-    heroInfo = { L: F.levelInfo(tot), st: F.streak(S, today(), map) };
-    var L = heroInfo.L;
-    $('.mlv', mini).textContent = 'NV ' + L.level + ' • ' + F.rankOf(L.level);
-    $('.mxp', mini).textContent = num(L.cur, 0) + ' / ' + num(L.need, 0);
-    $('.mbar i', mini).style.width = Math.max(0, Math.min(100, L.pct * 100)).toFixed(1) + '%';
-    $('.mst b', mini).textContent = heroInfo.st;
-    $('.mini-in', mini).setAttribute(
+    var info = Forja.levelInfo(total),
+      streakDays = Forja.streak(appState, today(), xpMap);
+    queryElement('.compact-header-level', mini).textContent = 'NV ' + info.level + ' • ' + Forja.rankOf(info.level);
+    queryElement('.compact-header-xp', mini).textContent =
+      formatNumber(info.cur, 0) + ' / ' + formatNumber(info.need, 0);
+    queryElement('.compact-header-bar i', mini).style.width =
+      Math.max(0, Math.min(100, info.pct * 100)).toFixed(1) + '%';
+    queryElement('.compact-header-streak b', mini).textContent = streakDays;
+    queryElement('.compact-header-content', mini).setAttribute(
       'aria-label',
       'Nível ' +
-        L.level +
+        info.level +
         ', ' +
-        F.rankOf(L.level) +
+        Forja.rankOf(info.level) +
         ', ' +
-        num(L.cur, 0) +
+        formatNumber(info.cur, 0) +
         ' de ' +
-        num(L.need, 0) +
+        formatNumber(info.need, 0) +
         ' XP, sequência de ' +
-        heroInfo.st +
-        (heroInfo.st === 1 ? ' dia' : ' dias') +
+        streakDays +
+        (streakDays === 1 ? ' dia' : ' dias') +
         '. Como funciona',
     );
   }
   function onScroll() {
-    var h = $('.hero', root);
-    if (mini) mini.classList.add('show');
+    if (mini) mini.classList.add('is-visible');
   }
-  function confetti(n) {
-    if (RM) return;
-    var cols = ['#d03a20', '#f8d96a', '#1f7f8e', '#3f8f4f', '#6f5bd0'],
-      box = document.createElement('div');
-    box.className = 'confetti';
-    for (var i = 0; i < n; i++) {
-      var q = document.createElement('i'),
-        a = Math.random() * Math.PI * 2,
-        dist = 90 + Math.random() * 140;
-      q.style.setProperty('--dx', (Math.cos(a) * dist).toFixed(0) + 'px');
-      q.style.setProperty('--dy', (Math.sin(a) * dist - 50).toFixed(0) + 'px');
-      q.style.setProperty('--r', Math.round(Math.random() * 540 - 270) + 'deg');
-      q.style.background = cols[i % cols.length];
-      q.style.animationDelay = (Math.random() * 0.08).toFixed(2) + 's';
-      box.appendChild(q);
+  function confetti(count) {
+    if (prefersReducedMotion) return;
+    var colors = ['#d03a20', '#f8d96a', '#1f7f8e', '#3f8f4f', '#6f5bd0'],
+      container = document.createElement('div');
+    container.className = 'confetti';
+    for (var index = 0; index < count; index++) {
+      var piece = document.createElement('i'),
+        angle = Math.random() * Math.PI * 2,
+        distance = 90 + Math.random() * 140;
+      piece.style.setProperty('--offset-x', (Math.cos(angle) * distance).toFixed(0) + 'px');
+      piece.style.setProperty('--offset-y', (Math.sin(angle) * distance - 50).toFixed(0) + 'px');
+      piece.style.setProperty('--rotation', Math.round(Math.random() * 540 - 270) + 'deg');
+      piece.style.background = colors[index % colors.length];
+      piece.style.animationDelay = (Math.random() * 0.08).toFixed(2) + 's';
+      container.appendChild(piece);
     }
-    document.body.appendChild(box);
+    document.body.appendChild(container);
     setTimeout(function () {
-      box.remove();
+      container.remove();
     }, 1400);
   }
-  function announce(txt) {
-    var lv = $('#live');
-    if (lv) {
-      lv.textContent = '';
+  function announce(text) {
+    var liveRegion = queryElement('#live-region');
+    if (liveRegion) {
+      liveRegion.textContent = '';
       setTimeout(function () {
-        lv.textContent = txt;
+        liveRegion.textContent = text;
       }, 30);
     }
   }
-  function popText(txt) {
-    announce(txt);
-    var p = document.createElement('div');
-    p.className = 'pop';
-    p.setAttribute('aria-hidden', 'true');
-    p.textContent = txt;
-    document.body.appendChild(p);
+  function popText(text) {
+    announce(text);
+    var element = document.createElement('div');
+    element.className = 'pop';
+    element.setAttribute('aria-hidden', 'true');
+    element.textContent = text;
+    document.body.appendChild(element);
     setTimeout(function () {
-      p.remove();
+      element.remove();
     }, 1000);
   }
-  function levelUp(l) {
-    var o = document.createElement('div');
-    o.className = 'levelup';
-    o.innerHTML =
-      '<div class="box" role="alertdialog" aria-label="Novo nível"><div class="cap" style="color:var(--ink)">SUBIU DE NÍVEL</div><div class="big">NÍVEL ' +
-      l +
-      '</div><div class="h3" style="margin:8px 0 16px">' +
-      F.rankOf(l) +
-      '</div><button class="btn" data-a="lvlClose">Continuar</button></div>';
-    document.body.appendChild(o);
+  function showLevelUp(level) {
+    var overlay = document.createElement('div');
+    overlay.className = 'level-up';
+    overlay.innerHTML =
+      '<div class="level-up-box" role="alertdialog" aria-label="Novo nível"><div class="caption" style="color:var(--ink)">SUBIU DE NÍVEL</div><div class="level-up-title">NÍVEL ' +
+      level +
+      '</div><div class="heading-3" style="margin:8px 0 16px">' +
+      Forja.rankOf(level) +
+      '</div><button class="button" data-action="closeLevelUp">Continuar</button></div>';
+    document.body.appendChild(overlay);
     confetti(30);
-    announce('Subiu de nível. Nível ' + l + ', ' + F.rankOf(l) + '.');
-    lvSel = captureFocus();
+    announce('Subiu de nível. Nível ' + level + ', ' + Forja.rankOf(level) + '.');
+    levelUpOpenerSelector = captureFocus();
     lockBg(true);
-    var b = $('button', o);
-    if (b) b.focus();
+    var button = queryElement('button', overlay);
+    if (button) button.focus();
   }
   function lockBg(on) {
-    ['app', 'mini'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      if (on) el.setAttribute('inert', '');
-      else el.removeAttribute('inert');
+    ['app', 'compact-header'].forEach(function (id) {
+      var element = document.getElementById(id);
+      if (!element) return;
+      if (on) element.setAttribute('inert', '');
+      else element.removeAttribute('inert');
     });
   }
-  function closeLevelUp(el) {
-    var o = el.closest('.levelup');
-    if (o) o.remove();
+  function closeLevelUp(button) {
+    var overlay = button.closest('.level-up');
+    if (overlay) overlay.remove();
     if (!sheet) lockBg(false);
-    var sel = lvSel;
-    lvSel = null;
-    restoreFocus(sel);
+    var selector = levelUpOpenerSelector;
+    levelUpOpenerSelector = null;
+    restoreFocus(selector);
   }
   /* Dias passados guardam o retrato das metas da época; hoje e o futuro sempre usam as metas atuais. */
-  function stampDate(d) {
-    var l = S.logs[d];
-    if (!l) return;
-    if (d < today()) F.stampDay(S, d);
-    else delete l.snap;
+  function stampDate(isoDate) {
+    var log = appState.logs[isoDate];
+    if (!log) return;
+    if (isoDate < today()) Forja.stampDay(appState, isoDate);
+    else delete log.snap;
   }
   /* aplica uma mudança, salva, anima XP e nível */
-  function commit(fn, opts) {
-    var before = totalNow(),
-      lb = F.levelInfo(before).level,
-      b0 = F.dayBreakdown(S, date),
-      c0 = b0.complete,
-      a0 = b0.allHabits;
-    fn();
+  function commit(change, options) {
+    var totalBefore = totalNow(),
+      levelBefore = Forja.levelInfo(totalBefore).level,
+      breakdownBefore = Forja.dayBreakdown(appState, date),
+      completeBefore = breakdownBefore.complete,
+      allHabitsBefore = breakdownBefore.allHabits;
+    change();
     stampDate(date);
     save();
-    var after = totalNow(),
-      la = F.levelInfo(after).level,
-      b1 = F.dayBreakdown(S, date);
+    var totalAfter = totalNow(),
+      levelAfter = Forja.levelInfo(totalAfter).level,
+      breakdownAfter = Forja.dayBreakdown(appState, date);
     render();
-    if (!(opts && opts.quiet)) {
-      if ((!c0 && b1.complete) || (!a0 && b1.allHabits)) confetti(20);
-      if (after > before) popText('+' + num(after - before, 0) + ' XP');
-      if (la > lb)
+    if (!(options && options.quiet)) {
+      if ((!completeBefore && breakdownAfter.complete) || (!allHabitsBefore && breakdownAfter.allHabits)) confetti(20);
+      if (totalAfter > totalBefore) popText('+' + formatNumber(totalAfter - totalBefore, 0) + ' XP');
+      if (levelAfter > levelBefore)
         setTimeout(function () {
-          levelUp(la);
+          showLevelUp(levelAfter);
         }, 350);
     }
   }
   function closeSheet() {
-    var sc = $('.scrim', layer);
-    if (sc && !RM && !closing) {
+    var scrim = queryElement('.scrim', layer);
+    if (scrim && !prefersReducedMotion && !closing) {
       closing = true;
-      sc.classList.add('out');
+      scrim.classList.add('is-leaving');
       setTimeout(function () {
         closing = false;
         sheet = null;
@@ -3586,500 +3691,514 @@
   }
   /* Virada de dia com o app aberto: se o usuário via "hoje", acompanha; se foi para outro dia de propósito, mantém. */
   function checkDay() {
-    var t = today();
-    if (t === lastToday) return;
+    var currentToday = today();
+    if (currentToday === lastToday) return;
     if (sheet) {
       pendingRoll = true;
       return;
     }
-    var was = date === lastToday;
-    lastToday = t;
+    var wasToday = date === lastToday;
+    lastToday = currentToday;
     pendingRoll = false;
-    F.freeze(S, t);
+    Forja.freezePastDays(appState, currentToday);
     save();
-    if (was) date = t;
-    bkpShow = null;
-    navFx = false;
+    if (wasToday) date = currentToday;
+    backupShown = null;
+    navigationEffect = false;
     render();
   }
 
   /* ---------- ações ---------- */
-  document.addEventListener('change', function (ev) {
-    var t = ev.target;
-    if (!t || t.id !== 'at' || !t.value || !layer || !layer.contains(t)) return;
-    var sw2 = layer.querySelector('[data-f="remind"]');
+  document.addEventListener('change', function (event) {
+    var target = event.target;
+    if (!target || target.id !== 'activity-time' || !target.value || !layer || !layer.contains(target)) return;
+    var remindSwitch = layer.querySelector('[data-field="remind"]');
     if (
-      sw2 &&
-      !sw2.classList.contains('on') &&
-      !sw2.dataset.touched &&
-      !layer.querySelector('[data-a="actSave"]').dataset.id
+      remindSwitch &&
+      !remindSwitch.classList.contains('is-active') &&
+      !remindSwitch.dataset.touched &&
+      !layer.querySelector('[data-action="saveActivity"]').dataset.id
     ) {
-      sw2.classList.add('on');
-      sw2.setAttribute('aria-checked', 'true');
+      remindSwitch.classList.add('is-active');
+      remindSwitch.setAttribute('aria-checked', 'true');
     }
   });
-  var A = {
-    nav: function (el) {
-      if (view !== el.dataset.v) navFx = true;
-      view = el.dataset.v;
-      bkpShow = null;
+  var actions = {
+    nav: function (element) {
+      if (view !== element.dataset.view) navigationEffect = true;
+      view = element.dataset.view;
+      backupShown = null;
       sheet = null;
       window.scrollTo(0, 0);
       render();
     },
-    day: function (el) {
-      var d = F.addDays(date, +el.dataset.d);
-      if (d > today()) return;
-      date = d;
-      navFx = true;
+    changeDay: function (element) {
+      var targetDate = Forja.addDays(date, +element.dataset.delta);
+      if (targetDate > today()) return;
+      date = targetDate;
+      navigationEffect = true;
       render();
     },
     goHabits: function () {
       // rola até o cartão, deixando o título abaixo do cabeçalho fixo
-      var c = $('#habitos');
-      if (!c) return;
+      var card = queryElement('#day-habits');
+      if (!card) return;
       window.scrollTo({
-        top: c.getBoundingClientRect().top + window.scrollY - ((mini && mini.offsetHeight) || 44) - 8,
-        behavior: RM ? 'auto' : 'smooth',
+        top: card.getBoundingClientRect().top + window.scrollY - ((mini && mini.offsetHeight) || 44) - 8,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
       });
     },
     goToday: function () {
       date = today();
-      navFx = true;
+      navigationEffect = true;
       render();
     },
-    pickDay: function (el) {
-      if (el.dataset.d > today()) return;
-      date = el.dataset.d;
+    pickDay: function (element) {
+      if (element.dataset.date > today()) return;
+      date = element.dataset.date;
       view = 'hoje';
-      navFx = true;
+      navigationEffect = true;
       sheet = null;
       window.scrollTo(0, 0);
       render();
     },
-    toggleEx: function (el) {
-      var k = date + el.dataset.id;
-      openOv[k] = !openOv[k];
-      if (openOv[k]) fx = [{ sel: '.ex[data-id="' + el.dataset.id + '"]', cls: 'opening' }];
+    toggleExercise: function (element) {
+      var key = date + element.dataset.id;
+      openOverrides[key] = !openOverrides[key];
+      if (openOverrides[key])
+        effects = [{ selector: '.exercise[data-id="' + element.dataset.id + '"]', className: 'is-opening' }];
       render();
     },
-    set: function (el) {
-      var id = el.dataset.id,
-        i = +el.dataset.i,
-        e = F.currentExercise(S, id),
-        x = F.exerciseToday(S, e, date);
-      if (x.sets[i]) {
-        sheet = { t: 'set', id: id, i: i };
+    toggleSet: function (element) {
+      var id = element.dataset.id,
+        index = +element.dataset.index,
+        exercise = Forja.currentExercise(appState, id),
+        today = Forja.exerciseToday(appState, exercise, date);
+      if (today.sets[index]) {
+        sheet = { name: 'series', id: id, index: index };
         render();
         return;
       }
-      fx = [{ sel: '.set[data-id="' + id + '"][data-i="' + i + '"]', cls: 'stamp' }];
+      effects = [{ selector: '.set[data-id="' + id + '"][data-index="' + index + '"]', className: 'stamp' }];
       commit(function () {
-        var l = logFor(date);
-        l.sets = l.sets || {};
-        var arr = l.sets[id] || [];
-        while (arr.length < e.sets) arr.push(null);
-        arr[i] = { r: x.targets[i], l: e.kind === 'tempo' ? 0 : x.load };
-        l.sets[id] = arr;
-        var xx = F.exerciseToday(S, e, date);
-        if (xx.done === e.sets) {
-          var key = F.workoutFor(S, date),
-            nxt = null;
-          if (S.plan[key])
-            S.plan[key].ex.forEach(function (o) {
-              if (nxt === null && F.exerciseToday(S, o, date).done < o.sets) nxt = o.id;
+        var log = logFor(date);
+        log.sets = log.sets || {};
+        var sets = log.sets[id] || [];
+        while (sets.length < exercise.sets) sets.push(null);
+        sets[index] = { r: today.targets[index], l: exercise.kind === 'tempo' ? 0 : today.load };
+        log.sets[id] = sets;
+        var updated = Forja.exerciseToday(appState, exercise, date);
+        if (updated.done === exercise.sets) {
+          var workoutKey = Forja.workoutFor(appState, date),
+            nextId = null;
+          if (appState.plan[workoutKey])
+            appState.plan[workoutKey].ex.forEach(function (other) {
+              if (nextId === null && Forja.exerciseToday(appState, other, date).done < other.sets) nextId = other.id;
             });
-          openOv[date + id] = false;
-          var ne = nxt && F.currentExercise(S, nxt);
-          if (ne && !(e.g && ne.g === e.g && openOv[date + nxt] === false)) openOv[date + nxt] = true;
+          openOverrides[date + id] = false;
+          var nextExercise = nextId && Forja.currentExercise(appState, nextId);
+          if (nextExercise && !(exercise.g && nextExercise.g === exercise.g && openOverrides[date + nextId] === false))
+            openOverrides[date + nextId] = true;
         }
       });
     },
-    setSave: function () {
-      var s = sheet,
-        e = F.currentExercise(S, s.id),
-        r = readNum('sr', false),
-        l = e.kind === 'tempo' ? 0 : readNum('sl', false);
-      if (!(r > 0)) return;
+    saveSet: function () {
+      var current = sheet,
+        exercise = Forja.currentExercise(appState, current.id),
+        reps = readNumber('set-reps', false),
+        load = exercise.kind === 'tempo' ? 0 : readNumber('set-load', false);
+      if (!(reps > 0)) return;
       sheet = null;
       commit(
         function () {
-          var lg = logFor(date);
-          lg.sets = lg.sets || {};
-          var arr = lg.sets[s.id] || [];
-          while (arr.length < e.sets) arr.push(null);
-          arr[s.i] = { r: r, l: isNaN(l) ? 0 : l };
-          lg.sets[s.id] = arr;
+          var log = logFor(date);
+          log.sets = log.sets || {};
+          var sets = log.sets[current.id] || [];
+          while (sets.length < exercise.sets) sets.push(null);
+          sets[current.index] = { r: reps, l: isNaN(load) ? 0 : load };
+          log.sets[current.id] = sets;
         },
         { quiet: true },
       );
     },
-    setUndo: function () {
-      var s = sheet;
+    undoSet: function () {
+      var current = sheet;
       sheet = null;
       commit(function () {
-        var lg = logFor(date);
-        if (lg.sets && lg.sets[s.id]) lg.sets[s.id][s.i] = null;
+        var log = logFor(date);
+        if (log.sets && log.sets[current.id]) log.sets[current.id][current.index] = null;
       });
     },
-    load: function (el) {
-      var id = el.dataset.id,
-        e = F.currentExercise(S, id),
-        x = F.exerciseToday(S, e, date),
-        nl = Math.max(0, Math.round((x.load + +el.dataset.d) * 10) / 10);
+    changeLoad: function (element) {
+      var id = element.dataset.id,
+        exercise = Forja.currentExercise(appState, id),
+        today = Forja.exerciseToday(appState, exercise, date),
+        newLoad = Math.max(0, Math.round((today.load + +element.dataset.delta) * 10) / 10);
       commit(
         function () {
-          var l = logFor(date);
-          l.loads = l.loads || {};
-          l.loads[id] = nl;
+          var log = logFor(date);
+          log.loads = log.loads || {};
+          log.loads[id] = newLoad;
           /* séries já feitas hoje com a carga antiga acompanham a nova (as editadas à mão ficam como estão) */
-          if (e.kind !== 'tempo' && l.sets && l.sets[id])
-            l.sets[id].forEach(function (st) {
-              if (st && (st.l || 0) === x.load) st.l = nl;
+          if (exercise.kind !== 'tempo' && log.sets && log.sets[id])
+            log.sets[id].forEach(function (set) {
+              if (set && (set.l || 0) === today.load) set.l = newLoad;
             });
         },
         { quiet: true },
       );
     },
-    applySug: function (el) {
-      var id = el.dataset.id,
-        e = F.currentExercise(S, id),
-        x = F.exerciseToday(S, e, date);
+    applySuggestion: function (element) {
+      var id = element.dataset.id,
+        exercise = Forja.currentExercise(appState, id),
+        today = Forja.exerciseToday(appState, exercise, date);
       commit(
         function () {
-          var l = logFor(date);
-          l.loads = l.loads || {};
-          l.loads[id] = x.suggestion.load;
+          var log = logFor(date);
+          log.loads = log.loads || {};
+          log.loads[id] = today.suggestion.load;
         },
         { quiet: true },
       );
     },
-    runDone: function () {
-      fx = [{ sel: '[data-a="runDone"]', cls: 'stamp' }];
+    completeRun: function () {
+      effects = [{ selector: '[data-action="completeRun"]', className: 'stamp' }];
       commit(function () {
-        var l = logFor(date);
-        l.run = l.run || {};
-        l.run.done = !l.run.done;
+        var log = logFor(date);
+        log.run = log.run || {};
+        log.run.done = !log.run.done;
       });
     },
-    habDone: function (el) {
-      var k = el.dataset.k,
-        c = S.settings.habits,
-        tgt = { water: c.water * 1000, protein: c.protein, sleep: c.sleep, steps: c.steps }[k];
-      fx = [
-        { sel: '.hdone[data-k="' + k + '"]', cls: 'stamp' },
-        { sel: '.hrow[data-k="' + k + '"]', cls: 'flash' },
+    completeHabit: function (element) {
+      var key = element.dataset.key,
+        goals = appState.settings.habits,
+        targets = { water: goals.water * 1000, protein: goals.protein, sleep: goals.sleep, steps: goals.steps }[key];
+      effects = [
+        { selector: '.habit-done[data-key="' + key + '"]', className: 'stamp' },
+        { selector: '.habit-row[data-key="' + key + '"]', className: 'flash' },
       ];
       commit(function () {
-        var l = logFor(date);
-        l.h = l.h || {};
-        l.hp = l.hp || {};
-        if (k === 'ice' || /^h_/.test(k)) {
-          l.h[k] = !l.h[k];
+        var log = logFor(date);
+        log.h = log.h || {};
+        log.hp = log.hp || {};
+        if (key === 'ice' || /^h_/.test(key)) {
+          log.h[key] = !log.h[key];
           return;
         }
-        if (F.habitDone(S, date, k)) {
-          l.h[k] = l.hp[k] != null ? l.hp[k] : 0;
-          delete l.hp[k];
+        if (Forja.habitDone(appState, date, key)) {
+          log.h[key] = log.hp[key] != null ? log.hp[key] : 0;
+          delete log.hp[key];
         } else {
-          l.hp[k] = l.h[k] || 0;
-          l.h[k] = tgt;
+          log.hp[key] = log.h[key] || 0;
+          log.h[key] = targets;
         }
       });
     },
-    actDone: function (el) {
-      var id = el.dataset.k,
-        a = F.activityById(S, id);
-      fx = [
-        { sel: '.hdone[data-k="' + id + '"]', cls: 'stamp' },
-        { sel: '.hrow[data-k="' + id + '"]', cls: 'flash' },
+    completeActivity: function (element) {
+      var id = element.dataset.key,
+        activity = Forja.activityById(appState, id);
+      effects = [
+        { selector: '.habit-done[data-key="' + id + '"]', className: 'stamp' },
+        { selector: '.habit-row[data-key="' + id + '"]', className: 'flash' },
       ];
       commit(function () {
-        var l = logFor(date);
-        l.acts = l.acts || {};
-        if (l.acts[id] && l.acts[id].done) delete l.acts[id];
-        else if (a) l.acts[id] = { done: true, xp: a.xp, n: a.name };
+        var log = logFor(date);
+        log.acts = log.acts || {};
+        if (log.acts[id] && log.acts[id].done) delete log.acts[id];
+        else if (activity) log.acts[id] = { done: true, xp: activity.xp, n: activity.name };
       });
     },
-    addExtra: function (el) {
+    addExtraActivity: function (element) {
       sheet = null;
       commit(
         function () {
-          var l = logFor(date);
-          l.actOn = l.actOn || [];
-          if (l.actOn.indexOf(el.dataset.id) < 0) l.actOn.push(el.dataset.id);
+          var log = logFor(date);
+          log.actOn = log.actOn || [];
+          if (log.actOn.indexOf(element.dataset.id) < 0) log.actOn.push(element.dataset.id);
         },
         { quiet: true },
       );
     },
-    delExtra: function (el) {
+    removeExtraActivity: function (element) {
       sheet = null;
       commit(
         function () {
-          var l = logFor(date);
-          l.actOn = (l.actOn || []).filter(function (x) {
-            return x !== el.dataset.id;
+          var log = logFor(date);
+          log.actOn = (log.actOn || []).filter(function (other) {
+            return other !== element.dataset.id;
           });
-          if (!l.actOn.length) delete l.actOn;
+          if (!log.actOn.length) delete log.actOn;
         },
         { quiet: true },
       );
     },
-    sheet: function (el) {
-      openerSel = selFor(el);
-      sheet = { t: el.dataset.t, k: el.dataset.k, id: el.dataset.id, w: el.dataset.w ? +el.dataset.w : undefined };
+    openSheet: function (element) {
+      openerSelector = selectorFor(element);
+      sheet = {
+        name: element.dataset.sheet,
+        key: element.dataset.key,
+        id: element.dataset.id,
+        weekday: element.dataset.weekday ? +element.dataset.weekday : undefined,
+      };
       render();
-      var f = $('.sheet input');
-      if (f && (sheet.t === 'hab' || sheet.t === 'weight')) {
+      var field = queryElement('.sheet input');
+      if (field && (sheet.name === 'habit' || sheet.name === 'weight')) {
         try {
-          f.focus({ preventScroll: true });
-          f.select();
-        } catch (e) {}
+          field.focus({ preventScroll: true });
+          field.select();
+        } catch (error) {}
       }
     },
-    scrim: function (el, ev) {
-      if (ev.target === el) closeSheet();
+    dismissSheet: function (element, event) {
+      if (event.target === element) closeSheet();
     },
     closeSheet: closeSheet,
-    nudge: function (el) {
-      var inp = $('#' + el.dataset.for);
-      if (!inp) return;
-      var v = F.parseNum(inp.value, false) || 0;
-      v = Math.max(0, Math.round((v + +el.dataset.d) * 100) / 100);
-      inp.value = dec(v);
+    stepInputValue: function (element) {
+      var input = queryElement('#' + element.dataset.targetInput);
+      if (!input) return;
+      var value = Forja.parseNumber(input.value, false) || 0;
+      value = Math.max(0, Math.round((value + +element.dataset.delta) * 100) / 100);
+      input.value = formatDecimal(value);
     },
-    habAdd: function (el) {
+    addHabitAmount: function (element) {
       // soma e salva na hora; o sheet continua aberto
-      var k = el.dataset.k,
-        v = Math.max(0, Math.round(((readNum('hv', k !== 'sleep') || 0) + +el.dataset.d) * 100) / 100);
+      var key = element.dataset.key,
+        amount = Math.max(
+          0,
+          Math.round(((readNumber('habit-amount', key !== 'sleep') || 0) + +element.dataset.delta) * 100) / 100,
+        );
       commit(function () {
-        setHabit(k, v);
+        setHabit(key, amount);
       });
-      announce('Total: ' + num(v) + ' ' + { water: 'ml', protein: 'g', sleep: 'horas', steps: 'passos' }[k]);
+      announce(
+        'Total: ' + formatNumber(amount) + ' ' + { water: 'ml', protein: 'g', sleep: 'horas', steps: 'passos' }[key],
+      );
     },
-    habSave: function (el) {
-      var k = el.dataset.k,
-        v = readNum('hv', k !== 'sleep');
-      if (isNaN(v)) v = 0;
+    saveHabit: function (element) {
+      var key = element.dataset.key,
+        amount = readNumber('habit-amount', key !== 'sleep');
+      if (isNaN(amount)) amount = 0;
       sheet = null;
       commit(function () {
-        setHabit(k, v);
+        setHabit(key, amount);
       });
     },
-    weightSave: function () {
-      var kg = readNum('wk', false),
-        bf = readNum('wb', false),
-        wa = readNum('ww', false);
-      var bad = [
-        ['wk', 'kg', kg, 'Peso', true],
-        ['wb', 'bf', bf, 'Gordura', false],
-        ['ww', 'waist', wa, 'Cintura', false],
-      ].filter(function (c) {
-        return (c[4] || $('#' + c[0]).value.trim()) && !F.inRange(c[1], c[2]);
+    saveWeight: function () {
+      var kg = readNumber('weigh-weight', false),
+        bf = readNumber('weigh-body-fat', false),
+        waist = readNumber('weigh-waist', false);
+      var invalid = [
+        ['weigh-weight', 'kg', kg, 'Peso', true],
+        ['weigh-body-fat', 'bf', bf, 'Gordura', false],
+        ['weigh-waist', 'waist', waist, 'Cintura', false],
+      ].filter(function (check) {
+        return (check[4] || queryElement('#' + check[0]).value.trim()) && !Forja.inRange(check[1], check[2]);
       })[0];
-      if (bad) {
-        var err = $('#wterr', layer),
-          r = F.RANGE[bad[1]];
-        err.textContent = bad[3] + ': digite um número de ' + num(r[0]) + ' a ' + num(r[1]) + '.';
-        err.hidden = false;
-        $('#' + bad[0]).focus();
+      if (invalid) {
+        var errorBox = queryElement('#weight-error', layer),
+          limits = Forja.RANGE[invalid[1]];
+        errorBox.textContent =
+          invalid[3] + ': digite um número de ' + formatNumber(limits[0]) + ' a ' + formatNumber(limits[1]) + '.';
+        errorBox.hidden = false;
+        queryElement('#' + invalid[0]).focus();
         return;
       }
       sheet = null;
       commit(function () {
-        S.weights = S.weights.filter(function (w) {
-          return w.d !== date;
+        appState.weights = appState.weights.filter(function (entry) {
+          return entry.d !== date;
         });
-        var o = { d: date, kg: Math.round(kg * 10) / 10 };
-        if (!isNaN(bf)) o.bf = bf;
-        if (!isNaN(wa)) o.waist = wa;
-        S.weights.push(o);
-        S.weights.sort(function (a, b) {
-          return a.d < b.d ? -1 : 1;
+        var weighing = { d: date, kg: Math.round(kg * 10) / 10 };
+        if (!isNaN(bf)) weighing.bf = bf;
+        if (!isNaN(waist)) weighing.waist = waist;
+        appState.weights.push(weighing);
+        appState.weights.sort(function (first, second) {
+          return first.d < second.d ? -1 : 1;
         });
       });
     },
-    weightDel: function () {
+    deleteWeight: function () {
       sheet = null;
       commit(function () {
-        S.weights = S.weights.filter(function (w) {
-          return w.d !== date;
+        appState.weights = appState.weights.filter(function (entry) {
+          return entry.d !== date;
         });
       });
     },
-    setWk: function (el) {
-      var k = el.dataset.k || null;
+    chooseWorkout: function (element) {
+      var key = element.dataset.key || null;
       sheet = null;
       commit(function () {
-        logFor(date).wk = k;
+        logFor(date).wk = key;
       });
     },
-    toggleRun: function () {
+    toggleRunForDay: function () {
       sheet = null;
       commit(
         function () {
-          var l = logFor(date);
-          if (l.runOn) delete l.runOn;
-          else l.runOn = true;
+          var log = logFor(date);
+          if (log.runOn) delete log.runOn;
+          else log.runOn = true;
         },
         { quiet: true },
       );
     },
-    ptab2: function (el) {
-      progTab = el.dataset.k;
+    selectProgressTab: function (element) {
+      progressTab = element.dataset.key;
       render();
     },
-    pper: function (el) {
-      progPer = el.dataset.k;
+    selectProgressPeriod: function (element) {
+      progressPeriod = element.dataset.key;
       render();
     },
-    bser: function (el) {
-      bodySer = el.dataset.k;
+    selectBodySeries: function (element) {
+      bodySeries = element.dataset.key;
       render();
     },
-    heatMonth: function () {
-      progMode = 'mes';
+    showMonthCalendar: function () {
+      progressMode = 'mes';
       render();
-      var c = $('#xpdia');
-      if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' });
+      var card = queryElement('#xp-by-day');
+      if (card && card.scrollIntoView)
+        card.scrollIntoView({ block: 'start', behavior: prefersReducedMotion ? 'auto' : 'smooth' });
     },
-    pmode: function (el) {
-      progMode = el.dataset.m;
-      render();
-    },
-    month: function (el) {
-      progMonth = el.dataset.m;
+    selectProgressMode: function (element) {
+      progressMode = element.dataset.mode;
       render();
     },
-    ptab: function (el) {
-      planTab = el.dataset.k;
+    changeMonth: function (element) {
+      progressMonth = element.dataset.month;
       render();
     },
-    dowSet: function (el) {
-      var w = el.dataset.w,
-        k = el.dataset.k || null;
-      F.editSchedule(S, today(), function () {
-        S.settings.schedule[w] = k;
+    selectPlanTab: function (element) {
+      planTab = element.dataset.key;
+      render();
+    },
+    setWeekdayWorkout: function (element) {
+      var weekday = element.dataset.weekday,
+        key = element.dataset.key || null;
+      Forja.editSchedule(appState, today(), function () {
+        appState.settings.schedule[weekday] = key;
       });
       save();
       render();
     },
-    dowAct: function (el) {
-      var w = +el.dataset.w,
-        a = F.activityById(S, el.dataset.id);
-      if (!a) return;
-      F.editSchedule(S, today(), function () {
-        var i = a.days.indexOf(w);
-        if (i >= 0) a.days.splice(i, 1);
-        else a.days.push(w);
-        a.days.sort(function (x, y) {
-          return x - y;
+    toggleWeekdayActivity: function (element) {
+      var weekday = +element.dataset.weekday,
+        activity = Forja.activityById(appState, element.dataset.id);
+      if (!activity) return;
+      Forja.editSchedule(appState, today(), function () {
+        var index = activity.days.indexOf(weekday);
+        if (index >= 0) activity.days.splice(index, 1);
+        else activity.days.push(weekday);
+        activity.days.sort(function (first, second) {
+          return first - second;
         });
       });
       save();
       render();
     },
-    actNew: function () {
-      if (S.settings.activities.length >= F.LIMITS.acts) {
+    newActivity: function () {
+      if (appState.settings.activities.length >= Forja.LIMITS.acts) {
         sheet = {
-          t: 'importErr',
+          name: 'importError',
           title: 'Limite de atividades',
-          msg: 'Você pode ter até ' + F.LIMITS.acts + ' atividades. Remova ou pause uma para criar outra.',
+          message: 'Você pode ter até ' + Forja.LIMITS.acts + ' atividades. Remova ou pause uma para criar outra.',
         };
-        openerSel = '[data-a="actNew"]';
+        openerSelector = '[data-action="newActivity"]';
         render();
         return;
       }
-      openerSel = '[data-a="actNew"]';
-      sheet = { t: 'act' };
+      openerSelector = '[data-action="newActivity"]';
+      sheet = { name: 'activity' };
       render();
     },
-    actPause: function (el) {
-      var a = F.activityById(S, el.dataset.id);
-      if (!a) return;
-      F.editSchedule(S, today(), function () {
-        a.on = !a.on;
+    toggleActivity: function (element) {
+      var activity = Forja.activityById(appState, element.dataset.id);
+      if (!activity) return;
+      Forja.editSchedule(appState, today(), function () {
+        activity.on = !activity.on;
       });
       save();
       render();
     },
-    actIcon: function (el) {
-      $$('[data-a="actIcon"]', layer).forEach(function (b) {
-        var on = b === el;
-        b.setAttribute('aria-checked', on);
-        b.style.background = on ? 'var(--yellow)' : '';
+    chooseActivityIcon: function (element) {
+      queryAllElements('[data-action="chooseActivityIcon"]', layer).forEach(function (button) {
+        var on = button === element;
+        button.setAttribute('aria-checked', on);
+        button.style.background = on ? 'var(--yellow)' : '';
       });
     },
-    actDay: function (el) {
-      var on = el.getAttribute('aria-pressed') !== 'true';
-      el.setAttribute('aria-pressed', on);
-      el.style.background = on ? 'var(--yellow)' : '';
+    toggleActivityDay: function (element) {
+      var on = element.getAttribute('aria-pressed') !== 'true';
+      element.setAttribute('aria-pressed', on);
+      element.style.background = on ? 'var(--yellow)' : '';
     },
-    actFlag: function (el) {
-      el.dataset.touched = '1';
-      var on = !el.classList.contains('on');
-      el.classList.toggle('on', on);
-      el.setAttribute('aria-checked', on);
+    toggleActivityFlag: function (element) {
+      element.dataset.touched = '1';
+      var on = !element.classList.contains('is-active');
+      element.classList.toggle('is-active', on);
+      element.setAttribute('aria-checked', on);
     },
-    actSave: function (el) {
-      var id = el.dataset.id,
-        err = $('#acterr', layer),
-        name = ($('#an').value || '').trim();
-      function fail(m) {
-        if (err) err.textContent = m;
-        announce(m);
-        var f = $('#an');
-        if (f && !name) f.focus();
+    saveActivity: function (element) {
+      var id = element.dataset.id,
+        errorBox = queryElement('#activity-error', layer),
+        name = (queryElement('#activity-name').value || '').trim();
+      function showError(message) {
+        if (errorBox) errorBox.textContent = message;
+        announce(message);
+        var nameField = queryElement('#activity-name');
+        if (nameField && !name) nameField.focus();
       }
-      if (!name) return fail('Digite um nome para a atividade.');
-      var ib = $('[data-a="actIcon"][aria-checked="true"]', layer),
-        icon = ib ? ib.dataset.i : 'check';
-      var days = $$('[data-a="actDay"][aria-pressed="true"]', layer)
-        .map(function (b) {
-          return +b.dataset.d;
+      if (!name) return showError('Digite um nome para a atividade.');
+      var selectedIcon = queryElement('[data-action="chooseActivityIcon"][aria-checked="true"]', layer),
+        icon = selectedIcon ? selectedIcon.dataset.icon : 'check';
+      var days = queryAllElements('[data-action="toggleActivityDay"][aria-pressed="true"]', layer)
+        .map(function (button) {
+          return +button.dataset.weekday;
         })
-        .sort(function (x, y) {
-          return x - y;
+        .sort(function (first, second) {
+          return first - second;
         });
-      var time = $('#at').value || null,
-        end = $('#ae').value || null;
-      var lead = Math.round(F.parseNum($('#al').value, true)),
-        xp = Math.round(F.parseNum($('#ax').value, true));
+      var time = queryElement('#activity-time').value || null,
+        end = queryElement('#activity-end').value || null;
+      var lead = Math.round(Forja.parseNumber(queryElement('#activity-lead').value, true)),
+        xp = Math.round(Forja.parseNumber(queryElement('#activity-xp').value, true));
       if (isNaN(lead)) lead = 0;
       if (isNaN(xp)) xp = 0;
       lead = Math.max(0, Math.min(180, lead));
       xp = Math.max(0, Math.min(1000, xp));
-      var rem = $('[data-f="remind"]', layer).classList.contains('on'),
-        streak = $('[data-f="streak"]', layer).classList.contains('on');
-      if (rem && !time) {
-        var tf = $('#at');
-        if (tf) tf.focus();
-        return fail('Para receber aviso, preencha o horário de início (ou desligue o aviso).');
+      var remind = queryElement('[data-field="remind"]', layer).classList.contains('is-active'),
+        streak = queryElement('[data-field="streak"]', layer).classList.contains('is-active');
+      if (remind && !time) {
+        var timeField = queryElement('#activity-time');
+        if (timeField) timeField.focus();
+        return showError('Para receber aviso, preencha o horário de início (ou desligue o aviso).');
       }
-      var o = {
+      var values = {
         name: name.slice(0, 24),
         icon: icon,
         days: days,
         time: time,
         end: end,
-        remind: { on: rem, lead: lead },
+        remind: { on: remind, lead: lead },
         xp: xp,
         streak: streak,
         on: true,
       };
-      F.editSchedule(S, today(), function () {
+      Forja.editSchedule(appState, today(), function () {
         if (id) {
-          var a = F.activityById(S, id);
-          if (a) {
-            o.on = a.on;
-            o.id = a.id;
-            Object.keys(o).forEach(function (k) {
-              a[k] = o[k];
+          var activity = Forja.activityById(appState, id);
+          if (activity) {
+            values.on = activity.on;
+            values.id = activity.id;
+            Object.keys(values).forEach(function (key) {
+              activity[key] = values[key];
             });
           }
         } else {
-          o.id = 'a' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-          S.settings.activities.push(o);
+          values.id = 'a' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+          appState.settings.activities.push(values);
         }
       });
       sheet = null;
@@ -4087,70 +4206,70 @@
       announce('Atividade salva.');
       render();
     },
-    actDelGo: function (el) {
-      F.editSchedule(S, today(), function () {
-        S.settings.activities = S.settings.activities.filter(function (a) {
-          return a.id !== el.dataset.id;
+    confirmDeleteActivity: function (element) {
+      Forja.editSchedule(appState, today(), function () {
+        appState.settings.activities = appState.settings.activities.filter(function (activity) {
+          return activity.id !== element.dataset.id;
         });
       });
       sheet = null;
-      openerSel = null;
+      openerSelector = null;
       save();
       announce('Atividade removida.');
       render();
     },
-    hdefOn: function (el) {
-      var hd = S.settings.habitDefs.filter(function (x) {
-        return x.id === el.dataset.id;
+    toggleHabitDefinition: function (element) {
+      var definition = appState.settings.habitDefs.filter(function (other) {
+        return other.id === element.dataset.id;
       })[0];
-      if (!hd) return;
-      if (!hd.on && F.habitKeys(S).length >= F.LIMITS.habits) {
+      if (!definition) return;
+      if (!definition.on && Forja.habitKeys(appState).length >= Forja.LIMITS.habits) {
         sheet = {
-          t: 'importErr',
+          name: 'importError',
           title: 'Limite de hábitos',
-          msg: 'Você pode ter até ' + F.LIMITS.habits + ' hábitos ligados.',
+          message: 'Você pode ter até ' + Forja.LIMITS.habits + ' hábitos ligados.',
         };
         render();
         return;
       }
       commit(
         function () {
-          hd.on = !hd.on;
+          definition.on = !definition.on;
         },
         { quiet: true },
       );
     },
-    hdefNew: function () {
-      if (F.habitKeys(S).length >= F.LIMITS.habits) {
+    newHabitDefinition: function () {
+      if (Forja.habitKeys(appState).length >= Forja.LIMITS.habits) {
         sheet = {
-          t: 'importErr',
+          name: 'importError',
           title: 'Limite de hábitos',
-          msg: 'Você pode ter até ' + F.LIMITS.habits + ' hábitos ligados.',
+          message: 'Você pode ter até ' + Forja.LIMITS.habits + ' hábitos ligados.',
         };
-        openerSel = '[data-a="hdefNew"]';
+        openerSelector = '[data-action="newHabitDefinition"]';
         render();
         return;
       }
-      openerSel = '[data-a="hdefNew"]';
-      sheet = { t: 'hdef' };
+      openerSelector = '[data-action="newHabitDefinition"]';
+      sheet = { name: 'habitDefinition' };
       render();
     },
-    hdefSave: function (el) {
-      var name = ($('#hn').value || '').trim().slice(0, 24),
-        err = $('#hderr', layer);
+    saveHabitDefinition: function (element) {
+      var name = (queryElement('#habit-name').value || '').trim().slice(0, 24),
+        errorBox = queryElement('#habit-error', layer);
       if (!name) {
-        if (err) err.textContent = 'Digite um nome para o hábito.';
+        if (errorBox) errorBox.textContent = 'Digite um nome para o hábito.';
         announce('Digite um nome para o hábito.');
         return;
       }
-      var id = el.dataset.id;
+      var id = element.dataset.id;
       if (id) {
-        var hd = S.settings.habitDefs.filter(function (x) {
-          return x.id === id;
+        var definition = appState.settings.habitDefs.filter(function (other) {
+          return other.id === id;
         })[0];
-        if (hd) hd.name = name;
+        if (definition) definition.name = name;
       } else
-        S.settings.habitDefs.push({
+        appState.settings.habitDefs.push({
           id: 'h_' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36),
           name: name,
           type: 'bool',
@@ -4160,297 +4279,300 @@
       save();
       render();
     },
-    hdefDelGo: function (el) {
-      var id = el.dataset.id;
-      S.settings.habitDefs = S.settings.habitDefs.filter(function (x) {
-        return x.id !== id;
+    confirmDeleteHabitDefinition: function (element) {
+      var id = element.dataset.id;
+      appState.settings.habitDefs = appState.settings.habitDefs.filter(function (other) {
+        return other.id !== id;
       });
-      Object.keys(S.logs).forEach(function (d) {
-        if (S.logs[d].h && d >= today()) delete S.logs[d].h[id];
+      Object.keys(appState.logs).forEach(function (logDate) {
+        if (appState.logs[logDate].h && logDate >= today()) delete appState.logs[logDate].h[id];
       });
       sheet = null;
-      openerSel = null;
+      openerSelector = null;
       save();
       render();
     },
-    exSave: function (el) {
-      var name = ($('#en').value || '').trim();
+    saveExercise: function (element) {
+      var name = (queryElement('#exercise-name').value || '').trim();
       if (!name) return;
-      var o = {
+      var values = {
         n: name,
-        o: ($('#eo').value || '').trim(),
-        sets: Math.max(1, Math.min(10, parseInt($('#es').value, 10) || 3)),
-        g: ($('#eg').value || '').trim(),
-        min: Math.max(1, parseInt($('#emi').value, 10) || 8),
-        max: Math.max(1, parseInt($('#ema').value, 10) || 12),
-        kind: $('#ek').value,
-        load: Math.max(0, readNum('el', false) || 0),
-        tip: $('#et').value || '',
+        o: (queryElement('#exercise-order').value || '').trim(),
+        sets: Math.max(1, Math.min(10, parseInt(queryElement('#exercise-sets').value, 10) || 3)),
+        g: (queryElement('#exercise-superset').value || '').trim(),
+        min: Math.max(1, parseInt(queryElement('#exercise-min-reps').value, 10) || 8),
+        max: Math.max(1, parseInt(queryElement('#exercise-max-reps').value, 10) || 12),
+        kind: queryElement('#exercise-kind').value,
+        load: Math.max(0, readNumber('exercise-load', false) || 0),
+        tip: queryElement('#exercise-tip').value || '',
       };
-      if (o.max < o.min) o.max = o.min;
-      var w = S.plan[planTab],
-        id = el.dataset.id;
+      if (values.max < values.min) values.max = values.min;
+      var workout = appState.plan[planTab],
+        id = element.dataset.id;
       if (id) {
-        var e = F.currentExercise(S, id);
-        Object.assign(e, o, { q: e.n === name ? e.q : '' });
+        var exercise = Forja.currentExercise(appState, id);
+        Object.assign(exercise, values, { q: exercise.n === name ? exercise.q : '' });
       } else {
-        o.id = 'x' + Date.now().toString(36);
-        o.step = 2.5;
-        o.q = '';
-        if (!o.o) o.o = String(w.ex.length + 1);
-        w.ex.push(o);
+        values.id = 'x' + Date.now().toString(36);
+        values.step = 2.5;
+        values.q = '';
+        if (!values.o) values.o = String(workout.ex.length + 1);
+        workout.ex.push(values);
       }
       sheet = null;
       save();
       render();
     },
-    exMove: function (el) {
-      var w = S.plan[planTab],
-        i = w.ex.findIndex(function (e) {
-          return e.id === el.dataset.id;
+    moveExercise: function (element) {
+      var workout = appState.plan[planTab],
+        index = workout.ex.findIndex(function (exercise) {
+          return exercise.id === element.dataset.id;
         }),
-        j = i + +el.dataset.d;
-      if (j < 0 || j >= w.ex.length) return;
-      var t = w.ex[i];
-      w.ex[i] = w.ex[j];
-      w.ex[j] = t;
+        target = index + +element.dataset.delta;
+      if (target < 0 || target >= workout.ex.length) return;
+      var moved = workout.ex[index];
+      workout.ex[index] = workout.ex[target];
+      workout.ex[target] = moved;
       save();
       render();
     },
-    exDel: function (el) {
-      var w = S.plan[planTab];
-      var gone = w.ex.filter(function (e) {
-        return e.id === el.dataset.id;
+    confirmDeleteExercise: function (element) {
+      var workout = appState.plan[planTab];
+      var gone = workout.ex.filter(function (exercise) {
+        return exercise.id === element.dataset.id;
       })[0];
-      if (gone) F.archiveExercise(S, gone);
-      w.ex = w.ex.filter(function (e) {
-        return e.id !== el.dataset.id;
+      if (gone) Forja.archiveExercise(appState, gone);
+      workout.ex = workout.ex.filter(function (exercise) {
+        return exercise.id !== element.dataset.id;
       });
       sheet = null;
       save();
       render();
     },
-    wnameSave: function () {
-      var w = S.plan[planTab];
-      w.name = ($('#wn').value || '').trim() || w.name;
-      w.sub = ($('#ws').value || '').trim() || w.sub;
+    saveWorkoutName: function () {
+      var workout = appState.plan[planTab];
+      workout.name = (queryElement('#workout-name').value || '').trim() || workout.name;
+      workout.sub = (queryElement('#workout-subtitle').value || '').trim() || workout.sub;
       sheet = null;
       save();
       render();
     },
-    remOn: function (el) {
-      var it = S.settings.notif.items.filter(function (r) {
-        return r.id === el.dataset.id;
+    toggleReminder: function (element) {
+      var reminder = appState.settings.notif.items.filter(function (other) {
+        return other.id === element.dataset.id;
       })[0];
-      it.on = !it.on;
+      reminder.on = !reminder.on;
       save();
       render();
-      if (it.on && perm !== 'granted') askPerm();
+      if (reminder.on && notificationPermission !== 'granted') askPermission();
     },
-    remDay: function (el) {
-      var it = S.settings.notif.items.filter(function (r) {
-          return r.id === el.dataset.id;
+    toggleReminderDay: function (element) {
+      var reminder = appState.settings.notif.items.filter(function (other) {
+          return other.id === element.dataset.id;
         })[0],
-        d = +el.dataset.d,
-        i = it.days.indexOf(d);
-      if (i >= 0) it.days.splice(i, 1);
-      else it.days.push(d);
+        weekday = +element.dataset.weekday,
+        index = reminder.days.indexOf(weekday);
+      if (index >= 0) reminder.days.splice(index, 1);
+      else reminder.days.push(weekday);
       save();
       render();
     },
-    remSave: function (el) {
-      var it = itemOf(el.dataset.id),
-        t = $('#rt').value,
-        rl = $('#rl');
-      if (/^\d\d:\d\d$/.test(t)) it.time = t;
-      if (rl) {
-        var lv = Math.round(F.parseNum(rl.value, true));
-        it.lead = isNaN(lv) ? 0 : Math.max(0, Math.min(180, lv));
+    saveReminder: function (element) {
+      var reminder = itemOf(element.dataset.id),
+        time = queryElement('#reminder-time').value,
+        leadInput = queryElement('#reminder-lead');
+      if (/^\d\d:\d\d$/.test(time)) reminder.time = time;
+      if (leadInput) {
+        var lead = Math.round(Forja.parseNumber(leadInput.value, true));
+        reminder.lead = isNaN(lead) ? 0 : Math.max(0, Math.min(180, lead));
       }
       sheet = null;
       save();
       render();
     },
-    notifMain: function () {
-      var n = S.settings.notif;
-      if (perm === 'unsupported') return;
-      if (perm !== 'granted') {
-        askPerm(true);
+    toggleNotifications: function () {
+      var notifications = appState.settings.notif;
+      if (notificationPermission === 'unsupported') return;
+      if (notificationPermission !== 'granted') {
+        askPermission(true);
         return;
       }
-      n.on = !n.on;
+      notifications.on = !notifications.on;
       save();
       render();
     },
-    testNotif: function () {
-      if (perm !== 'granted') {
-        askPerm(false, true);
+    testNotification: function () {
+      if (notificationPermission !== 'granted') {
+        askPermission(false, true);
         return;
       }
       fire('Forja', 'Lembrete de teste: tudo certo por aqui.', 'test');
     },
-    export: function () {
+    exportBackup: function () {
       flushSave();
-      var text = JSON.stringify(S, null, 1);
+      var text = JSON.stringify(appState, null, 1);
       if (download('forja-backup-' + today() + '.json', text, 'application/json')) {
-        if (!S.settings.demo) lsSet(KEY_BKP, today());
-        bkpShow = null;
+        if (!appState.settings.demo) writeStorage(KEY_LAST_BACKUP, today());
+        backupShown = null;
         announce('Backup exportado.');
         render();
       } else {
-        sheet = { t: 'bkptext', title: 'Backup como texto', text: text };
+        sheet = { name: 'backupText', title: 'Backup como texto', text: text };
         render();
       }
     },
-    bkpSnooze: function () {
-      lsSet(KEY_SNOOZE, today());
-      bkpShow = null;
+    snoozeBackupNotice: function () {
+      writeStorage(KEY_BACKUP_SNOOZE, today());
+      backupShown = null;
       announce('Aviso de backup adiado por 7 dias.');
       render();
     },
-    exportIcs: function () {
-      var txt = icsText();
-      if (!txt) {
+    exportCalendar: function () {
+      var calendarText = icsText();
+      if (!calendarText) {
         popText('Ligue um lembrete');
         return;
       }
       announce('Arquivo de lembretes gerado.');
-      if (!download('forja-lembretes.ics', txt, 'text/calendar')) {
-        sheet = { t: 'bkptext', title: 'Lembretes (.ics)', text: txt };
+      if (!download('forja-lembretes.ics', calendarText, 'text/calendar')) {
+        sheet = { name: 'backupText', title: 'Lembretes (.ics)', text: calendarText };
         render();
       }
     },
     copyText: function () {
-      var ta = $('#bt');
-      if (!ta) return;
-      ta.focus();
-      ta.select();
-      var done = function (ok) {
+      var textArea = queryElement('#backup-text');
+      if (!textArea) return;
+      textArea.focus();
+      textArea.select();
+      var finish = function (ok) {
         popText(ok ? 'Copiado' : 'Copie à mão');
       };
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(ta.value).then(
+          navigator.clipboard.writeText(textArea.value).then(
             function () {
-              done(true);
+              finish(true);
             },
             function () {
               var ok = false;
               try {
                 ok = document.execCommand('copy');
-              } catch (e) {}
-              done(ok);
+              } catch (error) {}
+              finish(ok);
             },
           );
           return;
         }
-        done(document.execCommand('copy'));
-      } catch (e) {
-        done(false);
+        finish(document.execCommand('copy'));
+      } catch (error) {
+        finish(false);
       }
     },
-    corruptDl: function () {
-      var raw = lsGet(KEY_CORRUPT);
-      if (raw == null) return;
-      if (!download('forja-dados-ilegiveis-' + today() + '.txt', raw, 'text/plain')) {
-        sheet = { t: 'bkptext', title: 'Cópia dos dados ilegíveis', text: raw };
+    downloadCorruptData: function () {
+      var rawText = readStorage(KEY_CORRUPT);
+      if (rawText == null) return;
+      if (!download('forja-dados-ilegiveis-' + today() + '.txt', rawText, 'text/plain')) {
+        sheet = { name: 'backupText', title: 'Cópia dos dados ilegíveis', text: rawText };
         render();
       }
     },
-    importPick: function () {
-      var f = $('#imp');
-      if (f) f.click();
+    pickImportFile: function () {
+      var input = queryElement('#import-file');
+      if (input) input.click();
     },
-    importGo: function () {
-      var ns;
+    confirmImport: function () {
+      var migrated;
       try {
-        ns = F.migrate(pendingImport, today());
-        F.xpMap(ns);
-        F.weightSeries(ns);
-        F.streak(ns, today());
-        F.levelInfo(F.totalXP(ns));
-        ns.plan.A.ex.forEach(function (e) {
-          F.exerciseToday(ns, e, today());
+        migrated = Forja.migrate(pendingImport, today());
+        Forja.xpByDate(migrated);
+        Forja.weightSeries(migrated);
+        Forja.streak(migrated, today());
+        Forja.levelInfo(Forja.totalXP(migrated));
+        migrated.plan.A.ex.forEach(function (exercise) {
+          Forja.exerciseToday(migrated, exercise, today());
         });
-      } catch (e) {
+      } catch (error) {
         pendingImport = null;
-        sheet = { t: 'importErr', msg: 'O arquivo tem dados que o app não consegue ler.' };
+        sheet = { name: 'importError', message: 'O arquivo tem dados que o app não consegue ler.' };
         render();
         return;
       }
       if (!snapshotPrev()) {
-        sheet = { t: 'importErr', msg: 'Não há espaço para guardar uma cópia de segurança antes de importar.' };
+        sheet = {
+          name: 'importError',
+          message: 'Não há espaço para guardar uma cópia de segurança antes de importar.',
+        };
         render();
         return;
       }
       pendingImport = null;
-      leaveDemo(ns);
+      leaveDemo(migrated);
       announce('Backup importado.');
     },
-    restoreGo: function () {
-      var raw = lsGet(KEY_PREV),
-        ns;
+    confirmRestore: function () {
+      var rawText = readStorage(KEY_PREVIOUS),
+        migrated;
       try {
-        var j = JSON.parse(raw),
-          err = F.validate(j);
-        if (err) throw new Error(err);
-        ns = F.migrate(j, today());
-      } catch (e) {
-        sheet = { t: 'importErr', msg: 'A cópia anterior não pôde ser lida.' };
+        var parsed = JSON.parse(rawText),
+          validationError = Forja.validate(parsed);
+        if (validationError) throw new Error(validationError);
+        migrated = Forja.migrate(parsed, today());
+      } catch (error) {
+        sheet = { name: 'importError', message: 'A cópia anterior não pôde ser lida.' };
         render();
         return;
       }
       if (!snapshotPrev()) {
-        sheet = { t: 'importErr', msg: 'Não há espaço para guardar os dados de agora antes de restaurar.' };
+        sheet = { name: 'importError', message: 'Não há espaço para guardar os dados de agora antes de restaurar.' };
         render();
         return;
       }
-      leaveDemo(ns);
+      leaveDemo(migrated);
       announce('Versão anterior restaurada.');
     },
-    demoGo: function () {
+    confirmDemo: function () {
       /* já no exemplo: .real e prev continuam com os dados de antes */
-      if (!S.settings.demo && !(lsSet(KEY_REAL, JSON.stringify(S)) && snapshotPrev())) {
+      if (!appState.settings.demo && !(writeStorage(KEY_REAL_DATA, JSON.stringify(appState)) && snapshotPrev())) {
         sheet = {
-          t: 'importErr',
+          name: 'importError',
           title: 'Não foi possível carregar o exemplo',
-          msg: 'Não há espaço para guardar uma cópia de segurança antes de carregar o exemplo.',
+          message: 'Não há espaço para guardar uma cópia de segurança antes de carregar o exemplo.',
         };
         render();
         return;
       }
-      var ns = F.seedDemo(today());
-      ns.settings.notif.on = false;
-      ns.settings.demo = true;
+      var migrated = Forja.createDemoState(today());
+      migrated.settings.notif.on = false;
+      migrated.settings.demo = true;
       window.scrollTo(0, 0);
-      replaceState(ns); // o aviso do exemplo fica no topo de Hoje
+      replaceState(migrated); // o aviso do exemplo fica no topo de Hoje
     },
-    demoExit: function () {
-      var raw = lsGet(KEY_REAL),
-        ns;
+    exitDemo: function () {
+      var rawText = readStorage(KEY_REAL_DATA),
+        migrated;
       try {
-        ns = raw ? F.migrate(JSON.parse(raw), today()) : F.defaultState(today());
-      } catch (e) {
+        migrated = rawText ? Forja.migrate(JSON.parse(rawText), today()) : Forja.defaultState(today());
+      } catch (error) {
         sheet = {
-          t: 'importErr',
+          name: 'importError',
           title: 'Não foi possível voltar',
-          msg: 'Os dados guardados antes do exemplo não puderam ser lidos.',
+          message: 'Os dados guardados antes do exemplo não puderam ser lidos.',
         };
         render();
         return;
       }
-      leaveDemo(ns);
+      leaveDemo(migrated);
       announce('Você voltou aos seus dados.');
     },
-    wipeGo: function () {
+    confirmWipe: function () {
       if (!snapshotPrev()) {
-        sheet = { t: 'importErr', msg: 'Não há espaço para guardar uma cópia de segurança antes de apagar.' };
+        sheet = { name: 'importError', message: 'Não há espaço para guardar uma cópia de segurança antes de apagar.' };
         render();
         return;
       }
-      leaveDemo(F.defaultState(today()));
+      leaveDemo(Forja.defaultState(today()));
     },
-    install: function () {
+    installApp: function () {
       if (!deferredPrompt) return;
       deferredPrompt.prompt();
       deferredPrompt.userChoice.then(function () {
@@ -4458,181 +4580,186 @@
         render();
       });
     },
-    lvlClose: function (el) {
-      closeLevelUp(el);
+    closeLevelUp: function (element) {
+      closeLevelUp(element);
     },
   };
-  function setHabit(k, v) {
-    var l = logFor(date);
-    l.h = l.h || {};
-    l.h[k] = v;
-    if (l.hp) delete l.hp[k];
+  function setHabit(key, value) {
+    var log = logFor(date);
+    log.h = log.h || {};
+    log.h[key] = value;
+    if (log.hp) delete log.hp[key];
   }
   var pendingImport = null;
   /* Estado real do aparelho: no exemplo, o de antes dele (sem a cópia, vazio). */
   function realState() {
-    if (!S.settings.demo) return S;
+    if (!appState.settings.demo) return appState;
     try {
-      var raw = lsGet(KEY_REAL);
-      if (raw) return F.migrate(JSON.parse(raw), today());
-    } catch (e) {}
-    return F.defaultState(today());
+      var rawText = readStorage(KEY_REAL_DATA);
+      if (rawText) return Forja.migrate(JSON.parse(rawText), today());
+    } catch (error) {}
+    return Forja.defaultState(today());
   }
-  function openImport(j) {
+  function openImport(parsed) {
     try {
-      sheet = { t: 'import', file: F.backupSummary(F.migrate(j, today())), here: F.backupSummary(realState()) };
-      pendingImport = j;
-    } catch (e) {
+      sheet = {
+        name: 'importConfirm',
+        file: Forja.backupSummary(Forja.migrate(parsed, today())),
+        here: Forja.backupSummary(realState()),
+      };
+      pendingImport = parsed;
+    } catch (error) {
       pendingImport = null;
-      sheet = { t: 'importErr', msg: 'O arquivo tem dados que o app não consegue ler.' };
+      sheet = { name: 'importError', message: 'O arquivo tem dados que o app não consegue ler.' };
     }
     render();
   }
-  function replaceState(ns) {
-    S = ns;
+  function replaceState(migrated) {
+    appState = migrated;
     dirty = true;
     corrupt = false;
-    bkpShow = null;
+    backupShown = null;
     sheet = null;
     date = today();
     lastToday = date;
     view = 'hoje';
-    openOv = {};
+    openOverrides = {};
     var ok = flushSave();
-    seenTotal = null;
-    seenLevel = null;
     render();
     return ok;
   }
   /* Troca o estado e só então descarta os dados guardados de antes do exemplo. */
-  function leaveDemo(ns) {
-    if (replaceState(ns)) {
+  function leaveDemo(migrated) {
+    if (replaceState(migrated)) {
       try {
-        localStorage.removeItem(KEY_REAL);
-      } catch (e) {}
+        localStorage.removeItem(KEY_REAL_DATA);
+      } catch (error) {}
     }
   }
   function download(name, text, mime) {
     try {
-      var a = document.createElement('a');
-      if (!('download' in a) || typeof Blob === 'undefined' || !window.URL || !URL.createObjectURL) return false;
+      var link = document.createElement('a');
+      if (!('download' in link) || typeof Blob === 'undefined' || !window.URL || !URL.createObjectURL) return false;
       var url = URL.createObjectURL(new Blob([text], { type: mime }));
-      a.href = url;
-      a.download = name;
-      a.rel = 'noopener';
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
+      link.href = url;
+      link.download = name;
+      link.rel = 'noopener';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
       setTimeout(function () {
-        a.remove();
+        link.remove();
         URL.revokeObjectURL(url);
       }, 30000);
       return true;
-    } catch (e) {
+    } catch (error) {
       return false;
     }
   }
   /* Lembretes recorrentes para o calendário do celular (tocam com o app fechado). */
   function icsText() {
-    var n = new Date(),
-      p2 = function (v) {
-        return String(v).padStart(2, '0');
+    var now = new Date(),
+      padTwoDigits = function (value) {
+        return String(value).padStart(2, '0');
       };
     var stamp =
-      n.getUTCFullYear() +
-      p2(n.getUTCMonth() + 1) +
-      p2(n.getUTCDate()) +
+      now.getUTCFullYear() +
+      padTwoDigits(now.getUTCMonth() + 1) +
+      padTwoDigits(now.getUTCDate()) +
       'T' +
-      p2(n.getUTCHours()) +
-      p2(n.getUTCMinutes()) +
-      p2(n.getUTCSeconds()) +
+      padTwoDigits(now.getUTCHours()) +
+      padTwoDigits(now.getUTCMinutes()) +
+      padTwoDigits(now.getUTCSeconds()) +
       'Z';
-    var seq = (S.settings.icsSeq || 0) + 1,
-      txt = F.buildIcs(S, today(), stamp, seq);
-    if (txt) {
-      S.settings.icsSeq = seq;
-      S.settings.icsAt = today();
+    var sequence = (appState.settings.icsSeq || 0) + 1,
+      calendarText = Forja.buildIcs(appState, today(), stamp, sequence);
+    if (calendarText) {
+      appState.settings.icsSeq = sequence;
+      appState.settings.icsAt = today();
       save();
     }
-    return txt;
+    return calendarText;
   }
 
-  document.addEventListener('click', function (ev) {
-    var el = ev.target.closest('[data-a]');
-    if (!el) return;
-    var fn = A[el.dataset.a];
-    if (!fn) return;
-    if (el.tagName === 'A' && el.getAttribute('href') === '#') ev.preventDefault();
-    fn(el, ev);
+  document.addEventListener('click', function (event) {
+    var element = event.target.closest('[data-action]');
+    if (!element) return;
+    var handler = actions[element.dataset.action];
+    if (!handler) return;
+    if (element.tagName === 'A' && element.getAttribute('href') === '#') event.preventDefault();
+    handler(element, event);
   });
-  document.addEventListener('change', function (ev) {
-    var el = ev.target,
-      f = el.dataset && el.dataset.f;
-    if (el.id === 'imp' && el.files && el.files[0]) {
-      var rd = new FileReader(),
-        file = el.files[0];
-      rd.onload = function () {
-        var j = null,
-          err = null;
+  document.addEventListener('change', function (event) {
+    var element = event.target,
+      field = element.dataset && element.dataset.field;
+    if (element.id === 'import-file' && element.files && element.files[0]) {
+      var reader = new FileReader(),
+        file = element.files[0];
+      reader.onload = function () {
+        var parsed = null,
+          errorMessage = null;
         try {
-          j = JSON.parse(rd.result);
-          err = F.validate(j);
-        } catch (e) {
-          err = 'o arquivo não é um JSON válido.';
+          parsed = JSON.parse(reader.result);
+          errorMessage = Forja.validate(parsed);
+        } catch (error) {
+          errorMessage = 'o arquivo não é um JSON válido.';
         }
-        if (err) {
+        if (errorMessage) {
           announce('Arquivo inválido');
-          sheet = { t: 'importErr', msg: 'Arquivo inválido: ' + err };
+          sheet = { name: 'importError', message: 'Arquivo inválido: ' + errorMessage };
           render();
-        } else openImport(j);
+        } else openImport(parsed);
       };
-      rd.onerror = function () {
-        sheet = { t: 'importErr', msg: 'Não foi possível ler o arquivo.' };
+      reader.onerror = function () {
+        sheet = { name: 'importError', message: 'Não foi possível ler o arquivo.' };
         render();
       };
-      rd.readAsText(file);
-      el.value = '';
+      reader.readAsText(file);
+      element.value = '';
       return;
     }
-    if (!f) return;
-    var v = F.parseNum(el.value, f === 'h.protein' || f === 'h.steps' || f === 'runmin');
-    if (f === 'runmin' || f === 'runkm') {
-      var l = logFor(date);
-      l.run = l.run || {};
-      l.run[f === 'runmin' ? 'min' : 'km'] = isNaN(v) ? 0 : v;
+    if (!field) return;
+    var value = Forja.parseNumber(
+      element.value,
+      field === 'habits.protein' || field === 'habits.steps' || field === 'runMinutes',
+    );
+    if (field === 'runMinutes' || field === 'runKilometers') {
+      var log = logFor(date);
+      log.run = log.run || {};
+      log.run[field === 'runMinutes' ? 'min' : 'km'] = isNaN(value) ? 0 : value;
       save();
       return;
     }
-    var p = f.split('.'),
-      key = p[1];
+    var path = field.split('.'),
+      key = path[1];
     if (key === 'start') {
-      if (/^\d{4}-\d\d-\d\d$/.test(el.value)) S.settings.start = el.value;
+      if (/^\d{4}-\d\d-\d\d$/.test(element.value)) appState.settings.start = element.value;
       save();
       return;
     }
-    var target = p[0] === 's' ? S.settings : p[0] === 'h' ? S.settings.habits : null;
+    var target = path[0] === 'settings' ? appState.settings : path[0] === 'habits' ? appState.settings.habits : null;
     if (!target) return;
-    var card = el.closest('.card'),
-      old = $('.ferr', card);
-    if (old) old.remove();
-    if (!F.inRange(key, v)) {
+    var card = element.closest('.card'),
+      previousError = queryElement('.field-error', card);
+    if (previousError) previousError.remove();
+    if (!Forja.inRange(key, value)) {
       // mesmo limite de migrate: senão o valor voltaria ao padrão na próxima abertura
-      el.value = dec(target[key]);
-      var msg = document.createElement('div');
-      msg.className = 'small ferr';
-      msg.setAttribute('role', 'alert');
-      msg.style.cssText = 'color:var(--red-d);margin-top:8px';
-      msg.textContent =
-        card.querySelector('label[for="' + el.id + '"]').textContent +
+      element.value = formatDecimal(target[key]);
+      var errorBox = document.createElement('div');
+      errorBox.className = 'small field-error';
+      errorBox.setAttribute('role', 'alert');
+      errorBox.style.cssText = 'color:var(--red-dark);margin-top:8px';
+      errorBox.textContent =
+        card.querySelector('label[for="' + element.id + '"]').textContent +
         ': use um número de ' +
-        num(F.RANGE[key][0]) +
+        formatNumber(Forja.RANGE[key][0]) +
         ' a ' +
-        num(F.RANGE[key][1]) +
+        formatNumber(Forja.RANGE[key][1]) +
         '. O valor anterior foi mantido.';
-      card.appendChild(msg);
+      card.appendChild(errorBox);
       return;
     }
-    target[key] = key === 'months' ? Math.round(v) : v;
+    target[key] = key === 'months' ? Math.round(value) : value;
     save();
   });
   document.addEventListener(
@@ -4642,58 +4769,61 @@
     },
     true,
   );
-  document.addEventListener('keydown', function (ev) {
+  document.addEventListener('keydown', function (event) {
     lastTouch = Date.now();
-    var lu = $('.levelup');
-    if (ev.key === 'Escape') {
-      if (lu) {
-        var cb = $('button', lu);
-        if (cb) closeLevelUp(cb);
+    var overlay = queryElement('.level-up');
+    if (event.key === 'Escape') {
+      if (overlay) {
+        var closeButton = queryElement('button', overlay);
+        if (closeButton) closeLevelUp(closeButton);
       } else if (sheet) closeSheet();
       return;
     }
-    if (ev.key !== 'Tab') return;
-    var box = lu ? $('.box', lu) : sheet ? $('.sheet', layer) : null;
-    if (!box) return;
-    var fs = $$('button:not([disabled]), input:not([type=hidden]):not([disabled]), textarea, select, a[href]', box);
-    if (!fs.length) {
-      ev.preventDefault();
+    if (event.key !== 'Tab') return;
+    var container = overlay ? queryElement('.level-up-box', overlay) : sheet ? queryElement('.sheet', layer) : null;
+    if (!container) return;
+    var focusables = queryAllElements(
+      'button:not([disabled]), input:not([type=hidden]):not([disabled]), textarea, select, a[href]',
+      container,
+    );
+    if (!focusables.length) {
+      event.preventDefault();
       return;
     }
-    var first = fs[0],
-      last = fs[fs.length - 1],
-      cur = document.activeElement;
-    if (ev.shiftKey && (cur === first || cur === box || !box.contains(cur))) {
-      ev.preventDefault();
+    var first = focusables[0],
+      last = focusables[focusables.length - 1],
+      focused = document.activeElement;
+    if (event.shiftKey && (focused === first || focused === container || !container.contains(focused))) {
+      event.preventDefault();
       last.focus();
-    } else if (!ev.shiftKey && (cur === last || !box.contains(cur))) {
-      ev.preventDefault();
+    } else if (!event.shiftKey && (focused === last || !container.contains(focused))) {
+      event.preventDefault();
       first.focus();
     }
   });
 
   /* ---------- notificações ---------- */
-  var swReg = null;
-  function readPerm() {
-    perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  var serviceWorkerRegistration = null;
+  function readPermission() {
+    notificationPermission = 'Notification' in window ? Notification.permission : 'unsupported';
   }
-  function askPerm(turnOn, thenTest) {
+  function askPermission(turnOn, thenTest) {
     if (!('Notification' in window)) {
-      perm = 'unsupported';
+      notificationPermission = 'unsupported';
       render();
       return;
     }
-    var p;
+    var request;
     try {
-      p = Notification.requestPermission();
-    } catch (e) {
+      request = Notification.requestPermission();
+    } catch (error) {
       render();
       return;
     }
-    Promise.resolve(p).then(function (r) {
-      perm = r;
-      if (r === 'granted') {
-        S.settings.notif.on = true;
+    Promise.resolve(request).then(function (result) {
+      notificationPermission = result;
+      if (result === 'granted') {
+        appState.settings.notif.on = true;
         save();
         if (thenTest) fire('Forja', 'Lembrete de teste: tudo certo por aqui.', 'test');
       }
@@ -4701,10 +4831,10 @@
     });
   }
   function fire(title, body, tag) {
-    if (perm !== 'granted') return;
+    if (notificationPermission !== 'granted') return;
     try {
-      if (swReg && swReg.showNotification)
-        swReg.showNotification(title, {
+      if (serviceWorkerRegistration && serviceWorkerRegistration.showNotification)
+        serviceWorkerRegistration.showNotification(title, {
           body: body,
           icon: 'icon-192.png',
           badge: 'icon-192.png',
@@ -4712,118 +4842,132 @@
           data: { url: './' },
         });
       else new Notification(title, { body: body, icon: 'icon-192.png', tag: tag });
-    } catch (e) {}
+    } catch (error) {}
   }
-  function reminderBody(it, d) {
-    var key = F.workoutFor(S, d),
-      c = S.settings.habits,
-      h = F.habitValues(S, d);
-    if (it.id === 'train')
-      return key && S.plan[key] && key !== 'R'
-        ? S.plan[key].name + ': ' + S.plan[key].sub + '. ' + F.plannedSets(S, key) + ' séries, cerca de 50 min.'
+  function reminderBody(reminder, isoDate) {
+    var workoutKey = Forja.workoutFor(appState, isoDate),
+      goals = appState.settings.habits,
+      values = Forja.habitValues(appState, isoDate);
+    if (reminder.id === 'train')
+      return workoutKey && appState.plan[workoutKey] && workoutKey !== 'R'
+        ? appState.plan[workoutKey].name +
+            ': ' +
+            appState.plan[workoutKey].sub +
+            '. ' +
+            Forja.plannedSets(appState, workoutKey) +
+            ' séries, cerca de 50 min.'
         : 'Hoje não tem treino de força agendado.';
-    if (it.id === 'run') return 'Corrida da semana ' + F.runWeek(S, d) + ': ' + F.runText(S, d);
-    if (it.id === 'water') {
-      var falta = Math.max(0, c.water * 1000 - (h.water || 0));
-      return falta ? 'Faltam ' + num(falta, 0) + ' ml para fechar a meta de água.' : 'Meta de água batida. Boa!';
+    if (reminder.id === 'run')
+      return 'Corrida da semana ' + Forja.runWeek(appState, isoDate) + ': ' + Forja.runInstructions(appState, isoDate);
+    if (reminder.id === 'water') {
+      var missingWater = Math.max(0, goals.water * 1000 - (values.water || 0));
+      return missingWater
+        ? 'Faltam ' + formatNumber(missingWater, 0) + ' ml para fechar a meta de água.'
+        : 'Meta de água batida. Boa!';
     }
-    if (it.id === 'habits') {
-      var keys = F.habitKeys(S),
-        left = keys.filter(function (k) {
-          return !F.habitDone(S, d, k);
+    if (reminder.id === 'habits') {
+      var keys = Forja.habitKeys(appState),
+        remaining = keys.filter(function (key) {
+          return !Forja.habitDone(appState, isoDate, key);
         });
-      var nm = function (k) {
-        if (HNAME[k]) return HNAME[k].toLowerCase();
-        var hd = S.settings.habitDefs.filter(function (x) {
-          return x.id === k;
+      var habitName = function (key) {
+        if (HABIT_NAMES[key]) return HABIT_NAMES[key].toLowerCase();
+        var definition = appState.settings.habitDefs.filter(function (other) {
+          return other.id === key;
         })[0];
-        return hd ? hd.name : k;
+        return definition ? definition.name : key;
       };
-      return left.length
-        ? 'Pendentes: ' + left.map(nm).join(', ') + '. Dá tempo.'
-        : 'Todos os hábitos feitos hoje. +' + F.XP.allHabits + ' XP de bônus.';
+      return remaining.length
+        ? 'Pendentes: ' + remaining.map(habitName).join(', ') + '. Dá tempo.'
+        : 'Todos os hábitos feitos hoje. +' + Forja.XP.allHabits + ' XP de bônus.';
     }
-    if (it.id === 'week') return 'Semana fechada: veja o XP e o peso no Progresso.';
-    return it.label;
+    if (reminder.id === 'week') return 'Semana fechada: veja o XP e o peso no Progresso.';
+    return reminder.label;
   }
-  function toMin(t) {
-    var p = t.split(':');
-    return +p[0] * 60 + +p[1];
+  function toMinutes(time) {
+    var parts = time.split(':');
+    return +parts[0] * 60 + +parts[1];
   }
   /* Lembretes do app aberto: cada evento dispara em (início − aviso), dentro de 45 min. */
   function checkReminders() {
-    var n = S.settings.notif;
-    readPerm();
-    if (!n.on || perm !== 'granted') return;
+    var notifications = appState.settings.notif;
+    readPermission();
+    if (!notifications.on || notificationPermission !== 'granted') return;
     var now = new Date(),
-      d = F.iso(now),
-      mins = now.getHours() * 60 + now.getMinutes(),
+      today = Forja.toIsoDate(now),
+      minutes = now.getHours() * 60 + now.getMinutes(),
       changed = false,
-      off;
-    for (off = 0; off <= 1; off++) {
-      var dd = F.addDays(d, off),
-        dw = F.wday(dd),
-        wk = F.workoutFor(S, dd);
-      var evs = [];
-      n.items.forEach(function (it) {
-        if (!it.on) return;
+      offset;
+    for (offset = 0; offset <= 1; offset++) {
+      var targetDate = Forja.addDays(today, offset),
+        weekday = Forja.weekdayOf(targetDate),
+        workoutKey = Forja.workoutFor(appState, targetDate);
+      var events = [];
+      notifications.items.forEach(function (item) {
+        if (!item.on) return;
         var ok =
-          it.id === 'train'
-            ? ['A', 'B', 'C'].indexOf(wk) >= 0
-            : it.id === 'run'
-              ? wk === 'R'
-              : it.days.indexOf(dw) >= 0;
+          item.id === 'train'
+            ? ['A', 'B', 'C'].indexOf(workoutKey) >= 0
+            : item.id === 'run'
+              ? workoutKey === 'R'
+              : item.days.indexOf(weekday) >= 0;
         if (ok)
-          evs.push({
-            key: dd + it.id,
-            title: 'Forja • ' + it.label,
-            start: toMin(it.time),
-            lead: it.id === 'train' || it.id === 'run' ? it.lead || 0 : 0,
-            tag: it.id,
+          events.push({
+            key: targetDate + item.id,
+            title: 'Forja • ' + item.label,
+            start: toMinutes(item.time),
+            lead: item.id === 'train' || item.id === 'run' ? item.lead || 0 : 0,
+            tag: item.id,
             body: function () {
-              return reminderBody(it, dd);
+              return reminderBody(item, targetDate);
             },
             skip:
-              (it.id === 'water' && F.habitDone(S, dd, 'water')) ||
-              (it.id === 'habits' &&
-                F.habitKeys(S).every(function (k) {
-                  return F.habitDone(S, dd, k);
+              (item.id === 'water' && Forja.habitDone(appState, targetDate, 'water')) ||
+              (item.id === 'habits' &&
+                Forja.habitKeys(appState).every(function (key) {
+                  return Forja.habitDone(appState, targetDate, key);
                 })),
           });
       });
-      S.settings.activities.forEach(function (a) {
-        if (!a.on || !a.remind.on || !a.time || F.actIdsAt(S, dd).indexOf(a.id) < 0) return;
-        var lg = S.logs[dd];
-        evs.push({
-          key: dd + a.id,
-          title: 'Forja • ' + a.name,
-          start: toMin(a.time),
-          lead: a.remind.lead,
-          tag: a.id,
+      appState.settings.activities.forEach(function (activity) {
+        if (
+          !activity.on ||
+          !activity.remind.on ||
+          !activity.time ||
+          Forja.activityIdsOn(appState, targetDate).indexOf(activity.id) < 0
+        )
+          return;
+        var log = appState.logs[targetDate];
+        events.push({
+          key: targetDate + activity.id,
+          title: 'Forja • ' + activity.name,
+          start: toMinutes(activity.time),
+          lead: activity.remind.lead,
+          tag: activity.id,
           body: function () {
-            return a.name + ' às ' + fmtTime(a.time) + '.';
+            return activity.name + ' às ' + formatTime(activity.time) + '.';
           },
-          skip: !!(lg && lg.acts && lg.acts[a.id]),
+          skip: !!(log && log.acts && log.acts[activity.id]),
         });
       });
-      evs.forEach(function (e) {
-        var fireAt = e.start - e.lead; // minutos desde 00:00 do dia do evento
-        if (off === 0) {
+      events.forEach(function (event) {
+        var fireAt = event.start - event.lead; // minutos desde 00:00 do dia do evento
+        if (offset === 0) {
           if (fireAt < 0) return;
         } else {
           if (fireAt >= 0) return;
           fireAt += 1440;
         } // aviso que cai na noite anterior
-        if (mins >= fireAt && mins <= fireAt + 45 && !S.fired[e.key]) {
-          S.fired[e.key] = 1;
+        if (minutes >= fireAt && minutes <= fireAt + 45 && !appState.fired[event.key]) {
+          appState.fired[event.key] = 1;
           changed = true;
-          if (!e.skip) fire(e.title, e.body(), e.tag);
+          if (!event.skip) fire(event.title, event.body(), event.tag);
         }
       });
     }
-    Object.keys(S.fired).forEach(function (k) {
-      if (k.slice(0, 10) < F.addDays(d, -3)) {
-        delete S.fired[k];
+    Object.keys(appState.fired).forEach(function (key) {
+      if (key.slice(0, 10) < Forja.addDays(today, -3)) {
+        delete appState.fired[key];
         changed = true;
       }
     });
@@ -4833,7 +4977,7 @@
   /* Nova versão do app: recarrega sozinho, mas só quando é seguro (sem sheet aberta nem toque recente). */
   function tryUpdate() {
     if (!updatePending) return;
-    if (sheet || $('.levelup') || Date.now() - lastTouch < 5000 || closing) {
+    if (sheet || queryElement('.level-up') || Date.now() - lastTouch < 5000 || closing) {
       setTimeout(tryUpdate, 4000);
       return;
     }
@@ -4844,20 +4988,20 @@
 
   /* ---------- início ---------- */
   function init() {
-    root = $('#app');
-    layer = $('#layer');
-    mini = $('#mini');
+    root = queryElement('#app');
+    layer = queryElement('#layer');
+    mini = queryElement('#compact-header');
     if (mini) {
       mini.innerHTML =
-        '<button type="button" class="mini-in" data-a="sheet" data-t="how" data-k="mini"><span class="mlv"></span><span class="bar sm mbar"><i></i></span><span class="mxp"></span><span class="mst">' +
-        ic('flame', 16, '#d03a20', 1.8, '#d03a20') +
+        '<button type="button" class="compact-header-content" data-action="openSheet" data-sheet="howItWorks" data-key="header"><span class="compact-header-level"></span><span class="bar small-size compact-header-bar"><i></i></span><span class="compact-header-xp"></span><span class="compact-header-streak">' +
+        renderIcon('flame', 16, '#d03a20', 1.8, '#d03a20') +
         '<b></b></span></button>';
       window.addEventListener('scroll', onScroll, { passive: true });
     }
-    readPerm();
-    window.addEventListener('beforeinstallprompt', function (e) {
-      e.preventDefault();
-      deferredPrompt = e;
+    readPermission();
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      deferredPrompt = event;
       if (view === 'ajustes') render();
     });
     window.addEventListener('pagehide', flushSave);
@@ -4866,7 +5010,7 @@
       else {
         checkDay();
         checkReminders();
-        readPerm();
+        readPermission();
       }
     });
     window.addEventListener('pageshow', function () {
@@ -4884,12 +5028,12 @@
           },
           function () {},
         );
-    } catch (e) {}
+    } catch (error) {}
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      var hadCtl = !!navigator.serviceWorker.controller;
+      var hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (!hadCtl) {
-          hadCtl = true;
+        if (!hadController) {
+          hadController = true;
           return;
         } // primeira instalação: nada para recarregar
         updatePending = true;
@@ -4897,8 +5041,8 @@
       });
       navigator.serviceWorker
         .register('sw.js')
-        .then(function (r) {
-          swReg = r;
+        .then(function (registration) {
+          serviceWorkerRegistration = registration;
         })
         .catch(function () {});
     }
@@ -4912,11 +5056,11 @@
   init();
   window.__forja = {
     get state() {
-      return S;
+      return appState;
     },
     render: render,
-    setView: function (v) {
-      view = v;
+    setView: function (nextView) {
+      view = nextView;
       render();
     },
   };

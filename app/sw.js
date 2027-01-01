@@ -25,25 +25,25 @@ var CORE = [
    Uma versão nova só entra quando TODOS os arquivos essenciais foram baixados; assim nunca se misturam
    app.js de uma versão com core.js de outra. Ao publicar uma atualização, mude o número em CACHE.
    Depois de ativar, o app se recarrega sozinho quando é seguro (veja tryUpdate em app.js). */
-var APP = CORE.filter(function (u) {
-  return u.indexOf('fonts/') !== 0;
+var APP_FILES = CORE.filter(function (url) {
+  return url.indexOf('fonts/') !== 0;
 });
-var FONTS = CORE.filter(function (u) {
-  return u.indexOf('fonts/') === 0;
+var FONT_FILES = CORE.filter(function (url) {
+  return url.indexOf('fonts/') === 0;
 });
 
-self.addEventListener('install', function (e) {
-  e.waitUntil(
+self.addEventListener('install', function (event) {
+  event.waitUntil(
     caches
       .open(CACHE)
-      .then(function (c) {
-        var fresh = function (u) {
-          return new Request(u, { cache: 'reload' });
+      .then(function (cache) {
+        var fresh = function (url) {
+          return new Request(url, { cache: 'reload' });
         };
-        return c.addAll(APP.map(fresh)).then(function () {
+        return cache.addAll(APP_FILES.map(fresh)).then(function () {
           return Promise.all(
-            FONTS.map(function (u) {
-              return c.add(fresh(u)).catch(function () {});
+            FONT_FILES.map(function (url) {
+              return cache.add(fresh(url)).catch(function () {});
             }),
           ); // fonte que falhar não cancela a instalação
         });
@@ -53,18 +53,18 @@ self.addEventListener('install', function (e) {
       }),
   );
 });
-self.addEventListener('activate', function (e) {
-  e.waitUntil(
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
     caches
       .keys()
-      .then(function (ks) {
+      .then(function (cacheNames) {
         return Promise.all(
-          ks
-            .filter(function (k) {
-              return k !== CACHE;
+          cacheNames
+            .filter(function (cacheName) {
+              return cacheName !== CACHE;
             })
-            .map(function (k) {
-              return caches.delete(k);
+            .map(function (cacheName) {
+              return caches.delete(cacheName);
             }),
         );
       })
@@ -73,47 +73,47 @@ self.addEventListener('activate', function (e) {
       }),
   );
 });
-self.addEventListener('fetch', function (e) {
-  var req = e.request;
-  if (req.method !== 'GET') return;
-  var url = new URL(req.url);
+self.addEventListener('fetch', function (event) {
+  var request = event.request;
+  if (request.method !== 'GET') return;
+  var url = new URL(request.url);
   if (url.origin !== location.origin) return;
-  e.respondWith(
-    caches.open(CACHE).then(function (c) {
-      return c.match(req, { ignoreSearch: req.mode === 'navigate' }).then(function (hit) {
-        if (hit) return hit;
-        if (req.mode === 'navigate')
-          return c.match('index.html').then(function (idx) {
-            return idx || fetch(req);
+  event.respondWith(
+    caches.open(CACHE).then(function (cache) {
+      return cache.match(request, { ignoreSearch: request.mode === 'navigate' }).then(function (cached) {
+        if (cached) return cached;
+        if (request.mode === 'navigate')
+          return cache.match('index.html').then(function (indexPage) {
+            return indexPage || fetch(request);
           });
-        return fetch(req).then(function (res) {
-          if (res && res.ok) c.put(req, res.clone());
-          return res;
+        return fetch(request).then(function (response) {
+          if (response && response.ok) cache.put(request, response.clone());
+          return response;
         });
       });
     }),
   );
 });
-self.addEventListener('notificationclick', function (e) {
-  e.notification.close();
-  e.waitUntil(
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-      for (var i = 0; i < list.length; i++) {
-        if ('focus' in list[i]) return list[i].focus();
+      for (var index = 0; index < list.length; index++) {
+        if ('focus' in list[index]) return list[index].focus();
       }
       return self.clients.openWindow('./');
     }),
   );
 });
 /* Reservado para push de servidor (próxima etapa). */
-self.addEventListener('push', function (e) {
-  var d = {};
+self.addEventListener('push', function (event) {
+  var payload = {};
   try {
-    d = e.data ? e.data.json() : {};
-  } catch (x) {}
-  e.waitUntil(
-    self.registration.showNotification(d.title || 'Forja', {
-      body: d.body || '',
+    payload = event.data ? event.data.json() : {};
+  } catch (error) {}
+  event.waitUntil(
+    self.registration.showNotification(payload.title || 'Forja', {
+      body: payload.body || '',
       icon: 'icon-192.png',
       badge: 'icon-192.png',
       data: { url: './' },
