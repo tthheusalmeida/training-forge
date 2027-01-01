@@ -179,7 +179,10 @@
     previousBars = {};
   function navigationClassName() {
     if (!navigationKind) return '';
-    return navigationKind === 'tab' ? 'is-navigating ' : 'is-navigating-' + navigationKind + ' ';
+    /* a chegada em Hoje usa a mesma entrada da troca de aba */
+    return navigationKind === 'tab' || navigationKind === 'arrival'
+      ? 'is-navigating '
+      : 'is-navigating-' + navigationKind + ' ';
   }
   /* ---- foco: render recria o DOM, então guardamos e devolvemos o foco ---- */
   var FOCUS_ATTRIBUTES = [
@@ -1563,7 +1566,10 @@
     context.view = 'hoje';
     context.openOverrides = {};
     var ok = flushSave();
+    navigationKind = 'arrival';
+    headerRank = null; // dados trocados: a estrela do cabeçalho não é uma conquista nova
     render();
+    restartAnimation(context.mini, 'is-arriving');
     return ok;
   }
   /* Troca o estado e só então descarta os dados guardados de antes do exemplo. */

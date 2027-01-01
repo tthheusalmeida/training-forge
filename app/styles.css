@@ -2345,3 +2345,16 @@ summary:active,
 .is-navigating-step-back .onboarding > *:not(.onboarding-actions) {
   animation: step-from-left 220ms var(--motion-ease-out) both;
 }
+
+/* ---------- movimento: chegada em Hoje (o cabeçalho desce) ---------- */
+.compact-header.is-arriving {
+  animation: header-arrive 280ms var(--motion-ease-out);
+}
+@keyframes header-arrive {
+  from {
+    transform: translate(-50%, -115%);
+  }
+  to {
+    transform: translate(-50%, 0);
+  }
+}
