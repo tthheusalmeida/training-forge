@@ -902,7 +902,7 @@
         renderIcon('snow', 15, '#1f7f8e', 2) +
         ':</b> ' +
         doneCount +
-        ' / 10 dias concluídos • ' +
+        ' nos últimos 10 dias • ' +
         totalIce +
         ' no total</div><div class="ten-dots">' +
         lastDays
