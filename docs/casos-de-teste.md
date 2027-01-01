@@ -123,3 +123,4 @@ Os identificadores desta seção são os de `tests/e2e9.py` (**E** aqui é essa 
 | M20 | Dado uma meta válida, quando salvo, então o campo pisca, anuncia "Salvo" e persiste; inválida, mantém a anterior e não pisca. | E |
 | M21 | Dado uma lista de escolha alterada numa folha, quando a folha sai, então a cópia mostra a opção escolhida. | E |
 | M22 | Dado a tela de escolha a 320 ou 390 px, quando o título é carimbado, então o texto não é cortado nem cria rolagem lateral. | E |
+| M23 | Dado o próximo exercício em superset, quando concluo o anterior, então os dois entram animados e as duas setas giram. | E |

@@ -537,6 +537,18 @@ with sync_playwright() as playwright:
             'M22 %d px: título inteiro na tela durante o carimbo (esquerda, direita, rolagem: %s)' % (width, edges))
         context.close()
 
+    # ---- M23: o par do superset abre animado junto com o primeiro ----
+    context, page = open_app()
+    exercise = first_exercise(page)
+    for index in range(page.locator('.exercise[data-id="%s"] .set' % exercise).count()):
+        page.click('.set[data-id="%s"][data-index="%d"]' % (exercise, index))
+    opened = page.evaluate("""done => [...document.querySelectorAll('.exercise.is-open')]
+        .filter(element => element.dataset.id !== done)
+        .map(element => [element.classList.contains('is-opening'),
+                         element.querySelector('.chevron').classList.contains('is-turning-open')])""", exercise)
+    chk(opened == [[True, True], [True, True]], 'M23 os dois do superset entram e giram a seta (%s)' % opened)
+    context.close()
+
     browser.close()
 
 chk(not ERRORS, 'sem erro no console %s' % ERRORS[:5])

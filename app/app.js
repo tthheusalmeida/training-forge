@@ -696,6 +696,18 @@
               effects.push(exerciseEffect(nextId, '', 'is-opening'), chevronEffect(nextId, true));
             context.openOverrides[context.date + nextId] = true;
           }
+          /* o par do superset é aberto pela própria tela de Hoje: anima junto */
+          context.appState.plan[workoutKey].ex.forEach(function (other) {
+            if (
+              nextExercise &&
+              nextExercise.g &&
+              other.g === nextExercise.g &&
+              other.id !== nextId &&
+              context.openOverrides[context.date + other.id] === undefined &&
+              Forja.exerciseToday(context.appState, other, context.date).done < other.sets
+            )
+              effects.push(exerciseEffect(other.id, '', 'is-opening'), chevronEffect(other.id, true));
+          });
         }
       });
     },
