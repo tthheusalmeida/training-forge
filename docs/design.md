@@ -34,7 +34,7 @@ Fontes locais (woff2): **Anton** (títulos grandes), **Barlow Condensed** (rótu
 - **Toque**: quando o desenho é menor que 44 px, só a área clicável é ampliada.
 
 ## Animações
-Só em navegação e em resposta a ações: entrada de telas (`.is-navigating`), selo ao concluir, flash, barras que crescem a partir do valor anterior (`data-bar-key`), contagem de números (`data-counter`), confete, estrela recém-acesa, chama da sequência, fechamento de folha. **`prefers-reduced-motion` desliga tudo.**
+Só em navegação e em resposta a ações: entrada de telas (`.is-navigating`), selo ao concluir, flash, barras que crescem a partir do valor anterior (`data-bar-key`), confete, estrela recém-acesa, chama da sequência, fechamento de folha. **`prefers-reduced-motion` desliga tudo.**
 
 ## Acessibilidade
 Sheets com `role="dialog"`, `aria-labelledby`, foco preso e fundo `inert`; `#live-region` anuncia resultados; interruptores com `aria-pressed`/`role="switch"`; texto longo quebra (`overflow-wrap:anywhere`, `min-width:0`) sem rolagem horizontal até 320 px; contraste mínimo 4.5:1 para texto; informação nunca só por cor.

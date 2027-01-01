@@ -7,6 +7,8 @@
   var formatNumber = window.ForjaComponents.formatNumber;
   var formatTime = window.ForjaComponents.formatTime;
   var today = window.ForjaComponents.today;
+  var prefersReducedMotion = window.ForjaComponents.prefersReducedMotion;
+  var restartAnimation = window.ForjaComponents.restartAnimation;
   var hasData = window.ForjaStorage.hasData;
   var KEY_BACKUP_SNOOZE = window.ForjaStorage.KEY_BACKUP_SNOOZE;
   var KEY_CORRUPT = window.ForjaStorage.KEY_CORRUPT;
@@ -170,12 +172,15 @@
   context.layer = null;
   context.root = null;
   context.mini = null;
-  var prefersReducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* navigationKind: 'tab' | 'day-back' | 'day-forward' | 'step-forward' | 'step-back' | 'choice' | 'arrival' | null */
   var effects = [],
-    navigationEffect = false,
+    navigationKind = null,
     previousBars = {},
-    previousCounters = {},
     closing = false;
+  function navigationClassName() {
+    if (!navigationKind) return '';
+    return navigationKind === 'tab' ? 'is-navigating ' : 'is-navigating-' + navigationKind + ' ';
+  }
   /* ---- foco: render recria o DOM, então guardamos e devolvemos o foco ---- */
   var FOCUS_ATTRIBUTES = [
     'action',
@@ -258,7 +263,7 @@
       previousBars[context.view + '|' + context.date + '|' + element.dataset.barKey] = element.style.width;
     });
     var isOnboarding = !!context.onboarding;
-    context.root.className = (navigationEffect ? 'is-navigating ' : '') + (isOnboarding ? '' : 'below-compact-header');
+    context.root.className = navigationClassName() + (isOnboarding ? '' : 'below-compact-header');
     if (context.mini) context.mini.hidden = isOnboarding;
     context.root.innerHTML = isOnboarding
       ? viewOnboarding()
@@ -292,7 +297,7 @@
     else restoreFocus(focusSelector);
   }
   function afterRender() {
-    if (!prefersReducedMotion) {
+    if (!prefersReducedMotion()) {
       queryAllElements('[data-bar-key]', context.root).forEach(function (element) {
         var previous = previousBars[context.view + '|' + context.date + '|' + element.dataset.barKey],
           next = element.style.width;
@@ -304,38 +309,16 @@
           element.style.width = next;
         }
       });
-      queryAllElements('[data-counter]', context.root).forEach(function (element) {
-        var key = element.dataset.counter,
-          target = +element.dataset.value,
-          previous = previousCounters[key];
-        previousCounters[key] = target;
-        if (previous !== undefined && target > previous) {
-          var startTime = performance.now(),
-            duration = 700;
-          (function step(timestamp) {
-            var progress = Math.min(1, (timestamp - startTime) / duration),
-              eased = 1 - Math.pow(1 - progress, 3);
-            element.textContent = formatNumber(Math.round(previous + (target - previous) * eased), 0);
-            if (progress < 1 && element.isConnected) requestAnimationFrame(step);
-            else if (element.isConnected) element.textContent = formatNumber(target, 0);
-          })(startTime);
-        }
-      });
-      effects.forEach(function (effect) {
-        queryAllElements(effect.selector, context.root).forEach(function (element) {
-          element.classList.remove(effect.className);
-          void element.offsetWidth;
-          element.classList.add(effect.className);
-          element.addEventListener('animationend', function handleEnd(event) {
-            if (event.target !== element) return;
-            element.classList.remove(effect.className);
-            element.removeEventListener('animationend', handleEnd);
-          });
-        });
-      });
     }
+    effects.forEach(function (effect) {
+      queryAllElements(effect.selector, context.root)
+        .concat(queryAllElements(effect.selector, context.layer))
+        .forEach(function (element) {
+          restartAnimation(element, effect.className);
+        });
+    });
     effects = [];
-    navigationEffect = false;
+    navigationKind = null;
     updateMini();
     onScroll();
   }
@@ -390,7 +373,7 @@
     if (context.mini) context.mini.classList.add('is-visible');
   }
   function confetti(count) {
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion()) return;
     var colors = ['#d03a20', '#f8d96a', '#1f7f8e', '#3f8f4f', '#6f5bd0'],
       container = document.createElement('div');
     container.className = 'confetti';
@@ -515,7 +498,7 @@
   }
   function closeSheet() {
     var scrim = queryElement('.scrim', context.layer);
-    if (scrim && !prefersReducedMotion && !closing) {
+    if (scrim && !prefersReducedMotion() && !closing) {
       closing = true;
       scrim.classList.add('is-leaving');
       setTimeout(function () {
@@ -546,7 +529,7 @@
     save();
     if (wasToday) context.date = currentToday;
     context.backupShown = null;
-    navigationEffect = false;
+    navigationKind = null;
     render();
   }
   /* ---------- ações ---------- */
@@ -567,7 +550,7 @@
   });
   var actions = {
     nav: function (element) {
-      if (context.view !== element.dataset.view) navigationEffect = true;
+      if (context.view !== element.dataset.view) navigationKind = 'tab';
       context.view = element.dataset.view;
       context.backupShown = null;
       context.sheet = null;
@@ -577,7 +560,7 @@
     editWorkoutPlan: function (element) {
       context.planTab = element.dataset.key;
       context.view = 'plano';
-      navigationEffect = true;
+      navigationKind = 'tab';
       window.scrollTo(0, 0);
       render();
     },
@@ -585,7 +568,7 @@
       var targetDate = Forja.addDays(context.date, +element.dataset.delta);
       if (targetDate > today()) return;
       context.date = targetDate;
-      navigationEffect = true;
+      navigationKind = 'tab';
       render();
     },
     goHabits: function () {
@@ -595,19 +578,19 @@
       window.scrollTo({
         top:
           card.getBoundingClientRect().top + window.scrollY - ((context.mini && context.mini.offsetHeight) || 44) - 8,
-        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       });
     },
     goToday: function () {
       context.date = today();
-      navigationEffect = true;
+      navigationKind = 'tab';
       render();
     },
     pickDay: function (element) {
       if (element.dataset.date > today()) return;
       context.date = element.dataset.date;
       context.view = 'hoje';
-      navigationEffect = true;
+      navigationKind = 'tab';
       context.sheet = null;
       window.scrollTo(0, 0);
       render();
@@ -914,7 +897,7 @@
       render();
       var card = queryElement('#xp-by-day');
       if (card && card.scrollIntoView)
-        card.scrollIntoView({ block: 'start', behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+        card.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     },
     selectProgressMode: function (element) {
       context.progressMode = element.dataset.mode;
