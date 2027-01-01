@@ -502,6 +502,17 @@ with sync_playwright() as playwright:
     still('chegada')
     context.close()
 
+    # ---- M21: a cópia que sai mostra o que estava escolhido nas listas ----
+    context, page = open_app()
+    tab(page, 'plano')
+    page.click('[data-action="openSheet"][data-sheet="exercise"] >> nth=0')
+    wait(page)
+    page.select_option('#exercise-kind', 'tempo')
+    shown = page.evaluate("""() => { document.querySelector('.sheet-close').click();
+        return [...document.querySelectorAll('[data-ghost] select')].map(select => select.value); }""")
+    chk(shown == ['tempo'], 'M21 a cópia mantém a opção escolhida (%s)' % shown)
+    context.close()
+
     browser.close()
 
 chk(not ERRORS, 'sem erro no console %s' % ERRORS[:5])

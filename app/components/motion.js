@@ -32,6 +32,11 @@
     if (!element || prefersReducedMotion()) return;
     var ghost = element.cloneNode(true),
       descendants = Array.prototype.slice.call(ghost.querySelectorAll('*'));
+    /* cloneNode não leva a opção escolhida das listas */
+    var selects = element.querySelectorAll('select');
+    Array.prototype.forEach.call(ghost.querySelectorAll('select'), function (select, index) {
+      select.value = selects[index].value;
+    });
     [ghost].concat(descendants).forEach(function (node) {
       GHOST_REMOVED_ATTRIBUTES.forEach(function (attribute) {
         node.removeAttribute(attribute);

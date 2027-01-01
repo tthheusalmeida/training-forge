@@ -121,3 +121,4 @@ Os identificadores desta seção são os de `tests/e2e9.py` (**E** aqui é essa 
 | M18 | Dado a Sobre com um cartão que abri, quando toco no cabeçalho, então ele continua aberto. | E |
 | M19 | Dado um hábito concluído, quando desfaço, então não há carimbo nem flash. | E |
 | M20 | Dado uma meta válida, quando salvo, então o campo pisca, anuncia "Salvo" e persiste; inválida, mantém a anterior e não pisca. | E |
+| M21 | Dado uma lista de escolha alterada numa folha, quando a folha sai, então a cópia mostra a opção escolhida. | E |
