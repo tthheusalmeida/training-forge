@@ -22,7 +22,7 @@
   function dayLabel(d) { var p = F.parse(d); return DOW[p.getDay()] + ', ' + p.getDate() + ' de ' + MON[p.getMonth()]; }
   function shortDate(d) { var p = F.parse(d); return p.getDate() + '/' + (p.getMonth() + 1); }
 
-  var KEY_CORRUPT = KEY + '.corrupt', KEY_PREV = KEY + '.prev', KEY_PREV_AT = KEY + '.prevAt', KEY_BKP = KEY + '.lastBackup';
+  var KEY_CORRUPT = KEY + '.corrupt', KEY_PREV = KEY + '.prev', KEY_PREV_AT = KEY + '.prevAt', KEY_BKP = KEY + '.lastBackup', KEY_REAL = KEY + '.real';   // .real: dados de antes do exemplo
   var memoryOnly = false, corrupt = false, dirty = false, persisted = null, S;
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -56,8 +56,14 @@
   /* Cópia de segurança de uma geração, antes de importar, carregar exemplo, apagar ou restaurar. */
   function hasData(st) { return Object.keys(st.logs).length > 0 || st.weights.length > 0; }
   function snapshotPrev() {
-    if (memoryOnly || !hasData(S)) return true;
-    if (!lsSet(KEY_PREV, JSON.stringify(S))) return false;
+    if (memoryOnly) return true;
+    var text = null;
+    if (S.settings.demo) {   // o exemplo nunca vira cópia: guarda os dados reais de antes dele
+      var real = lsGet(KEY_REAL);
+      try { if (real && hasData(JSON.parse(real))) text = real; } catch (e) { }
+    } else if (hasData(S)) text = JSON.stringify(S);
+    if (text === null) return true;
+    if (!lsSet(KEY_PREV, text)) return false;
     lsSet(KEY_PREV_AT, today());
     return true;
   }
@@ -276,6 +282,7 @@
     var map = F.xpMap(S), isToday = date === today();
     var h = '<div class="screen">';
     h += '<div class="datebar"><button class="iconbtn" data-a="day" data-d="-1" aria-label="Dia anterior">' + ic('left', 22) + '</button><div class="d">' + (isToday ? 'Hoje • ' : '') + dayLabel(date) + '<div class="small" style="font-family:var(--body);text-transform:none;font-weight:400">+' + num(F.dayBreakdown(S, date).total, 0) + ' XP no dia' + (isToday ? '' : ' • <a href="#" data-a="goToday" style="color:var(--red-d);font-weight:700">voltar para hoje</a>') + '</div></div><button class="iconbtn" data-a="day" data-d="1" aria-label="Próximo dia"' + (date >= today() ? ' disabled' : '') + '>' + ic('right', 22) + '</button></div>';
+    if (S.settings.demo) h += '<div class="notebox demo">Dados de exemplo. O que você marcar aqui não é guardado.<button class="btn ghost sm" style="margin-top:8px;width:100%" data-a="demoExit">Voltar aos meus dados</button></div>';
     h += workoutCard() + habitsCard();
     if (corrupt) h += '<div class="notebox" role="alert">Seus dados salvos não puderam ser lidos. Guardamos uma cópia do texto original neste aparelho (baixe em Ajustes, Seus dados). Você pode importar um backup ou começar do zero; nada é apagado até você registrar algo novo.</div>';
     if (memoryOnly) h += '<div class="notebox">Este navegador não permite guardar dados. O que você registrar vale só até fechar a página.</div>';
@@ -790,7 +797,7 @@
     } else if (s.t === 'demo') {
       h = '<h2 class="h2">Dados de exemplo</h2><p class="small">Isto substitui o que você registrou por 9 semanas de dados fictícios, só para ver o app cheio. Exporte um backup antes se já tem dados seus.</p><button class="btn" data-a="demoGo">Carregar exemplo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'wipe') {
-      h = '<h2 class="h2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes serão removidos deste aparelho. Isso não pode ser desfeito.</p><button class="btn danger" data-a="wipeGo">Apagar tudo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
+      h = '<h2 class="h2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes saem deste aparelho. Se houver registros, uma cópia fica em Ajustes, Restaurar versão anterior, até a próxima importação, exclusão ou exemplo.</p><button class="btn danger" data-a="wipeGo">Apagar tudo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'import') {
       h = '<h2 class="h2">Importar backup?</h2><p class="small">O backup substitui o que está neste aparelho.</p><button class="btn" data-a="importGo">Importar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     }
@@ -1144,7 +1151,7 @@
     export: function () {
       flushSave();
       var text = JSON.stringify(S, null, 1);
-      if (download('forja-backup-' + today() + '.json', text, 'application/json')) { lsSet(KEY_BKP, today()); announce('Backup exportado.'); render(); }
+      if (download('forja-backup-' + today() + '.json', text, 'application/json')) { if (!S.settings.demo) lsSet(KEY_BKP, today()); announce('Backup exportado.'); render(); }
       else { sheet = { t: 'bkptext', title: 'Backup como texto', text: text }; render(); }
     },
     exportIcs: function () {
@@ -1173,22 +1180,29 @@
       try { ns = F.migrate(pendingImport, today()); F.xpMap(ns); F.weightSeries(ns); F.streak(ns, today()); F.levelInfo(F.totalXP(ns)); ns.plan.A.ex.forEach(function (e) { F.exerciseToday(ns, e, today()); }); }
       catch (e) { pendingImport = null; sheet = { t: 'importErr', msg: 'O arquivo tem dados que o app não consegue ler.' }; render(); return; }
       if (!snapshotPrev()) { sheet = { t: 'importErr', msg: 'Não há espaço para guardar uma cópia de segurança antes de importar.' }; render(); return; }
-      pendingImport = null; replaceState(ns); announce('Backup importado.');
+      pendingImport = null; leaveDemo(ns); announce('Backup importado.');
     },
     restoreGo: function () {
       var raw = lsGet(KEY_PREV), ns;
       try { var j = JSON.parse(raw), err = F.validate(j); if (err) throw new Error(err); ns = F.migrate(j, today()); }
       catch (e) { sheet = { t: 'importErr', msg: 'A cópia anterior não pôde ser lida.' }; render(); return; }
       if (!snapshotPrev()) { sheet = { t: 'importErr', msg: 'Não há espaço para guardar os dados de agora antes de restaurar.' }; render(); return; }
-      replaceState(ns); announce('Versão anterior restaurada.');
+      leaveDemo(ns); announce('Versão anterior restaurada.');
     },
     demoGo: function () {
-      if (!snapshotPrev()) { sheet = { t: 'importErr', msg: 'Não há espaço para guardar uma cópia de segurança antes de carregar o exemplo.' }; render(); return; }
-      var ns = F.seedDemo(today()); ns.settings.notif.on = false; replaceState(ns);
+      /* já no exemplo: .real e prev continuam com os dados de antes */
+      if (!S.settings.demo && !(lsSet(KEY_REAL, JSON.stringify(S)) && snapshotPrev())) { sheet = { t: 'importErr', title: 'Não foi possível carregar o exemplo', msg: 'Não há espaço para guardar uma cópia de segurança antes de carregar o exemplo.' }; render(); return; }
+      var ns = F.seedDemo(today()); ns.settings.notif.on = false; ns.settings.demo = true; replaceState(ns);
+    },
+    demoExit: function () {
+      var raw = lsGet(KEY_REAL), ns;
+      try { ns = raw ? F.migrate(JSON.parse(raw), today()) : F.defaultState(today()); }
+      catch (e) { sheet = { t: 'importErr', title: 'Não foi possível voltar', msg: 'Os dados guardados antes do exemplo não puderam ser lidos.' }; render(); return; }
+      leaveDemo(ns); announce('Você voltou aos seus dados.');
     },
     wipeGo: function () {
       if (!snapshotPrev()) { sheet = { t: 'importErr', msg: 'Não há espaço para guardar uma cópia de segurança antes de apagar.' }; render(); return; }
-      replaceState(F.defaultState(today()));
+      leaveDemo(F.defaultState(today()));
     },
     install: function () { if (!deferredPrompt) return; deferredPrompt.prompt(); deferredPrompt.userChoice.then(function () { deferredPrompt = null; render(); }); },
     lvlClose: function (el) { closeLevelUp(el); }
@@ -1196,8 +1210,11 @@
   var pendingImport = null;
   function replaceState(ns) {
     S = ns; dirty = true; corrupt = false; sheet = null; date = today(); lastToday = date; view = 'hoje'; openOv = {};
-    flushSave(); seenTotal = null; seenLevel = null; render();
+    var ok = flushSave(); seenTotal = null; seenLevel = null; render();
+    return ok;
   }
+  /* Troca o estado e só então descarta os dados guardados de antes do exemplo. */
+  function leaveDemo(ns) { if (replaceState(ns)) { try { localStorage.removeItem(KEY_REAL); } catch (e) { } } }
   function download(name, text, mime) {
     try {
       var a = document.createElement('a');

@@ -28,6 +28,8 @@ Em `migrate` (idempotente). Campos antigos `fightDone`, `fightOn`, `settings.fig
 ## Regras de integridade
 - `validate(json)` recusa arquivo inválido com mensagem; `migrate` normaliza (planos ausentes, logs nulos, tipos, limites). Nunca confiar em JSON importado.
 - Antes de importar, carregar exemplo, apagar ou restaurar: copia para `forja.v1.prev` (Ajustes → Restaurar versão anterior).
+- Dados de exemplo: `demoGo` guarda o estado atual (mesmo sem registros) em `forja.v1.real` e marca `settings.demo = true` (preservado por `migrate`). Se não conseguir guardar, não carrega o exemplo. Enquanto o exemplo está aberto, `forja.v1.prev` nunca recebe o exemplo (recebe `.real`, se tiver registros), exportar não atualiza o "Último backup" e nada do que for marcado sobrevive à saída. "Voltar aos meus dados" usa `.real` (sem ele, estado padrão) e não toca em `prev`; apagar, importar e restaurar removem `.real` depois de concluídos.
+- Quem **já estava no exemplo** ao receber essa versão não tem `settings.demo` (não há heurística de detecção, para nunca tratar dados reais como exemplo). Os dados reais podem ser recuperados em Ajustes → Restaurar versão anterior, se a cópia ainda não foi sobrescrita.
 - Se o JSON salvo estiver ilegível: copiado para `forja.v1.corrupt`, aviso próprio, e nada é sobrescrito sem ação do usuário.
 - Mudar campo/forma de dado: novo código em `migrate`, teste de idempotência, e manter leitura do formato anterior.
 - Backup: Ajustes → Exportar (arquivo), Copiar como texto, e "Último backup" visível. `navigator.storage.persist()` é pedido na abertura.

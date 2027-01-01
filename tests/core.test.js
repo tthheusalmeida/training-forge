@@ -605,4 +605,13 @@ t('history: desempenho com 400 dias e 20 exercícios (< 50 ms)', () => {
   assert.ok(ms < 50, 'history levou ' + ms + ' ms'); assert.strictEqual(h.strength.length, 20); assert.strictEqual(h.days.length, 182);
 });
 
+t('migrate: marca de exemplo é preservada e idempotente', () => {
+  const s = F.seedDemo('2026-12-31'); s.settings.demo = true;
+  const m = F.migrate(JSON.parse(JSON.stringify(s)), '2026-12-31');
+  assert.strictEqual(m.settings.demo, true);
+  assert.deepStrictEqual(F.migrate(JSON.parse(JSON.stringify(m)), '2026-12-31'), m);
+  assert.strictEqual(F.migrate({ settings: {} }, '2026-12-31').settings.demo, undefined);
+  assert.strictEqual(F.migrate({ settings: { demo: 'sim' } }, '2026-12-31').settings.demo, undefined);
+});
+
 console.log('\n' + n + ' testes passaram');

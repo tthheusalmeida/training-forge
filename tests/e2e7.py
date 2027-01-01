@@ -1,0 +1,91 @@
+"""Rodada de melhorias 1: critérios de aceite da execução. Servidor em 127.0.0.1:8135."""
+import json, os, sys, tempfile
+from playwright.sync_api import sync_playwright
+
+URL = 'http://127.0.0.1:8135/'
+NOW = '2027-01-01T10:00:00-03:00'   # sexta: treino C
+TODAY = '2027-01-01'
+FAILS = []
+def chk(cond, msg):
+    print('OK  ' if cond else 'FAIL', msg)
+    if not cond: FAILS.append(msg)
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    ERRS = []
+
+    def mk(vp=(390, 844), clock=NOW, rm=None, init=None):
+        kw = dict(viewport={'width': vp[0], 'height': vp[1]}, locale='pt-BR', timezone_id='America/Sao_Paulo', accept_downloads=True)
+        if rm: kw['reduced_motion'] = rm
+        ctx = b.new_context(**kw); pg = ctx.new_page()
+        pg.on('pageerror', lambda e: ERRS.append('pageerror: ' + str(e)))
+        pg.on('console', lambda m: ERRS.append(m.text) if m.type == 'error' else None)
+        if clock: pg.clock.install(time=clock)
+        if init: pg.add_init_script(init)
+        pg.goto(URL); pg.wait_for_selector('.screen'); pg.wait_for_timeout(300)
+        return ctx, pg
+    def wait(pg, ms=350): pg.wait_for_timeout(ms)
+    def tab(pg, i): pg.click('.tabbar button >> nth=%d' % i); wait(pg, 250)
+    def ev(pg, js): return pg.evaluate('(function(){var S=window.__forja.state,F=window.Forja;' + js + '})()')
+    def ls(pg, k): return pg.evaluate("k => localStorage.getItem(k)", k)
+    def real(pg): return ev(pg, "return JSON.stringify([S.logs,S.weights,S.plan])")
+    def sheet(pg, t): pg.click('[data-a=sheet][data-t=%s]' % t); wait(pg)
+    def demo(pg): tab(pg, 3); sheet(pg, 'demo'); pg.click('[data-a=demoGo]'); wait(pg, 600)
+    def wipe(pg): tab(pg, 3); sheet(pg, 'wipe'); pg.click('[data-a=wipeGo]'); wait(pg, 600)
+    def restore(pg): tab(pg, 3); sheet(pg, 'restore'); pg.click('[data-a=restoreGo]'); wait(pg, 600)
+    def back(pg): tab(pg, 0); pg.click('[data-a=demoExit]'); wait(pg, 600)
+    def addWeight(pg, kg):
+        pg.click('.hrow[data-k=weight] [data-a=sheet]'); wait(pg); pg.fill('#wk', kg); pg.click('[data-a=weightSave]'); wait(pg, 500)
+    def record(pg):   # uma série, banho gelado e uma pesagem
+        pg.click('[data-a=set][data-i="0"] >> nth=0'); wait(pg)
+        pg.click('.hdone[data-k=ice]'); wait(pg)
+        addWeight(pg, '71,3')
+    def closeLevel(pg):
+        if pg.locator('.levelup').count(): pg.click('[data-a=lvlClose]'); wait(pg)
+
+    # ---- P1: o exemplo nunca destrói os dados reais ----
+    ctx, pg = mk(); record(pg); orig = real(pg)
+    demo(pg); chk(ev(pg, "return S.settings.demo===true && Object.keys(S.logs).length>30"), 'P1 exemplo carregado e marcado')
+    chk('Dados de exemplo. O que você marcar aqui não é guardado.' in pg.inner_text('#app'), 'P1 aviso do exemplo em Hoje')
+    wipe(pg); restore(pg); chk(real(pg) == orig, 'P1a registrar, exemplo, apagar, restaurar: registros voltam')
+    chk(ls(pg, 'forja.v1.real') is None, 'P1a .real removido')
+    demo(pg); demo(pg); wipe(pg); restore(pg); chk(real(pg) == orig, 'P1b exemplo duas vezes, apagar, restaurar: registros voltam')
+    demo(pg); pg.reload(); pg.wait_for_selector('.screen'); wait(pg)
+    chk(ev(pg, "return S.settings.demo===true"), 'P1c marca de exemplo sobrevive a recarregar')
+    prev = ls(pg, 'forja.v1.prev'); back(pg)
+    chk(real(pg) == orig and ls(pg, 'forja.v1.prev') == prev, 'P1c voltar aos meus dados: logs, pesos e plano iguais; prev intocado')
+    chk(ev(pg, "return !S.settings.demo") and ls(pg, 'forja.v1.real') is None and pg.locator('[data-a=demoExit]').count() == 0, 'P1c saiu do exemplo')
+
+    def mark_in_demo(pg):
+        tab(pg, 0); before = ev(pg, "return JSON.stringify(S.logs['%s']||{})" % TODAY)
+        pg.click('[data-a=set][data-i="0"] >> nth=0'); wait(pg); closeLevel(pg)
+        pg.click('.hdone[data-k=water]'); wait(pg); closeLevel(pg)
+        addWeight(pg, '99,9'); closeLevel(pg)
+        chk(ev(pg, "return JSON.stringify(S.logs['%s']||{})" % TODAY) != before and ev(pg, "return S.weights.some(function(w){return w.kg===99.9})"), 'P1f marcou série, hábito e peso no exemplo')
+    demo(pg); mark_in_demo(pg); back(pg); chk(real(pg) == orig and '99.9' not in (ls(pg, 'forja.v1.prev') or ''), 'P1f sair por "voltar": nada do exemplo nos dados reais')
+    demo(pg); mark_in_demo(pg); wipe(pg); restore(pg); chk(real(pg) == orig, 'P1f sair por apagar + restaurar: nada do exemplo nos dados reais')
+
+    # apagar, exemplo, voltar: continua vazio
+    wipe(pg); demo(pg); back(pg); chk(ev(pg, "return Object.keys(S.logs).length===0 && S.weights.length===0"), 'P1e apagado continua vazio depois do exemplo')
+    # exportar no exemplo não conta como backup
+    demo(pg); tab(pg, 3)
+    with pg.expect_download(): pg.click('[data-a=export]')
+    wait(pg); chk(ls(pg, 'forja.v1.lastBackup') is None, 'P1 exportar no exemplo não grava lastBackup')
+    sheet(pg, 'wipe'); chk('até a próxima importação, exclusão ou exemplo' in pg.inner_text('.sheet'), 'D10.1 texto do apagar')
+    ctx.close()
+
+    # sem registros mas com plano editado
+    ctx, pg = mk(); tab(pg, 2); sheet(pg, 'wname'); pg.fill('#wn', 'Meu treino'); pg.click('[data-a=wnameSave]'); wait(pg)
+    demo(pg); back(pg); chk(ev(pg, "return S.plan.A.name") == 'Meu treino', 'P1d plano editado sem registros é mantido'); ctx.close()
+
+    # falha ao guardar .real: não carrega o exemplo
+    ctx, pg = mk(init="var o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='forja.v1.real')throw new Error('cheio');return o.call(this,k,v)};")
+    record(pg); orig = real(pg); demo(pg)
+    chk(real(pg) == orig and ev(pg, "return !S.settings.demo") and 'Não há espaço' in pg.inner_text('.sheet'), 'P1 sem espaço para .real: exemplo não carrega'); ctx.close()
+
+    # @@FIM@@
+    chk(not ERRS, 'sem erros no console ' + str(ERRS))
+    b.close()
+
+print('\nRESUMO: %d falhas' % len(FAILS))
+sys.exit(1 if FAILS else 0)

@@ -317,6 +317,7 @@
       exArchive: normExArchive(st.exArchive),
       icsSeq: Math.round(numIn(st.icsSeq, 0, 0, 1e6)), icsAt: typeof st.icsAt === 'string' && DATE_RE.test(st.icsAt) ? st.icsAt : null
     };
+    if (st.demo === true) o.settings.demo = true;   // dados de exemplo: nunca viram cópia de segurança
     /* v1 -> v2: a luta vira a primeira atividade (configuração e lembrete antigos são herdados) */
     if (Array.isArray(st.activities)) o.settings.activities = normActivities(st.activities);
     else {
