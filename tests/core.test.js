@@ -641,4 +641,17 @@ t('limites de números: mesmos para a interface e para migrate', () => {
   assert.deepStrictEqual(m.weights, [{ d: '2026-12-02', kg: 400, waist: 300 }]);
 });
 
+t('resumo do backup: dias com XP, pesagens e último registro', () => {
+  const s = F.defaultState('2026-12-01');
+  assert.deepStrictEqual(F.backupSummary(s), { days: 0, weights: 0, last: null });
+  s.logs['2026-12-02'] = { h: { ice: true } }; s.logs['2026-12-09'] = {}; s.weights.push({ d: '2026-12-05', kg: 70 });
+  assert.deepStrictEqual(F.backupSummary(s), { days: 2, weights: 1, last: '2026-12-05' });
+  const x = (days, last) => ({ days, weights: 0, last });
+  assert.ok(F.backupLooksOlder(x(0, null), x(0, null)));
+  assert.ok(F.backupLooksOlder(x(1, '2026-12-05'), x(2, '2026-12-05')));
+  assert.ok(F.backupLooksOlder(x(3, '2026-12-04'), x(2, '2026-12-05')));
+  assert.ok(!F.backupLooksOlder(x(2, '2026-12-05'), x(2, '2026-12-05')));
+  assert.ok(!F.backupLooksOlder(x(1, '2026-12-05'), x(0, null)));
+});
+
 console.log('\n' + n + ' testes passaram');

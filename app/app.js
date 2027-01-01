@@ -806,7 +806,9 @@
     } else if (s.t === 'wipe') {
       h = '<h2 class="h2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes saem deste aparelho. Se houver registros, uma cópia fica em Ajustes, Restaurar versão anterior, até a próxima importação, exclusão ou exemplo.</p><button class="btn danger" data-a="wipeGo">Apagar tudo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'import') {
-      h = '<h2 class="h2">Importar backup?</h2><p class="small">O backup substitui o que está neste aparelho.</p><button class="btn" data-a="importGo">Importar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
+      var line = function (x) { return x.days + (x.days === 1 ? ' dia' : ' dias') + ' com registro, ' + x.weights + (x.weights === 1 ? ' pesagem' : ' pesagens') + (x.last ? ', último em ' + shortDate(x.last) + '/' + x.last.slice(0, 4) : ''); };
+      h = '<h2 class="h2">Importar backup?</h2><p class="small">O backup substitui o que está neste aparelho.</p><p class="small"><b>Arquivo:</b> ' + line(s.file) + '.<br><b>Neste aparelho:</b> ' + line(s.here) + '.</p>' +
+        (F.backupLooksOlder(s.file, s.here) ? '<div class="notebox" role="alert">Atenção: o arquivo parece ter menos registros, ou mais antigos, que este aparelho.</div>' : '') + '<button class="btn" data-a="importGo">Importar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     }
     h = h.replace('<h2 class="h2">', '<h2 class="h2" id="sheet-title">');
     return '<div class="scrim" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="grab"></div>' + h + '</div></div>';
@@ -1222,6 +1224,17 @@
     lvlClose: function (el) { closeLevelUp(el); }
   };
   var pendingImport = null;
+  /* Estado real do aparelho: no exemplo, o de antes dele (sem a cópia, vazio). */
+  function realState() {
+    if (!S.settings.demo) return S;
+    try { var raw = lsGet(KEY_REAL); if (raw) return F.migrate(JSON.parse(raw), today()); } catch (e) { }
+    return F.defaultState(today());
+  }
+  function openImport(j) {
+    try { sheet = { t: 'import', file: F.backupSummary(F.migrate(j, today())), here: F.backupSummary(realState()) }; pendingImport = j; }
+    catch (e) { pendingImport = null; sheet = { t: 'importErr', msg: 'O arquivo tem dados que o app não consegue ler.' }; }
+    render();
+  }
   function replaceState(ns) {
     S = ns; dirty = true; corrupt = false; sheet = null; date = today(); lastToday = date; view = 'hoje'; openOv = {};
     var ok = flushSave(); seenTotal = null; seenLevel = null; render();
@@ -1265,7 +1278,7 @@
         var j = null, err = null;
         try { j = JSON.parse(rd.result); err = F.validate(j); } catch (e) { err = 'o arquivo não é um JSON válido.'; }
         if (err) { announce('Arquivo inválido'); sheet = { t: 'importErr', msg: 'Arquivo inválido: ' + err }; render(); }
-        else { pendingImport = j; sheet = { t: 'import' }; render(); }
+        else openImport(j);
       };
       rd.onerror = function () { sheet = { t: 'importErr', msg: 'Não foi possível ler o arquivo.' }; render(); };
       rd.readAsText(file); el.value = ''; return;

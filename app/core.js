@@ -565,6 +565,16 @@
     return s;
   }
 
+  /* Resumo de um estado, para comparar o arquivo importado com o que está no aparelho. */
+  function backupSummary(state) {
+    var m = xpMap(state), days = Object.keys(m).filter(function (d) { return m[d] > 0; }).sort();
+    return { days: days.length, weights: state.weights.length, last: days.length ? days[days.length - 1] : null };
+  }
+  /* O arquivo parece ser o errado: vazio, com menos dias ou com último registro mais antigo. */
+  function backupLooksOlder(file, here) {
+    return file.days === 0 || file.days < here.days || (!!here.last && (!file.last || file.last < here.last));
+  }
+
   /* Aviso de backup em Hoje: 7 dias com XP e último backup há mais de 14 dias (ou nenhum).
      "Lembrar em 7 dias" guarda a data do adiamento. Nunca no exemplo. */
   function backupDue(state, today, last, snoozed, map) {
@@ -951,7 +961,7 @@
   }
 
   var api = {
-    RANGE: RANGE, inRange: inRange, backupDue: backupDue, history: history, periodRange: periodRange, defaultPeriod: defaultPeriod, archiveExercise: archiveExercise, normExArchive: normExArchive,
+    backupSummary: backupSummary, backupLooksOlder: backupLooksOlder, RANGE: RANGE, inRange: inRange, backupDue: backupDue, history: history, periodRange: periodRange, defaultPeriod: defaultPeriod, archiveExercise: archiveExercise, normExArchive: normExArchive,
     XP: XP, HABITS: HABITS, iso: iso, parse: parse, addDays: addDays, diffDays: diffDays, wday: wday, weekStart: weekStart, q: q,
     defaultPlan: defaultPlan, defaultState: defaultState, defaultReminders: defaultReminders, migrate: migrate, RUN: RUN,
     programWeek: programWeek, runText: runText, workoutFor: workoutFor, actIdsAt: actIdsAt, activityById: findAct, dayActivities: dayActivities, habitKeys: habitKeys, buildIcs: buildIcs, ACT_ICONS: ACT_ICONS, LIMITS: LIMITS, defaultActivity: defaultActivity, normActivities: normActivities, habitValues: habitValues, habitDone: habitDone,

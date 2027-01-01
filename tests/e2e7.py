@@ -132,6 +132,23 @@ with sync_playwright() as p:
     pg.fill('#g1', '2,5'); pg.dispatch_event('#g1', 'change'); wait(pg); chk(ev(pg, "return S.settings.habits.water") == 2.5 and pg.locator('.ferr').count() == 0, 'P7 meta válida grava')
     ctx.close()
 
+    # ---- P6: resumo antes de importar ----
+    def pick(pg, data):
+        f = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8'); f.write(data); f.close()
+        tab(pg, 3); pg.set_input_files('#imp', f.name); pg.wait_for_selector('.sheet'); wait(pg)
+        return pg.inner_text('.sheet')
+    ctx, pg = mk(); seed(pg, 3); persist(pg); orig = real(pg)
+    full = ev(pg, "var x=F.defaultState('2026-11-01');x.logs['2026-11-02']={h:{ice:true}};x.logs['2026-11-03']={h:{ice:true}};x.weights=[{d:'2026-11-02',kg:70}];return JSON.stringify(x)")
+    t = pick(pg, full)
+    chk('Arquivo: 2 dias com registro, 1 pesagem, último em 3/11/2026.' in t and 'Neste aparelho: 3 dias com registro, 0 pesagens, último em 31/12/2026.' in t and 'Atenção' in t, 'P6 arquivo e aparelho com números corretos ' + t)
+    pg.click('.sheet .btn[data-a=closeSheet]'); wait(pg)
+    t = pick(pg, '{"logs":{}}'); chk('Arquivo: 0 dias' in t and 'Atenção' in t, 'P6 arquivo vazio: 0 e aviso'); pg.click('.sheet .btn[data-a=closeSheet]'); wait(pg)
+    t = pick(pg, 'nada'); chk('Arquivo inválido' in t and real(pg) == orig, 'P6 ilegível: erro sem alterar dados'); pg.click('.sheet .btn[data-a=closeSheet]'); wait(pg)
+    demo(pg); t = pick(pg, full); chk('Neste aparelho: 3 dias' in t, 'P6 no exemplo compara com os dados reais ' + t)
+    pg.click('[data-a=importGo]'); wait(pg, 600)
+    chk(ev(pg, "return Object.keys(S.logs).length===2 && !S.settings.demo") and ls(pg, 'forja.v1.real') is None and '2026-12-31' in ls(pg, 'forja.v1.prev'), 'P6/P1 importar no exemplo guarda os dados reais em prev')
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
