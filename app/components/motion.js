@@ -22,8 +22,9 @@
 
   /* A cópia que sai não pode ser achada nem acionada pelo app: perde ids, ações e nomes. */
   var GHOST_REMOVED_ATTRIBUTES = ['id', 'data-action', 'name', 'for'];
-  /* Um pouco mais que a saída (170 ms): depois disso o fundo não bloqueia mais o toque. */
-  var GHOST_LIFETIME = 180;
+  /* A saída dura 270 ms; o fundo deixa o toque passar antes, para não atrasar o próximo toque. */
+  var GHOST_LIFETIME = 280;
+  var GHOST_BLOCKS_TOUCH = 180;
 
   /* Anima a saída de um fundo escuro (folha ou aviso de nível) numa cópia, sem atrasar o app:
      quem chama remove ou redesenha o original logo em seguida. O fundo da cópia segura o toque
@@ -53,6 +54,9 @@
     ghost.classList.add('is-leaving');
     document.body.appendChild(ghost);
     if (element.firstElementChild) ghost.firstElementChild.scrollTop = element.firstElementChild.scrollTop;
+    setTimeout(function () {
+      ghost.style.pointerEvents = 'none';
+    }, GHOST_BLOCKS_TOUCH);
     setTimeout(function () {
       ghost.remove();
     }, GHOST_LIFETIME);

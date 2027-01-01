@@ -76,11 +76,13 @@ with sync_playwright() as p:
     st2 = pg.evaluate('window.__forja.state')
     print('persistiu', len(st2['logs']), 'dias,', len(st2['weights']), 'pesos')
 
-    # --- subir de nível mostra overlay
+    # --- subir de nível mostra overlay (sem movimento: o clique não espera o recolhimento)
+    pg.emulate_media(reduced_motion='reduce')
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector('.screen')
     pg.click('[data-action=openSheet][data-sheet=workoutOfDay]'); pg.click('[data-action=chooseWorkout][data-key=A]')
     for i in range(16):
-        if pg.query_selector('.set.is-active'): pg.click('.set.is-active')
+        live = '.set.is-active:not([data-ghost] *)'  # fora da cópia do exercício que está fechando
+        if pg.query_selector(live): pg.click(live)
         else:
             nx = pg.query_selector('.exercise-header[aria-expanded=false]')
             if nx: nx.click()

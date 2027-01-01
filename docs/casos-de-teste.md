@@ -124,3 +124,6 @@ Os identificadores desta seção são os de `tests/e2e9.py` (**E** aqui é essa 
 | M21 | Dado uma lista de escolha alterada numa folha, quando a folha sai, então a cópia mostra a opção escolhida. | E |
 | M22 | Dado a tela de escolha a 320 ou 390 px, quando o título é carimbado, então o texto não é cortado nem cria rolagem lateral. | E |
 | M23 | Dado o próximo exercício em superset, quando concluo o anterior, então os dois entram animados e as duas setas giram. | E |
+| M24 | Dado um cartão da Sobre, quando o toco, então a altura anima abrindo e fechando; toques rápidos terminam no último. | E |
+| M25 | Dado um exercício, quando abro ou fecho, então a altura anima e a cópia que sai não tem ações. | E |
+| M26 | Dada a lista de patentes, então as passadas têm 3 estrelas, a atual fica destacada e as próximas apagadas. | E |

@@ -10,6 +10,9 @@
   var prefersReducedMotion = window.ForjaComponents.prefersReducedMotion;
   var restartAnimation = window.ForjaComponents.restartAnimation;
   var leaveWithGhost = window.ForjaComponents.leaveWithGhost;
+  var toggleDetails = window.ForjaComponents.toggleDetails;
+  var captureBlock = window.ForjaComponents.captureBlock;
+  var animateBlock = window.ForjaComponents.animateBlock;
   var hasData = window.ForjaStorage.hasData;
   var KEY_BACKUP_SNOOZE = window.ForjaStorage.KEY_BACKUP_SNOOZE;
   var KEY_CORRUPT = window.ForjaStorage.KEY_CORRUPT;
@@ -176,7 +179,8 @@
   /* navigationKind: 'tab' | 'day-back' | 'day-forward' | 'step-forward' | 'step-back' | 'choice' | 'arrival' | null */
   var effects = [],
     navigationKind = null,
-    previousBars = {};
+    previousBars = {},
+    previousExercises = {};
   function navigationClassName() {
     if (!navigationKind) return '';
     /* a chegada em Hoje usa a mesma entrada da troca de aba */
@@ -296,6 +300,10 @@
     var scrollTop = window.scrollY,
       focusSelector = captureFocus(),
       hadSheet = !!queryElement('.sheet', context.layer);
+    previousExercises = {};
+    queryAllElements('.exercise[data-id]', context.root).forEach(function (element) {
+      previousExercises[exerciseStateKey(element)] = captureBlock(element);
+    });
     previousBars = {};
     queryAllElements('[data-bar-key]', context.root).forEach(function (element) {
       previousBars[context.view + '|' + context.date + '|' + element.dataset.barKey] = element.style.width;
@@ -340,7 +348,14 @@
     } else if (hadSheet) restoreOpener();
     else restoreFocus(focusSelector);
   }
+  function exerciseStateKey(element) {
+    return context.view + '|' + context.date + '|' + element.dataset.id;
+  }
   function afterRender() {
+    queryAllElements('.exercise[data-id]', context.root).forEach(function (element) {
+      var before = previousExercises[exerciseStateKey(element)];
+      if (before) animateBlock(element, before);
+    });
     if (!prefersReducedMotion()) {
       queryAllElements('[data-bar-key]', context.root).forEach(function (element) {
         var previous = previousBars[context.view + '|' + context.date + '|' + element.dataset.barKey],
@@ -349,7 +364,7 @@
           element.style.transition = 'none';
           element.style.width = previous;
           void element.offsetWidth;
-          element.style.transition = 'width .7s cubic-bezier(.2,.8,.2,1)';
+          element.style.transition = 'width .8s cubic-bezier(.2,.8,.2,1)';
           element.style.width = next;
         }
       });
@@ -435,7 +450,7 @@
     document.body.appendChild(container);
     setTimeout(function () {
       container.remove();
-    }, 1400);
+    }, 1500);
   }
   function announce(text) {
     var liveRegion = queryElement('#live-region');
@@ -459,7 +474,7 @@
     document.body.appendChild(element);
     setTimeout(function () {
       element.remove();
-    }, 1000);
+    }, 1100);
   }
   function showLevelUp(level, levelBefore) {
     var rank = Forja.rankInfo(level),
@@ -577,10 +592,14 @@
     render();
   }
   /* ---------- ações ---------- */
-  /* Chega antes de o cartão abrir: só a abertura anima (fechar é seco). */
+  /* Blocos recolhíveis (<details>) abrem e fecham animando a altura. */
   document.addEventListener('click', function (event) {
-    var summary = event.target.closest('.about-card > summary');
-    if (summary && !summary.parentElement.open) restartAnimation(summary.parentElement, 'is-opening');
+    var summary = event.target.closest('summary');
+    if (!summary) return;
+    var details = summary.parentElement;
+    var isOpening = !details.open || details.classList.contains('is-closing');
+    if (isOpening && details.classList.contains('about-card')) restartAnimation(details, 'is-opening');
+    if (toggleDetails(details)) event.preventDefault();
   });
   document.addEventListener('change', function (event) {
     var target = event.target;

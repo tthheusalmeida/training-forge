@@ -1,5 +1,5 @@
 /* Forja: funciona sem internet depois da primeira visita. */
-var CACHE = 'forja-v12';
+var CACHE = 'forja-v13';
 var CORE = [
   './',
   'index.html',
@@ -8,6 +8,7 @@ var CORE = [
   'context.js',
   'components/format.js',
   'components/motion.js',
+  'components/collapse.js',
   'storage.js',
   'components/icon.js',
   'components/field.js',

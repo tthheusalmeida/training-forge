@@ -152,7 +152,7 @@ with sync_playwright() as playwright:
     chk(page.inner_text('#live-region').startswith('Subiu de nível. Nível 2'), 'M3 nível anunciado')
     page.click('[data-action="closeLevelUp"]')
     leaving = animation(page, 'fade-out')
-    chk(leaving and leaving[0]['ghost'] and leaving[0]['duration'] == 160 and 'box-leave' in names(page),
+    chk(leaving and leaving[0]['ghost'] and leaving[0]['duration'] == 260 and 'box-leave' in names(page),
         'M3 aviso sai animado numa cópia (%s)' % leaving)
     chk(page.locator('.level-up:not([data-ghost])').count() == 0, 'M3 "Continuar" responde na hora')
     chk('stamp' in page.get_attribute('.compact-header-rank', 'class'), 'M4 selo do cabeçalho carimbado')
@@ -165,7 +165,7 @@ with sync_playwright() as playwright:
     page.wait_for_selector('.level-up.is-new-rank')
     stamps = animation(page, 'rank-stamp')
     ends = sorted((item['delay'], item['delay'] + item['duration']) for item in stamps)
-    chk(ends == [(150, 650), (600, 850)], 'M4 patente nova: ícone 150-650 ms, faixa 600-850 ms (%s)' % ends)
+    chk(ends == [(150, 750), (600, 950)], 'M4 patente nova: ícone 150-750 ms, faixa 600-950 ms (%s)' % ends)
     chk(page.is_enabled('[data-action="closeLevelUp"]'), 'M4 "Continuar" utilizável desde o início')
     context.close()
 
@@ -179,8 +179,8 @@ with sync_playwright() as playwright:
     page.mouse.click(x, y)
     leaving = [item for item in page.evaluate(ANIMATIONS) if item['ghost']]
     chk(run(page, 'return S.weights.length') == 1, 'M5 dado gravado na hora')
-    chk({(item['name'], item['duration']) for item in leaving} == {('fade-out', 170), ('sheet-leave', 170)},
-        'M5 folha salva sai em 170 ms (%s)' % leaving)
+    chk({(item['name'], item['duration']) for item in leaving} == {('fade-out', 270), ('sheet-leave', 270)},
+        'M5 folha salva sai em 270 ms (%s)' % leaving)
     chk(page.evaluate("document.activeElement.matches('[data-sheet=\"weight\"]')"), 'M5 foco volta à origem')
     chk(page.locator('[data-ghost] [id], [data-ghost] [data-action], [data-ghost][data-action]').count() == 0,
         'M5 cópia sem id nem ação')
@@ -192,7 +192,7 @@ with sync_playwright() as playwright:
     chk(stored(page)['weights'][0]['kg'] == 72.5, 'M5 peso no armazenamento')
 
     page.click(opener)
-    wait(page)
+    wait(page, 500)
     chk(not running(page), 'M7 folha parada')
     page.click('.sheet-close')
     page.keyboard.press('Escape')
@@ -221,7 +221,7 @@ with sync_playwright() as playwright:
     chk(page.get_attribute('#app', 'class') == 'is-navigating-choice ', 'E10 abertura da tela de escolha')
     page.click('[data-mode="empty"]')
     forward = animation(page, 'step-from-right')
-    chk(len(forward) == 3 and all(item['duration'] == 220 for item in forward)
+    chk(len(forward) == 3 and all(item['duration'] == 320 for item in forward)
         and not any('onboarding-actions' in item['target'] for item in forward),
         'M8 avançar vem da direita, botões parados (%s)' % forward)
     page.fill('#onboarding-name', 'Ana')
@@ -260,7 +260,7 @@ with sync_playwright() as playwright:
     switch = '[data-action="toggleHabitDefinition"][data-id="ice"]'
     page.click(switch)
     moved = animation(page, 'switch-off')
-    chk(len(moved) == 1 and moved[0]['duration'] == 180, 'M9 desligar desliza uma vez (%s)' % moved)
+    chk(len(moved) == 1 and moved[0]['duration'] == 280, 'M9 desligar desliza uma vez (%s)' % moved)
     wait(page)
     page.click(switch)
     chk(len(animation(page, 'switch-on')) == 1, 'M9 ligar desliza uma vez')
@@ -291,7 +291,7 @@ with sync_playwright() as playwright:
     tab(page, 'plano')
     items = animation(page, 'rise-soft')
     ends = max(item['delay'] + item['duration'] for item in items)
-    chk(items and ends <= 350, 'E3 troca de aba termina em no máximo 350 ms (%s)' % ends)
+    chk(items and ends <= 450, 'E3 troca de aba termina em no máximo 450 ms (%s)' % ends)
     chk(float(page.evaluate("getComputedStyle(document.querySelector('.screen > *')).opacity")) >= 0.35,
         'E3 a tela nunca fica vazia')
     wait(page)
@@ -403,7 +403,8 @@ with sync_playwright() as playwright:
     chk(page.evaluate("document.querySelector('[data-about=\"xp\"]').open"), 'M18 o cartão continua aberto')
     wait(page)
     page.click('[data-about="xp"] summary')
-    chk(not running(page), 'E9 fechar é seco')
+    wait(page, 500)
+    chk(not page.evaluate("document.querySelector('[data-about=\"xp\"]').open"), 'E9 cartão fechado')
     # toque: o item afunda
     x, y = center(page, '[data-about="load"] summary')
     page.mouse.move(x, y)
@@ -547,6 +548,59 @@ with sync_playwright() as playwright:
         .map(element => [element.classList.contains('is-opening'),
                          element.querySelector('.chevron').classList.contains('is-turning-open')])""", exercise)
     chk(opened == [[True, True], [True, True]], 'M23 os dois do superset entram e giram a seta (%s)' % opened)
+    context.close()
+
+    # ---- M24 a M26: recolhíveis animam abrindo e fechando ----
+    context, page = open_app()
+    page.click('.compact-header-content')
+    wait(page, 700)
+    card = '[data-about="xp"]'
+    height = "document.querySelector('[data-about=\"xp\"]').getAnimations().filter(item => !item.animationName).length"
+    closed = page.evaluate("document.querySelector('[data-about=\"xp\"]').offsetHeight")
+    page.click(card + ' summary')
+    chk(page.evaluate(height) == 1, 'M24 cartão abre animando a altura')
+    wait(page, 500)
+    page.click(card + ' summary')
+    chk(page.evaluate(height) == 1 and page.evaluate("document.querySelector('[data-about=\"xp\"]').open"),
+        'M24 cartão fecha animando a altura')
+    wait(page, 500)
+    chk(page.evaluate("""() => { const card = document.querySelector('[data-about="xp"]');
+        return [card.open, card.offsetHeight]; }""") == [False, closed], 'M24 no fim fica fechado, sem sobra')
+    page.click(card + ' summary')
+    wait(page, 100)
+    page.click(card + ' summary')
+    wait(page, 100)
+    page.click(card + ' summary')
+    wait(page, 500)
+    chk(page.evaluate("document.querySelector('[data-about=\"xp\"]').open"), 'M24 toques rápidos terminam no último')
+    context.close()
+
+    context, page = open_app()
+    exercise = first_exercise(page)
+    selector = '.exercise[data-id="%s"]' % exercise
+    if page.get_attribute(selector + ' .exercise-header', 'aria-expanded') == 'true':
+        page.click(selector + ' .exercise-header')
+        wait(page, 500)
+    animations = "document.querySelector('.exercise[data-id=\"%s\"]').getAnimations().length" % exercise
+    page.click(selector + ' .exercise-header')
+    chk(page.evaluate(animations) == 1, 'M25 exercício abre animando a altura')
+    wait(page, 500)
+    page.click(selector + ' .exercise-header')
+    chk(page.evaluate(animations) == 1 and page.locator(selector + ' [data-ghost] [data-action]').count() == 0,
+        'M25 exercício fecha animando, com a cópia sem ações')
+    wait(page, 500)
+    chk(page.locator('[data-ghost]').count() == 0, 'M25 sem cópia depois de fechar')
+    context.close()
+
+    # ---- M26: a lista de patentes mostra onde a pessoa está ----
+    context, page = open_app(state=near_level_state(6, 10))
+    page.click('.compact-header-content')
+    wait(page, 700)
+    rows = page.evaluate("""() => [...document.querySelectorAll('[data-about="ranks"] .about-rank')]
+        .map(row => [row.querySelectorAll('.rank-star.is-lit').length, row.classList.contains('is-current')])""")
+    chk(rows[0] == [3, False], 'M26 patente passada com 3 estrelas (%s)' % rows[:3])
+    chk(rows[1][1] and [current for _, current in rows].count(True) == 1, 'M26 só a atual é destacada')
+    chk(all(stars == 0 for stars, _ in rows[2:]), 'M26 as próximas apagadas')
     context.close()
 
     browser.close()
