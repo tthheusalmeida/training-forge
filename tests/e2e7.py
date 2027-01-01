@@ -43,6 +43,10 @@ with sync_playwright() as p:
     def closeLevel(pg):
         if pg.locator('.levelup').count(): pg.click('[data-a=lvlClose]'); wait(pg)
 
+    def seed(pg, n):
+        ev(pg, "for(var i=1;i<=%d;i++)S.logs[F.addDays('%s',-i)]={h:{ice:true}};window.__forja.render();" % (n, TODAY)); tab(pg, 0)
+    def persist(pg): pg.click('.hdone[data-k=ice]'); wait(pg); pg.click('.hdone[data-k=ice]'); wait(pg)
+
     # ---- P1: o exemplo nunca destrói os dados reais ----
     ctx, pg = mk(); record(pg); orig = real(pg)
     demo(pg); chk(ev(pg, "return S.settings.demo===true && Object.keys(S.logs).length>30"), 'P1 exemplo carregado e marcado')
@@ -84,9 +88,6 @@ with sync_playwright() as p:
     chk(real(pg) == orig and ev(pg, "return !S.settings.demo") and 'Não há espaço' in pg.inner_text('.sheet'), 'P1 sem espaço para .real: exemplo não carrega'); ctx.close()
 
     # ---- P2: aviso de backup ----
-    def seed(pg, n):
-        ev(pg, "for(var i=1;i<=%d;i++)S.logs[F.addDays('%s',-i)]={h:{ice:true}};window.__forja.render();" % (n, TODAY)); tab(pg, 0)
-    def persist(pg): pg.click('.hdone[data-k=ice]'); wait(pg); pg.click('.hdone[data-k=ice]'); wait(pg)
     ctx, pg = mk()
     seed(pg, 6); chk(pg.locator('.notebox.bkp').count() == 0, 'P2 6 dias: sem aviso')
     seed(pg, 7); persist(pg); chk(pg.locator('.notebox.bkp').count() == 1, 'P2 7 dias sem backup: aviso')
