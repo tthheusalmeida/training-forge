@@ -351,9 +351,10 @@ details.nums summary{min-height:44px;display:flex;align-items:center;font-family
 .dot{flex:1 1 0;min-width:0;min-height:0;max-width:26px;height:auto;aspect-ratio:1}
 .dot svg{max-width:80%;height:auto}
 @media (max-width:340px){.hbody .v{white-space:normal}.hrow{grid-template-columns:minmax(0,1fr) 88px}.dots10{gap:4px}}
-/* X de fechar: gruda no topo do sheet sem ocupar linha própria */
-.sheet .sheetx{position:sticky;top:0;z-index:2;flex:none;align-self:flex-end;margin-bottom:calc(-44px - var(--sp4))}
-#sheet-title{padding-right:52px;min-height:28px}
+/* cabeçalho fixo e opaco do sheet, com o X dentro: nada tocável fica ao lado nem por baixo */
+.sheet{padding-top:0;scroll-padding-top:64px}
+.sheethead{position:sticky;top:0;z-index:2;flex:none;display:flex;justify-content:flex-end;margin:0 calc(-1 * var(--sp4)) calc(-1 * var(--sp2));padding:var(--sp2) var(--sp4) 6px;background:var(--card);border-radius:10px 10px 0 0}
+.sheet .sheethead .grab{position:absolute;left:50%;top:var(--sp3);margin:0 0 0 -24px}
 /* dia passado em destaque */
 .datebar.past{background:var(--yellow-l);border:2px solid var(--ink);border-radius:4px;padding:var(--sp2)}
 .past-tag{font-size:15px;color:var(--red-d)}

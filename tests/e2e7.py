@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 URL = 'http://127.0.0.1:8135/'
 NOW = '2027-01-01T10:00:00-03:00'   # sexta: treino C
 TODAY = '2027-01-01'
+MON = '2027-01-04T10:00:00-03:00'   # treino A
 FAILS = []
 def chk(cond, msg):
     print('OK  ' if cond else 'FAIL', msg)
@@ -167,7 +168,6 @@ with sync_playwright() as p:
     ctx.close()
 
     # ---- P3: par do superset abre junto ----
-    MON = '2027-01-04T10:00:00-03:00'   # treino A
     def opened(pg): return pg.eval_on_selector_all('.ex.open', 'l=>l.map(e=>e.dataset.id)')
     def mark(pg, i, n):
         for k in range(n): pg.click('[data-a=set][data-id=%s][data-i="%d"]' % (i, k)); wait(pg); closeLevel(pg)
@@ -329,6 +329,33 @@ with sync_playwright() as p:
         chk(pg.evaluate('document.documentElement.scrollWidth<=%d' % vp[0]), 'P8a cabe')
         demo(pg); ev(pg, "for(var i=0;i<400;i++){var d=F.addDays('2025-01-01',i);S.logs[d]={acts:{x:{done:true,xp:1000,n:'x'}}}}window.__forja.render()"); wait(pg)
         pg.click(mi); wait(pg); t = pg.inner_text('.sheet'); chk('LENDA' in t and 'Próxima' not in t, 'P8a última patente sem "próxima"')
+        ctx.close()
+
+    # ---- R1: cabeçalho fixo do sheet, nada tocável ao lado do X ----
+    SIDE = """(()=>{var s=document.querySelector('.sheet'),h=s.querySelector('.sheethead');if(!h)return ['sem cabeçalho'];var r=h.getBoundingClientRect(),sr=s.getBoundingClientRect(),bad=[];
+      if(r.width<s.clientWidth-1)bad.push('largura');if(Math.abs(r.top-sr.top)>3)bad.push('não está no topo '+(r.top-sr.top));
+      for(var x=r.left+2;x<r.right-2;x+=4)for(var y=r.top+3;y<r.bottom-1;y+=4){var e=document.elementFromPoint(x,y);if(!e||!h.contains(e)){bad.push('vaza em '+Math.round(x)+','+Math.round(y));return bad}}return bad})()"""
+    UNDER = "(()=>{var a=document.activeElement,h=document.querySelector('.sheethead');if(!a||h.contains(a)||a.classList.contains('sheet'))return true;return a.getBoundingClientRect().top>=h.getBoundingClientRect().bottom-1})()"
+    for vp in ((320, 640), (390, 844)):
+        ctx, pg = mk(vp=vp); demo(pg)
+        def long(name, opener):
+            opener(); wait(pg)
+            mx = pg.eval_on_selector('.sheet', 'e=>e.scrollHeight-e.clientHeight')
+            for f in (0, 0.5, 1):
+                pg.eval_on_selector('.sheet', '(e,y)=>{e.scrollTop=y}', mx * f); wait(pg, 100)
+                r = pg.evaluate(SIDE); chk(r == [], 'R1 %d %s rolagem %d%%: %s' % (vp[0], name, f * 100, r))
+            under = 0
+            for i in range(45):
+                pg.keyboard.press('Shift+Tab'); under += 0 if pg.evaluate(UNDER) else 1
+            chk(under == 0, 'R1 %d %s: campo focado nunca atrás do cabeçalho (%d)' % (vp[0], name, under))
+            pg.keyboard.press('Escape'); wait(pg)
+        long('editar exercício', lambda: (tab(pg, 2), pg.click('[data-a=sheet][data-t=ex] >> nth=0')))
+        long('editar atividade', lambda: (tab(pg, 3), pg.click('[data-a=sheet][data-t=act] >> nth=0')))
+        long('histórico', lambda: (tab(pg, 1), pg.click('[data-a=ptab2][data-k=rotina]'), pg.click('[data-a=sheet][data-t=hist]')))
+        tab(pg, 2); pg.click('[data-a=sheet][data-t=ex] >> nth=0'); wait(pg); pg.fill('#en', 'editado'); pg.eval_on_selector('.sheet', 'e=>{e.scrollTop=e.scrollHeight/3}'); wait(pg, 100)
+        top = pg.eval_on_selector('.sheet', 'e=>e.getBoundingClientRect().top')
+        pg.mouse.click(40, top + 30); wait(pg); chk(pg.locator('.sheet').count() == 1 and pg.input_value('#en') == 'editado', 'R1 %d toque ao lado do X não fecha nem descarta' % vp[0])
+        pg.screenshot(path=os.path.join(tempfile.gettempdir(), 'forja-r1-%d.png' % vp[0]))
         ctx.close()
 
     # @@FIM@@
