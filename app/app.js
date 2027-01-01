@@ -742,9 +742,9 @@
       var goal = { water: num(cfg.water) + ' L', protein: cfg.protein + ' g', sleep: cfg.sleep + ' h', steps: num(cfg.steps, 0) }[k];
       h = '<h2 class="h2">' + T[0] + '</h2><div class="small">Meta do dia: ' + goal + '</div>' + field('hv', T[0] + ' (' + T[1] + ')', dec(T[2]), 'inputmode="decimal"') + '<div class="quick">' + T[3].map(function (q) { return '<button data-a="habAdd" data-k="' + k + '" data-d="' + q[1] + '">' + q[0] + '</button>'; }).join('') + '</div><button class="btn" data-a="habSave" data-k="' + k + '">Salvar</button>';
     } else if (s.t === 'weight') {
-      var wt = S.weights.filter(function (w) { return w.d === date; })[0] || {}, lw = F.weightSeries(S).slice(-1)[0];
+      var wt = S.weights.filter(function (w) { return w.d === date; })[0] || {}, lw = S.weights[S.weights.length - 1] || {};
       h = '<h2 class="h2">Peso • ' + dayLabel(date) + '</h2><div class="small">Pese em jejum, depois de ir ao banheiro. Olhe a média da semana, não o dia.</div>' +
-        '<div class="grid3">' + field('wk', 'Peso (kg)', dec(wt.kg || lw.kg), 'inputmode="decimal"') + field('wb', 'Gordura (%)', dec(wt.bf || ''), 'inputmode="decimal" placeholder="opcional"') + field('ww', 'Cintura (cm)', dec(wt.waist || ''), 'inputmode="decimal" placeholder="opcional"') + '</div><button class="btn" data-a="weightSave">Salvar +' + F.XP.weigh + ' XP</button>' + (wt.kg ? '<button class="btn danger" data-a="weightDel">Remover registro</button>' : '');
+        '<div class="grid3">' + field('wk', 'Peso (kg)', dec(wt.kg || lw.kg), 'inputmode="decimal" placeholder="' + dec(S.settings.w0) + '"') + field('wb', 'Gordura (%)', dec(wt.bf || ''), 'inputmode="decimal" placeholder="opcional"') + field('ww', 'Cintura (cm)', dec(wt.waist || ''), 'inputmode="decimal" placeholder="opcional"') + '</div><div id="wterr" class="small" role="alert" style="color:var(--red-d)" hidden></div><button class="btn" data-a="weightSave">Salvar +' + F.XP.weigh + ' XP</button>' + (wt.kg ? '<button class="btn danger" data-a="weightDel">Remover registro</button>' : '');
     } else if (s.t === 'wk') {
       var cur2 = F.workoutFor(S, date);
       function opt(k, lab) { return '<button class="btn ' + (cur2 === k ? 'yellow' : 'ghost') + '" data-a="setWk" data-k="' + (k || '') + '">' + lab + '</button>'; }
@@ -1051,8 +1051,14 @@
     habAdd: function (el) { var inp = $('#hv'), v = F.parseNum(inp.value, el.dataset.k !== 'sleep') || 0; v = Math.max(0, Math.round((v + +el.dataset.d) * 100) / 100); inp.value = dec(v); },
     habSave: function (el) { var k = el.dataset.k, v = readNum('hv', k !== 'sleep'); if (isNaN(v)) v = 0; sheet = null; commit(function () { var l = logFor(date); l.h = l.h || {}; l.h[k] = v; if (l.hp) delete l.hp[k]; }); },
     weightSave: function () {
-      var kg = readNum('wk', false), bf = readNum('wb', false), wa = readNum('ww', false); if (!(kg > 20 && kg < 400)) return; sheet = null;
-      commit(function () { S.weights = S.weights.filter(function (w) { return w.d !== date; }); var o = { d: date, kg: Math.round(kg * 10) / 10 }; if (bf > 0) o.bf = bf; if (wa > 0) o.waist = wa; S.weights.push(o); S.weights.sort(function (a, b) { return a.d < b.d ? -1 : 1; }); });
+      var kg = readNum('wk', false), bf = readNum('wb', false), wa = readNum('ww', false);
+      var bad = [['wk', 'kg', kg, 'Peso', true], ['wb', 'bf', bf, 'Gordura', false], ['ww', 'waist', wa, 'Cintura', false]].filter(function (c) { return (c[4] || $('#' + c[0]).value.trim()) && !F.inRange(c[1], c[2]); })[0];
+      if (bad) {
+        var err = $('#wterr', layer), r = F.RANGE[bad[1]];
+        err.textContent = bad[3] + ': digite um número de ' + num(r[0]) + ' a ' + num(r[1]) + '.'; err.hidden = false; $('#' + bad[0]).focus(); return;
+      }
+      sheet = null;
+      commit(function () { S.weights = S.weights.filter(function (w) { return w.d !== date; }); var o = { d: date, kg: Math.round(kg * 10) / 10 }; if (!isNaN(bf)) o.bf = bf; if (!isNaN(wa)) o.waist = wa; S.weights.push(o); S.weights.sort(function (a, b) { return a.d < b.d ? -1 : 1; }); });
     },
     weightDel: function () { sheet = null; commit(function () { S.weights = S.weights.filter(function (w) { return w.d !== date; }); }); },
     setWk: function (el) { var k = el.dataset.k || null; sheet = null; commit(function () { logFor(date).wk = k; }); },
@@ -1267,11 +1273,21 @@
     if (!f) return;
     var v = F.parseNum(el.value, f === 'h.protein' || f === 'h.steps' || f === 'runmin');
     if (f === 'runmin' || f === 'runkm') { var l = logFor(date); l.run = l.run || {}; l.run[f === 'runmin' ? 'min' : 'km'] = isNaN(v) ? 0 : v; save(); return; }
-    var p = f.split('.');
-    if (p[0] === 's') {
-      if (p[1] === 'start') { if (/^\d{4}-\d\d-\d\d$/.test(el.value)) S.settings.start = el.value; }
-      else if (v > 0) S.settings[p[1]] = p[1] === 'months' ? Math.max(1, Math.min(24, Math.round(v))) : v;
-    } else if (p[0] === 'h' && v > 0) S.settings.habits[p[1]] = v;
+    var p = f.split('.'), key = p[1];
+    if (key === 'start') { if (/^\d{4}-\d\d-\d\d$/.test(el.value)) S.settings.start = el.value; save(); return; }
+    var target = p[0] === 's' ? S.settings : p[0] === 'h' ? S.settings.habits : null;
+    if (!target) return;
+    var card = el.closest('.card'), old = $('.ferr', card);
+    if (old) old.remove();
+    if (!F.inRange(key, v)) {   // mesmo limite de migrate: senão o valor voltaria ao padrão na próxima abertura
+      el.value = dec(target[key]);
+      var msg = document.createElement('div');
+      msg.className = 'small ferr'; msg.setAttribute('role', 'alert'); msg.style.cssText = 'color:var(--red-d);margin-top:8px';
+      msg.textContent = card.querySelector('label[for="' + el.id + '"]').textContent + ': use um número de ' + num(F.RANGE[key][0]) + ' a ' + num(F.RANGE[key][1]) + '. O valor anterior foi mantido.';
+      card.appendChild(msg);
+      return;
+    }
+    target[key] = key === 'months' ? Math.round(v) : v;
     save();
   });
   document.addEventListener('pointerdown', function () { lastTouch = Date.now(); }, true);

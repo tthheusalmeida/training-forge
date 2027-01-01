@@ -110,6 +110,28 @@ with sync_playwright() as p:
         chk(all(g == 16 for g in gaps), 'D1 %s: 16 px entre cartões %s' % (k, gaps))
     ctx.close()
 
+    # ---- P7: números inválidos avisam ----
+    ctx, pg = mk(); tab(pg, 0); xp = ev(pg, "return F.totalXP(S)")
+    pg.click('.hrow[data-k=weight] [data-a=sheet]'); wait(pg)
+    chk(pg.input_value('#wk') == '' and pg.get_attribute('#wk', 'placeholder') == '72', 'P7 primeiro uso: campo vazio com peso inicial de placeholder')
+    pg.click('[data-a=weightSave]'); wait(pg)
+    chk(pg.locator('#wterr').is_visible() and ev(pg, "return S.weights.length") == 0 and ev(pg, "return F.totalXP(S)") == xp, 'P7 salvar sem digitar: sem pesagem nem XP, com aviso')
+    pg.fill('#wk', '721'); pg.click('[data-a=weightSave]'); wait(pg)
+    chk('20 a 400' in pg.inner_text('#wterr') and pg.get_attribute('#wterr', 'role') == 'alert' and ev(pg, "return S.weights.length") == 0, 'P7 721: aviso e não grava')
+    pg.fill('#wk', '71,5'); pg.fill('#ww', 'abc'); pg.click('[data-a=weightSave]'); wait(pg)
+    chk('Cintura' in pg.inner_text('#wterr') and ev(pg, "return S.weights.length") == 0, 'P7 cintura ilegível: aviso e não grava')
+    pg.fill('#ww', ''); pg.click('[data-a=weightSave]'); wait(pg, 600); closeLevel(pg)
+    chk(ev(pg, "return S.weights.length") == 1, 'P7 peso válido grava')
+    pg.click('[data-a=day][data-d="-1"]'); wait(pg); pg.click('.hrow[data-k=weight] [data-a=sheet]'); wait(pg)
+    chk(pg.input_value('#wk') == '71,5', 'P7 com pesagem anterior o campo vem preenchido'); pg.keyboard.press('Escape'); wait(pg)
+    tab(pg, 3)
+    for bad in ('6', 'abc'):
+        pg.fill('#f2', bad); pg.dispatch_event('#f2', 'change'); wait(pg)
+        chk(pg.input_value('#f2') == '65' and ev(pg, "return S.settings.wg") == 65 and pg.locator('.ferr[role=alert]').count() == 1, 'P7 meta "%s": aviso e volta ao salvo' % bad)
+    pg.reload(); pg.wait_for_selector('.screen'); wait(pg); tab(pg, 3); chk(pg.input_value('#f2') == '65', 'P7 igual após recarregar')
+    pg.fill('#g1', '2,5'); pg.dispatch_event('#g1', 'change'); wait(pg); chk(ev(pg, "return S.settings.habits.water") == 2.5 and pg.locator('.ferr').count() == 0, 'P7 meta válida grava')
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

@@ -630,4 +630,15 @@ t('aviso de backup', () => {
   assert.strictEqual(F.backupDue(s, T, null, null), false, 'nunca no exemplo');
 });
 
+t('limites de números: mesmos para a interface e para migrate', () => {
+  assert.ok(F.inRange('kg', 20) && F.inRange('kg', 400) && !F.inRange('kg', 19.9) && !F.inRange('kg', 721) && !F.inRange('kg', NaN));
+  assert.ok(F.inRange('bf', 0.1) && !F.inRange('bf', 0) && !F.inRange('bf', 81));
+  assert.ok(F.inRange('waist', 20) && !F.inRange('waist', 301));
+  assert.ok(!F.inRange('wg', 6) && F.inRange('wg', 65) && !F.inRange('months', 25) && !F.inRange('steps', 99));
+  Object.keys(F.RANGE).forEach(k => assert.ok(F.RANGE[k][0] < F.RANGE[k][1], k));
+  const m = F.migrate({ settings: { wg: 6, habits: { water: 50 } }, weights: [{ d: '2026-12-01', kg: 721 }, { d: '2026-12-02', kg: 400, bf: 81, waist: 300 }] }, '2026-12-31');
+  assert.strictEqual(m.settings.wg, 65); assert.strictEqual(m.settings.habits.water, 3);
+  assert.deepStrictEqual(m.weights, [{ d: '2026-12-02', kg: 400, waist: 300 }]);
+});
+
 console.log('\n' + n + ' testes passaram');
