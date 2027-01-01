@@ -1948,6 +1948,8 @@
       if (context.view === 'ajustes') render();
     });
     window.addEventListener('pagehide', flushSave);
+    /* Sem um ouvinte de toque o iPhone não aplica o :active. */
+    document.addEventListener('touchstart', function () {}, { passive: true });
     window.addEventListener('storage', function (event) {
       if (event.key === STORAGE_KEY || event.key === null) reloadIfChangedElsewhere();
     });

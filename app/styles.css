@@ -2132,3 +2132,52 @@ button.compact-header-content:focus-visible {
   stroke-width: 3.2;
   transform: scale(0.88);
 }
+
+/* ---------- movimento: variáveis ---------- */
+:root {
+  --motion-press: 90ms;
+  --motion-quick: 180ms;
+  --motion-base: 240ms;
+  --motion-ceremony: 500ms;
+  --motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-stamp: cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+/* ---------- movimento: resposta ao toque (aperta em 90 ms, solta em 150 ms) ---------- */
+.exercise-header,
+button.habit-main,
+.onboarding-link,
+summary,
+.exercise-row,
+.compact-header-content {
+  transition: opacity 150ms ease-out;
+}
+.exercise-header:active,
+button.habit-main:active,
+.onboarding-link:active,
+summary:active,
+.exercise-row:active,
+.compact-header-content:active {
+  opacity: 0.6;
+  transition-duration: var(--motion-press);
+}
+.onboarding-option {
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+.onboarding-option:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+  transition-duration: var(--motion-press);
+}
+.segmented button,
+.switch {
+  transition: transform 150ms ease-out;
+}
+.segmented button:active,
+.switch:active {
+  transform: scale(0.94);
+  transition-duration: var(--motion-press);
+}
