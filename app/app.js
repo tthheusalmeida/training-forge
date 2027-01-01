@@ -620,7 +620,7 @@
     else if (progTab === 'forca') h += progForca(H);
     else h += progRotina(H, map);
     h += '</div>';
-    if (progTab === 'rotina') h += '<button class="btn" data-a="sheet" data-t="hist">[ Ver histórico completo → ]</button>';
+    if (progTab === 'rotina' && Object.keys(map).some(function (d) { return map[d] > 0; })) h += '<button class="btn ghost" data-a="sheet" data-t="hist">Ver histórico completo</button>';
     return h + '</div>';
   }
 

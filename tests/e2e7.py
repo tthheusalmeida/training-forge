@@ -254,6 +254,11 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(tempfile.gettempdir(), 'forja-d4.png'), full_page=True)
     ctx.close()
 
+    # ---- D9: botão de histórico ----
+    ctx, pg = mk(); tab(pg, 1); pg.click('[data-a=ptab2][data-k=rotina]'); wait(pg); chk(pg.locator('[data-a=sheet][data-t=hist]').count() == 0, 'D9 vazio não mostra o botão')
+    seed(pg, 2); tab(pg, 1); bt = pg.locator('[data-a=sheet][data-t=hist]')
+    chk(bt.count() == 1 and 'ghost' in bt.get_attribute('class') and bt.inner_text().upper() == 'VER HISTÓRICO COMPLETO', 'D9 com dados: botão ghost'); bt.click(); wait(pg); chk(pg.locator('.sheet').count() == 1, 'D9 abre o histórico'); ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
