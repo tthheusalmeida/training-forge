@@ -4,6 +4,7 @@ CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 TMP = tempfile.gettempdir()
 import json, os, re, subprocess, sys
 from playwright.sync_api import sync_playwright
+from seed import skip_onboarding
 
 URL = 'http://127.0.0.1:8126/'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +29,7 @@ with sync_playwright() as p:
         pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and not any(i in m.text for i in IGN) else None)
         if clock: pg.clock.install(time=clock)
         if init: pg.add_init_script(init)
+        skip_onboarding(pg)
         pg.goto(URL); pg.wait_for_selector('.screen'); pg.wait_for_timeout(300)
         return ctx, pg, errs
 

@@ -123,6 +123,7 @@ def near_level_state():
 
 def capture(app_dir, out_dir):
     from playwright.sync_api import sync_playwright
+    from seed import skip_onboarding
     os.makedirs(out_dir, exist_ok=True)
     dialect = dialect_of(app_dir)
     server = serve(os.path.abspath(app_dir))
@@ -147,6 +148,7 @@ def capture(app_dir, out_dir):
             if stored is not None:
                 page.add_init_script("if(!sessionStorage.getItem('seeded')){localStorage.setItem('forja.v1',%s);"
                                      "sessionStorage.setItem('seeded','1')}" % json.dumps(stored))
+            skip_onboarding(page)
             page.goto(url)
             page.wait_for_selector('.screen')
             page.evaluate('document.fonts.ready.then(() => 1)')

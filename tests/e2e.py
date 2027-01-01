@@ -2,6 +2,7 @@ import os, tempfile
 CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 import sys, json, subprocess, time, os
 from playwright.sync_api import sync_playwright
+from seed import skip_onboarding
 
 OUT = 'shots'
 os.makedirs(OUT, exist_ok=True)
@@ -12,6 +13,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, locale='pt-BR', timezone_id='America/Sao_Paulo')
     pg = ctx.new_page(); pg.clock.install(time='2026-12-31T10:00:00-03:00')
+    skip_onboarding(pg)
     pg.on('console', lambda m: errors.append(('console', m.type, m.text)) if m.type in ('error', 'warning') and 'fonts.g' not in m.text and 'ERR_' not in m.text else None)
     pg.on('pageerror', lambda e: errors.append(('pageerror', str(e))))
     pg.goto(URL)

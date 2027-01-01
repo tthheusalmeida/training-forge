@@ -3,6 +3,7 @@ import os, tempfile
 CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 import os, re, sys
 from playwright.sync_api import sync_playwright
+from seed import skip_onboarding
 URL='http://127.0.0.1:8128/'; HERE=os.path.dirname(os.path.abspath(__file__)); F=[]
 def chk(c,m):
     print('OK  ' if c else 'FAIL',m); 
@@ -13,7 +14,7 @@ with sync_playwright() as p:
     def mk(vp=(390,844)):
         ctx=b.new_context(viewport={'width':vp[0],'height':vp[1]},locale='pt-BR',timezone_id='America/Sao_Paulo'); pg=ctx.new_page(); errs=[]
         pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
-        pg.clock.install(time='2027-01-05T10:00:00-03:00'); pg.goto(URL); pg.wait_for_selector('.screen'); pg.wait_for_timeout(300); return ctx,pg,errs
+        pg.clock.install(time='2027-01-05T10:00:00-03:00'); skip_onboarding(pg); pg.goto(URL); pg.wait_for_selector('.screen'); pg.wait_for_timeout(300); return ctx,pg,errs
     tab=lambda pg,i:(pg.click('.tab-bar button >> nth=%d'%i),pg.wait_for_timeout(250))
     # P2
     ctx,pg,errs=mk()

@@ -31,6 +31,13 @@
   var viewPlan = window.ForjaScreens.viewPlan;
   var viewSettings = window.ForjaScreens.viewSettings;
   var viewAbout = window.ForjaScreens.viewAbout;
+  var ONBOARDING_STEP_COUNT = window.ForjaScreens.ONBOARDING_STEP_COUNT;
+  var viewOnboarding = window.ForjaScreens.viewOnboarding;
+  var createDraft = window.ForjaScreens.createDraft;
+  var collectDraft = window.ForjaScreens.collectDraft;
+  var resetStep = window.ForjaScreens.resetStep;
+  var validateStep = window.ForjaScreens.validateStep;
+  var buildState = window.ForjaScreens.buildState;
   var sheetHtml = window.ForjaScreens.sheetHtml;
 
   function queryElement(selector, container) {
@@ -76,6 +83,7 @@
   }
   var saveTimer = null;
   function write() {
+    if (context.onboarding) return true; // primeiro uso: só grava no "Concluir"
     if (context.corrupt && !dirty) return true; // nada novo para gravar: preserva o texto original
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(context.appState));
@@ -110,6 +118,8 @@
     return true;
   }
   context.appState = load();
+  /* Primeiro uso: nada gravado e o armazenamento funciona. Chave presente, mesmo ilegível: nunca. */
+  context.onboarding = !context.memoryOnly && readStorage(STORAGE_KEY) === null ? { step: 0 } : null;
   context.view = 'hoje';
   context.date = today();
   context.sheet = null;
@@ -231,17 +241,20 @@
     queryAllElements('[data-bar-key]', context.root).forEach(function (element) {
       previousBars[context.view + '|' + context.date + '|' + element.dataset.barKey] = element.style.width;
     });
-    context.root.className = (navigationEffect ? 'is-navigating ' : '') + 'below-compact-header';
-    context.root.innerHTML =
-      (context.view === 'hoje'
-        ? viewToday()
-        : context.view === 'progresso'
-          ? viewProgress()
-          : context.view === 'plano'
-            ? viewPlan()
-            : context.view === 'sobre'
-              ? viewAbout()
-              : viewSettings()) + renderTabBar();
+    var isOnboarding = !!context.onboarding;
+    context.root.className = (navigationEffect ? 'is-navigating ' : '') + (isOnboarding ? '' : 'below-compact-header');
+    if (context.mini) context.mini.hidden = isOnboarding;
+    context.root.innerHTML = isOnboarding
+      ? viewOnboarding()
+      : (context.view === 'hoje'
+          ? viewToday()
+          : context.view === 'progresso'
+            ? viewProgress()
+            : context.view === 'plano'
+              ? viewPlan()
+              : context.view === 'sobre'
+                ? viewAbout()
+                : viewSettings()) + renderTabBar();
     context.layer.innerHTML = context.sheet ? sheetHtml() : '';
     window.scrollTo(0, scrollTop);
     afterRender();
@@ -503,6 +516,7 @@
   }
   /* Virada de dia com o app aberto: se o usuário via "hoje", acompanha; se foi para outro dia de propósito, mantém. */
   function checkDay() {
+    if (context.onboarding) return;
     var currentToday = today();
     if (currentToday === lastToday) return;
     if (context.sheet) {
@@ -1403,7 +1417,48 @@
         render();
         return;
       }
-      leaveDemo(Forja.defaultState(today()));
+      if (context.memoryOnly) leaveDemo(Forja.defaultState(today()));
+      else startOver();
+    },
+    chooseStart: function (element) {
+      var mode = element.dataset.mode,
+        previous = context.onboarding.draft;
+      context.onboarding = { step: 1, draft: previous && previous.mode === mode ? previous : createDraft(mode) };
+      showOnboardingStep();
+    },
+    nextOnboardingStep: function () {
+      var onboarding = context.onboarding;
+      collectDraft(onboarding.draft, context.root);
+      onboarding.errors = validateStep(onboarding.draft, onboarding.step);
+      var invalid = Object.keys(onboarding.errors)[0];
+      if (invalid) {
+        render();
+        queryElement('#onboarding-' + invalid).focus();
+        return;
+      }
+      advanceOnboarding();
+    },
+    skipOnboardingStep: function () {
+      resetStep(context.onboarding.draft, context.onboarding.step);
+      context.onboarding.errors = {};
+      advanceOnboarding();
+    },
+    previousOnboardingStep: function () {
+      collectDraft(context.onboarding.draft, context.root);
+      context.onboarding.errors = {};
+      context.onboarding.step--;
+      showOnboardingStep();
+    },
+    toggleOnboardingFight: function () {
+      collectDraft(context.onboarding.draft, context.root);
+      context.onboarding.draft.fight = !context.onboarding.draft.fight;
+      render();
+    },
+    toggleOnboardingHabit: function (element) {
+      var draft = context.onboarding.draft;
+      collectDraft(draft, context.root);
+      draft.habitsOn[element.dataset.key] = !draft.habitsOn[element.dataset.key];
+      render();
     },
     installApp: function () {
       if (!context.deferredPrompt) return;
@@ -1417,6 +1472,44 @@
       closeLevelUp(element);
     },
   };
+  /* Cada tela nova do primeiro uso começa no topo, com o foco no título. */
+  function showOnboardingStep() {
+    window.scrollTo(0, 0);
+    render();
+    var title = queryElement('#onboarding-title');
+    if (title) title.focus({ preventScroll: true });
+  }
+  function advanceOnboarding() {
+    if (context.onboarding.step < ONBOARDING_STEP_COUNT) {
+      context.onboarding.step++;
+      showOnboardingStep();
+      return;
+    }
+    var state = buildState(context.onboarding.draft);
+    window.scrollTo(0, 0);
+    replaceState(state);
+  }
+  /* "Apagar tudo": a cópia de segurança já foi feita; remove o que está gravado e volta à escolha. */
+  function startOver() {
+    clearTimeout(saveTimer);
+    dirty = false;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(KEY_REAL_DATA);
+    } catch (error) {
+      context.memoryOnly = true;
+    }
+    context.appState = Forja.defaultState(today());
+    context.onboarding = { step: 0 };
+    context.corrupt = false;
+    context.backupShown = null;
+    context.sheet = null;
+    context.view = 'hoje';
+    context.date = today();
+    lastToday = context.date;
+    context.openOverrides = {};
+    showOnboardingStep();
+  }
   function setHabit(key, value) {
     var log = logFor(context.date);
     log.h = log.h || {};
@@ -1439,6 +1532,7 @@
     render();
   }
   function replaceState(migrated) {
+    context.onboarding = null;
     context.appState = migrated;
     dirty = true;
     context.corrupt = false;
@@ -1739,6 +1833,7 @@
   }
   /* Lembretes do app aberto: cada evento dispara em (início − aviso), dentro de 45 min. */
   function checkReminders() {
+    if (context.onboarding) return;
     var notifications = context.appState.settings.notif;
     readPermission();
     if (!notifications.on || context.notificationPermission !== 'granted') return;
@@ -1825,7 +1920,7 @@
   /* Nova versão do app: recarrega sozinho, mas só quando é seguro (sem sheet aberta nem toque recente). */
   function tryUpdate() {
     if (!updatePending) return;
-    if (context.sheet || queryElement('.level-up') || Date.now() - lastTouch < 5000 || closing) {
+    if (context.onboarding || context.sheet || queryElement('.level-up') || Date.now() - lastTouch < 5000 || closing) {
       setTimeout(tryUpdate, 4000);
       return;
     }

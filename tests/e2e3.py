@@ -3,6 +3,7 @@ CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 TMP = tempfile.gettempdir()
 import json
 from playwright.sync_api import sync_playwright
+from seed import skip_onboarding
 URL='http://127.0.0.1:8126/'
 ok=lambda c,m: print(('OK  ' if c else 'FAIL'),m)
 with sync_playwright() as p:
@@ -14,6 +15,7 @@ with sync_playwright() as p:
         pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text and 'fonts.g' not in m.text else None)
         if clock: pg.clock.install(time=clock)
         if init: pg.add_init_script(init)
+        skip_onboarding(pg)
         return ctx,pg,errs
     # C3 corrompido
     ctx,pg,errs=newpage("if(!sessionStorage.s){localStorage.setItem('forja.v1','{broken');sessionStorage.s=1}")

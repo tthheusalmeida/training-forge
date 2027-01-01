@@ -561,10 +561,10 @@
       html += '<button class="button ghost" data-action="closeSheet">Fechar</button>';
     } else if (current.name === 'demo') {
       html =
-        '<h2 class="heading-2">Dados de exemplo</h2><p class="small">Isto substitui o que você registrou por 9 semanas de dados fictícios, só para ver o app cheio. Exporte um backup antes se já tem dados seus.</p><button class="button" data-action="confirmDemo">Carregar exemplo</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+        '<h2 class="heading-2">Ver o app cheio (dados fictícios)</h2><p class="small">Isto substitui o que você registrou por 9 semanas de dados fictícios, só para ver o app cheio. Exporte um backup antes se já tem dados seus.</p><button class="button" data-action="confirmDemo">Carregar dados fictícios</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
     } else if (current.name === 'wipe') {
       html =
-        '<h2 class="heading-2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes saem deste aparelho. Se houver registros, uma cópia fica em Ajustes, Restaurar versão anterior, até a próxima importação, exclusão ou exemplo.</p><button class="button danger" data-action="confirmWipe">Apagar tudo</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+        '<h2 class="heading-2">Apagar tudo?</h2><p class="small">Treinos, pesos, hábitos e ajustes saem deste aparelho e você volta à tela inicial. Se houver registros, uma cópia fica em Restaurar versão anterior até a próxima importação, exclusão ou dados fictícios.</p><button class="button danger" data-action="confirmWipe">Apagar tudo</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
     } else if (current.name === 'importConfirm') {
       var formatLine = function (entry) {
         return (

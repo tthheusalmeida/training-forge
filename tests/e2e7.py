@@ -3,6 +3,7 @@ import os, tempfile
 CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 import json, os, sys, tempfile
 from playwright.sync_api import sync_playwright
+from seed import skip_onboarding
 
 URL = 'http://127.0.0.1:8135/'
 NOW = '2027-01-01T10:00:00-03:00'   # sexta: treino C
@@ -25,6 +26,7 @@ with sync_playwright() as p:
         pg.on('console', lambda m: ERRS.append(m.text) if m.type == 'error' else None)
         if clock: pg.clock.install(time=clock)
         if init: pg.add_init_script(init)
+        skip_onboarding(pg)
         pg.goto(URL); pg.wait_for_selector('.screen'); pg.wait_for_timeout(300)
         return ctx, pg
     def wait(pg, ms=350): pg.wait_for_timeout(ms)
@@ -34,7 +36,9 @@ with sync_playwright() as p:
     def real(pg): return ev(pg, "return JSON.stringify([S.logs,S.weights,S.plan])")
     def sheet(pg, t): pg.click('[data-action=openSheet][data-sheet=%s]' % t); wait(pg)
     def demo(pg): tab(pg, 3); sheet(pg, 'demo'); pg.click('[data-action=confirmDemo]'); wait(pg, 600)
-    def wipe(pg): tab(pg, 3); sheet(pg, 'wipe'); pg.click('[data-action=confirmWipe]'); wait(pg, 600)
+    def wipe(pg):   # apagar leva ao primeiro uso; ao recarregar, o helper grava o estado padrão
+        tab(pg, 3); sheet(pg, 'wipe'); pg.click('[data-action=confirmWipe]'); wait(pg, 600)
+        pg.reload(); pg.wait_for_selector('.tab-bar'); wait(pg)
     def restore(pg): tab(pg, 3); sheet(pg, 'restore'); pg.click('[data-action=confirmRestore]'); wait(pg, 600)
     def back(pg): tab(pg, 0); pg.click('[data-action=exitDemo]'); wait(pg, 600)
     def addWeight(pg, kg):
@@ -78,7 +82,7 @@ with sync_playwright() as p:
     demo(pg); tab(pg, 3)
     with pg.expect_download(): pg.click('[data-action=exportBackup]')
     wait(pg); chk(ls(pg, 'forja.v1.lastBackup') is None, 'P1 exportar no exemplo não grava lastBackup')
-    sheet(pg, 'wipe'); chk('até a próxima importação, exclusão ou exemplo' in pg.inner_text('.sheet'), 'D10.1 texto do apagar')
+    sheet(pg, 'wipe'); chk('até a próxima importação, exclusão ou dados fictícios' in pg.inner_text('.sheet'), 'D10.1 texto do apagar')
     ctx.close()
 
     # sem registros mas com plano editado

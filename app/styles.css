@@ -2037,3 +2037,76 @@ button.compact-header-content:focus-visible {
     letter-spacing: 0;
   }
 }
+
+/* ---------- primeiro uso ---------- */
+.onboarding-title {
+  font-family: var(--title-font);
+  font-size: 32px;
+  line-height: 1.1;
+  margin: var(--space-2) 0 var(--space-4);
+  text-transform: uppercase;
+}
+.onboarding-title:focus {
+  outline: none;
+}
+.onboarding-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.onboarding-link {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--space-2);
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+}
+.onboarding-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.onboarding-day select {
+  min-height: 44px;
+  min-width: 140px;
+  padding: 0 var(--space-2);
+  border: 2px solid var(--ink);
+  background: var(--card);
+  font: inherit;
+  color: var(--ink);
+}
+.onboarding-times summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.onboarding-times .field {
+  margin-top: var(--space-2);
+}
+.onboarding-error {
+  color: var(--red-dark);
+}
+.onboarding-rank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+.onboarding-actions {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
