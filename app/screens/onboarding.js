@@ -17,7 +17,7 @@
 
   var STEP_COUNT = 4;
   var STEP_TITLES = ['Você', 'Meta', 'Sua semana', 'Hábitos'];
-  var WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  var WEEK_ORDER = window.ForjaComponents.WEEK_ORDER;
   var WORKOUT_OPTIONS = [
     ['A', 'Treino A'],
     ['B', 'Treino B'],

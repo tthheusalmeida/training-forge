@@ -25,8 +25,7 @@
     return parseIsoDate(isoDate).getDay();
   }
   function weekStart(isoDate) {
-    var weekday = weekdayOf(isoDate);
-    return addDays(isoDate, -((weekday + 6) % 7));
+    return addDays(isoDate, -weekdayOf(isoDate));
   }
   function videoSearchUrl(searchTerm) {
     return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(searchTerm);
@@ -1830,12 +1829,12 @@
     });
     return earliest;
   }
-  /* Período resolvido em datas: 4 semanas e 3 meses alinhados à segunda-feira. */
+  /* Período resolvido em datas: 4 semanas e 3 meses alinhados ao domingo. */
   function periodRange(state, today, period) {
-    var monday = weekStart(today),
+    var currentWeekStart = weekStart(today),
       from;
-    if (period === '4s') from = addDays(monday, -21);
-    else if (period === '3m') from = addDays(monday, -84);
+    if (period === '4s') from = addDays(currentWeekStart, -21);
+    else if (period === '3m') from = addDays(currentWeekStart, -84);
     else {
       period = 'tudo';
       from = weekStart(firstDate(state));

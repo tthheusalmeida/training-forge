@@ -8,9 +8,12 @@ App de treino gamificado (PWA) para acompanhar séries, cargas, corridas, ativid
 - **Progresso:** resumo, corpo, força e rotina.
 - **Plano:** semana e treinos editáveis.
 - **Ajustes:** perfil, lembretes, metas, atividades, hábitos, backup e "Ver o app cheio (dados fictícios)".
-- **Sobre:** explica patentes e estrelas, a sequência (o foguinho), XP, subida de carga, corrida, lembretes, dados e instalação.
+- **Sobre:** explica patentes e estrelas (com as patentes já concluídas e onde você está), a sequência (o foguinho), XP, subida de carga, corrida, lembretes, dados e instalação.
 - **Duas abas abertas:** a que ficou para trás recarrega em vez de gravar por cima da outra.
 - **Patentes:** 17, uma a cada 4 níveis (Júnior, Intermediário e Sênior da 5ª à 1ª classe, Grande Cavaleiro Mágico e Rei Mago), cada uma com ícone e 3 estrelas que acendem uma por nível.
+
+- **Semana de domingo a sábado** nas listas de dias, calendários, gráficos e totais semanais.
+- **Transições:** o app responde ao toque; abas e dias deslizam sem piscar; folhas entram e saem animadas por qualquer caminho; blocos recolhíveis abrem e fecham deslizando; o primeiro uso acompanha o sentido dos passos; patente nova tem comemoração própria. Nenhuma animação atrasa a gravação, e a opção de **reduzir movimento** do aparelho desliga todas.
 
 ## Rodar localmente
 ```

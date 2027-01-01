@@ -70,23 +70,21 @@
         '</button>'
       );
     }).join('');
-    var weekdayButtons = [1, 2, 3, 4, 5, 6, 0]
-      .map(function (weekday) {
-        return (
-          '<button type="button" data-action="toggleActivityDay" data-weekday="' +
-          weekday +
-          '" aria-pressed="' +
-          (activity.days.indexOf(weekday) >= 0) +
-          '" aria-label="' +
-          WEEKDAY_NAMES[weekday] +
-          '" style="' +
-          (activity.days.indexOf(weekday) >= 0 ? 'background:var(--yellow)' : '') +
-          '">' +
-          WEEKDAY_SHORT_NAMES[weekday] +
-          '</button>'
-        );
-      })
-      .join('');
+    var weekdayButtons = window.ForjaComponents.WEEK_ORDER.map(function (weekday) {
+      return (
+        '<button type="button" data-action="toggleActivityDay" data-weekday="' +
+        weekday +
+        '" aria-pressed="' +
+        (activity.days.indexOf(weekday) >= 0) +
+        '" aria-label="' +
+        WEEKDAY_NAMES[weekday] +
+        '" style="' +
+        (activity.days.indexOf(weekday) >= 0 ? 'background:var(--yellow)' : '') +
+        '">' +
+        WEEKDAY_SHORT_NAMES[weekday] +
+        '</button>'
+      );
+    }).join('');
     return (
       '<h2 class="heading-2">' +
       (id ? 'Editar atividade' : 'Nova atividade') +
@@ -434,23 +432,21 @@
             (reminder.lead || 0) +
             '"></div><div class="small">Os dias vêm do cronograma do Plano.</div>'
           : '<div class="field"><label>Dias</label><div class="quick-options">' +
-            [1, 2, 3, 4, 5, 6, 0]
-              .map(function (weekday) {
-                return (
-                  '<button type="button" data-action="toggleReminderDay" data-id="' +
-                  reminder.id +
-                  '" data-weekday="' +
-                  weekday +
-                  '" aria-pressed="' +
-                  (reminder.days.indexOf(weekday) >= 0) +
-                  '" style="' +
-                  (reminder.days.indexOf(weekday) >= 0 ? 'background:var(--yellow)' : '') +
-                  '">' +
-                  WEEKDAY_SHORT_NAMES[weekday] +
-                  '</button>'
-                );
-              })
-              .join('') +
+            window.ForjaComponents.WEEK_ORDER.map(function (weekday) {
+              return (
+                '<button type="button" data-action="toggleReminderDay" data-id="' +
+                reminder.id +
+                '" data-weekday="' +
+                weekday +
+                '" aria-pressed="' +
+                (reminder.days.indexOf(weekday) >= 0) +
+                '" style="' +
+                (reminder.days.indexOf(weekday) >= 0 ? 'background:var(--yellow)' : '') +
+                '">' +
+                WEEKDAY_SHORT_NAMES[weekday] +
+                '</button>'
+              );
+            }).join('') +
             '</div></div>') +
         '<button class="button" data-action="saveReminder" data-id="' +
         reminder.id +

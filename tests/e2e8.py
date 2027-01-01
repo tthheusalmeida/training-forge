@@ -109,6 +109,8 @@ with sync_playwright() as playwright:
     text = page.inner_text('.level-up')
     chk('NÍVEL 5' in text and 'nova patente' in text.lower() and 'júnior 4ª classe' in text.lower(),
         'P7 overlay com a nova patente: %r' % text)
+    # o ícone é carimbado até 650 ms (o relógio é simulado, a animação CSS não)
+    page.evaluate('Promise.all(document.getAnimations().map(animation => animation.finished))')
     chk(badge_state(page, '.level-up .rank-badge') == dict(lit=0, stars=3, starsRightOfIcon=True, starsWidth=68),
         'P7 selo grande: %s' % badge_state(page, '.level-up .rank-badge'))
     page.screenshot(path='shots/p7.png')
@@ -573,7 +575,9 @@ with sync_playwright() as playwright:
         page.wait_for_selector('.tab-bar button[data-view=sobre]', timeout=40000)  # recarrega sozinho
         wait(page, 1000)
         cache_names = page.evaluate('caches.keys()')
-        chk(cache_names == ['forja-v11'], 'C3 atualizou o cache: %s' % cache_names)
+        with open(os.path.join(ROOT, 'app', 'sw.js'), encoding='utf-8') as file:
+            current_cache = re.search(r"var CACHE = '([^']+)'", file.read()).group(1)
+        chk(cache_names == [current_cache], 'C3 atualizou o cache: %s' % cache_names)
         chk(page.evaluate("JSON.parse(localStorage.getItem('forja.v1')).logs") == before and before,
             'C3 dados mantidos depois de atualizar')
         server.shutdown()

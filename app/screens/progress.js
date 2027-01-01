@@ -28,12 +28,12 @@
   var smallHead = window.ForjaScreens.smallHead;
 
   function weekBars() {
-    var monday = Forja.weekStart(context.date === today() ? today() : context.date),
+    var sunday = Forja.weekStart(context.date === today() ? today() : context.date),
       values = [],
       maximum = 100,
       index;
     for (index = 0; index < 7; index++) {
-      var dayDate = Forja.addDays(monday, index),
+      var dayDate = Forja.addDays(sunday, index),
         breakdown = Forja.dayBreakdown(context.appState, dayDate);
       var restXP = breakdown.runXP + breakdown.actXP,
         activities = Forja.dayActivities(context.appState, dayDate).filter(function (activity) {
@@ -127,7 +127,7 @@
           'chart',
           WIDTH + ' ' + HEIGHT,
           'XP por dia da semana',
-          'XP de cada dia da semana atual, de segunda a domingo',
+          'XP de cada dia da semana atual, de domingo a sábado',
         ) +
         '<line x1="6" x2="' +
         (WIDTH - 6) +
@@ -150,7 +150,7 @@
       month = +monthKey.slice(5, 7) - 1;
     var firstDate = year + '-' + String(month + 1).padStart(2, '0') + '-01',
       daysInMonth = new Date(year, month + 1, 0).getDate();
-    var leadingBlanks = (Forja.weekdayOf(firstDate) + 6) % 7,
+    var leadingBlanks = Forja.weekdayOf(firstDate),
       cells = '',
       dayNumber,
       total = 0,
@@ -167,7 +167,7 @@
       if (breakdown.sets || breakdown.run) sessions++;
       if (breakdown.total) activityCount++;
     }
-    ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].forEach(function (initial) {
+    ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach(function (initial) {
       cells += '<div class="calendar-weekday">' + initial + '</div>';
     });
     for (dayNumber = 0; dayNumber < leadingBlanks; dayNumber++) cells += '<div></div>';
@@ -735,7 +735,7 @@
       '</svg>' +
       '<div class="small">' +
       (report.truncated ? 'Mostrando as últimas 26 semanas. ' : '') +
-      'Linhas: segunda a domingo. Cor: XP do dia. Ponto: ' +
+      'Linhas: domingo a sábado. Cor: XP do dia. Ponto: ' +
       doneWhat +
       ' concluídos (' +
       doneN +
@@ -902,7 +902,7 @@
         renderIcon('snow', 15, '#1f7f8e', 2) +
         ':</b> ' +
         doneCount +
-        ' / 10 dias concluídos • ' +
+        ' nos últimos 10 dias • ' +
         totalIce +
         ' no total</div><div class="ten-dots">' +
         lastDays

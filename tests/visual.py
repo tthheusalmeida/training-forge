@@ -230,6 +230,9 @@ def capture(app_dir, out_dir):
                 app.tab(3)
                 shot(app, prefix + '-settings')
                 for sheet in ('how', 'rem', 'act', 'demo', 'wipe', 'bkptext'):
+                    # "como funciona" virou a aba Sobre: só existe em versões antigas
+                    if not page.locator(app.action('sheet', app.attr('sheet_attr', sheet))).count():
+                        continue
                     app.open_sheet(sheet)
                     sheet_shot(app, '%s-sheet-%s' % (prefix, sheet))
                     app.close_sheet()

@@ -102,6 +102,12 @@ function applyNames(text) {
   return result;
 }
 
+/* Os tempos de transição e animação mudam de propósito (são conferidos no e2e9). */
+function ignoreDurations(declaration) {
+  if (!/^(transition|animation|--motion-)/.test(declaration)) return declaration;
+  return declaration.replace(/(\d*\.?\d+)(ms|s)(?![\w-])/g, 'tempo');
+}
+
 /* A "forma" do seletor: sem os nomes, mas com combinadores e pseudo-classes. */
 function selectorShape(selector) {
   return normalizeText(selector)
@@ -117,7 +123,9 @@ function describe(rule, mapNames) {
     if (name && mapNames) return '@keyframes ' + ((renameMap.keyframes || {})[name[1]] || name[1]);
     return normalizeText(prelude);
   });
-  const declarations = splitDeclarations(rule.body).map((declaration) => normalizeText(rename(declaration)));
+  const declarations = splitDeclarations(rule.body).map((declaration) =>
+    ignoreDurations(normalizeText(rename(declaration))),
+  );
   /* nos keyframes o "seletor" é o momento da animação: faz parte da regra */
   const shape = isKeyframes ? normalizeText(rule.selector) : selectorShape(rule.selector);
   return { key: JSON.stringify([context.map(normalizeText), declarations]), shape, selector: rule.selector };

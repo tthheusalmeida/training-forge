@@ -476,7 +476,7 @@
       svg = '',
       row,
       column;
-    ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].forEach(function (initial, index) {
+    ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach(function (initial, index) {
       svg +=
         '<text x="8" y="' +
         (6 + index * cellSize + cellSize * 0.72).toFixed(1) +

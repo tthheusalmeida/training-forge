@@ -94,3 +94,37 @@ Uma aba que ficou para trás nunca grava por cima: ela recarrega e mostra o que 
 | C1 | Todo script e CSS da página existe e está na lista do cache. | F | Exatamente isso. |
 | C2 | Quando fica sem internet e recarrega, o app abre completo. | E | Depois da atualização do C3. |
 | C3 | Dado a versão 10 instalada com dados, quando a versão nova é publicada, atualiza e mantém os dados. | E | Versão antiga montada com `git` a partir do commit base. |
+
+## Animações
+
+Os identificadores desta seção são os de `tests/e2e9.py` (**E** aqui é essa suíte). A fluidez, o `:active` no iPhone e o toque acidental no "Continuar" só se conferem no celular.
+
+| Caso | Comportamento | Onde |
+|---|---|---|
+| M1 | Dado Hoje sem séries, quando marco as séries de um exercício seguidas, então todas ficam gravadas, há no máximo um "+XP" e a tela não reentra. | E |
+| M2 | Dado um ganho de XP, quando recarrego 100 ms depois do toque, então o registro está lá. | E |
+| M3 | Dado o XP a uma série do próximo nível, quando marco, então o aviso aparece, "Continuar" tem foco e responde, e o nível é anunciado. | E |
+| M4 | Dado patente nova, então ícone e "Nova patente" animam em até 900 ms; subindo só estrela, só ela anima. | E |
+| M5 | Dado a folha de peso, quando salvo, então o dado é gravado na hora, a folha sai em 170 ms, o foco volta à origem e em 500 ms não há cópia. | E |
+| M6 | Dado a folha saindo, quando toco onde estava "Salvar", então a ação ocorre uma vez. | E |
+| M7 | Dado a folha saindo, quando aperto Esc ou toco no fundo, então nada quebra e o app volta a responder. | E |
+| M8 | Dado o primeiro uso, quando avanço e volto, então a direção acompanha, o título recebe foco e o digitado permanece; com erro, o passo não reanima. | E |
+| M9 | Dado um interruptor, quando mudo, então o pino desliza uma vez; outro redesenho não o move. | E |
+| M10 | Dado movimento reduzido, quando percorro aba, dia, folha, primeiro uso e nível, então não há animação nem atraso e o "+XP" aparece parado. | E |
+| M11 | Dado o app aberto, quando ligo movimento reduzido sem recarregar, então JavaScript e CSS deixam de animar. | E |
+| M12 | Dado uma tela já desenhada, quando minimizo e volto, então nada se repete. | E (eventos disparados pelo teste) |
+| M13 | Dado duas abas, quando a desatualizada recarrega, então não há chegada, confete nem "+XP" e os dados da outra ficam. | E |
+| M14 | Dado atualização pendente, então com folha aberta espera; sem folha nem toque há 5 s, recarrega sem animar. | E |
+| M15 | Dado uma aba recém-aberta, quando toco num botão aos 100 ms, então a ação certa executa. | E |
+| M16 | Dado 320 px, quando dia, primeiro uso e folhas animam, então não há rolagem lateral. | E |
+| M17 | Dado dados ricos, quando importo, restauro ou saio do exemplo, então a tela entra uma vez e o XP confere. | E (a sequência não é conferida) |
+| M18 | Dado a Sobre com um cartão que abri, quando toco no cabeçalho, então ele continua aberto. | E |
+| M19 | Dado um hábito concluído, quando desfaço, então não há carimbo nem flash. | E |
+| M20 | Dado uma meta válida, quando salvo, então o campo pisca, anuncia "Salvo" e persiste; inválida, mantém a anterior e não pisca. | E |
+| M21 | Dado uma lista de escolha alterada numa folha, quando a folha sai, então a cópia mostra a opção escolhida. | E |
+| M22 | Dado a tela de escolha a 320 ou 390 px, quando o título é carimbado, então o texto não é cortado nem cria rolagem lateral. | E |
+| M23 | Dado o próximo exercício em superset, quando concluo o anterior, então os dois entram animados e as duas setas giram. | E |
+| M24 | Dado um cartão da Sobre, quando o toco, então a altura anima abrindo e fechando; toques rápidos terminam no último. | E |
+| M25 | Dado um exercício, quando abro ou fecho, então a altura anima e a cópia que sai não tem ações. | E |
+| M26 | Dada a lista de patentes, então as passadas têm 3 estrelas, a atual fica destacada e as próximas apagadas. | E |
+| M27 | Dada qualquer semana, então ela vai de domingo a sábado, nas listas de dias e nos totais semanais; XP, nível e sequência não mudam. | U |

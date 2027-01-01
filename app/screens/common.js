@@ -61,7 +61,7 @@
     });
   }
   function runDays() {
-    return [1, 2, 3, 4, 5, 6, 0].filter(function (weekday) {
+    return window.ForjaComponents.WEEK_ORDER.filter(function (weekday) {
       return context.appState.settings.schedule[weekday] === 'R';
     });
   }

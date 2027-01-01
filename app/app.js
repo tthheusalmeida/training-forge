@@ -7,6 +7,12 @@
   var formatNumber = window.ForjaComponents.formatNumber;
   var formatTime = window.ForjaComponents.formatTime;
   var today = window.ForjaComponents.today;
+  var prefersReducedMotion = window.ForjaComponents.prefersReducedMotion;
+  var restartAnimation = window.ForjaComponents.restartAnimation;
+  var leaveWithGhost = window.ForjaComponents.leaveWithGhost;
+  var toggleDetails = window.ForjaComponents.toggleDetails;
+  var captureBlock = window.ForjaComponents.captureBlock;
+  var animateBlock = window.ForjaComponents.animateBlock;
   var hasData = window.ForjaStorage.hasData;
   var KEY_BACKUP_SNOOZE = window.ForjaStorage.KEY_BACKUP_SNOOZE;
   var KEY_CORRUPT = window.ForjaStorage.KEY_CORRUPT;
@@ -170,12 +176,18 @@
   context.layer = null;
   context.root = null;
   context.mini = null;
-  var prefersReducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* navigationKind: 'tab' | 'day-back' | 'day-forward' | 'step-forward' | 'step-back' | 'choice' | 'arrival' | null */
   var effects = [],
-    navigationEffect = false,
+    navigationKind = null,
     previousBars = {},
-    previousCounters = {},
-    closing = false;
+    previousExercises = {};
+  function navigationClassName() {
+    if (!navigationKind) return '';
+    /* a chegada em Hoje usa a mesma entrada da troca de aba */
+    return navigationKind === 'tab' || navigationKind === 'arrival'
+      ? 'is-navigating '
+      : 'is-navigating-' + navigationKind + ' ';
+  }
   /* ---- foco: render recria o DOM, então guardamos e devolvemos o foco ---- */
   var FOCUS_ATTRIBUTES = [
     'action',
@@ -215,6 +227,39 @@
         .join('')
     );
   }
+  /* O redesenho cria o interruptor já no estado final: o efeito faz o pino partir do estado anterior. */
+  function animateSwitch(element, isTurningOn) {
+    effects = [{ selector: selectorFor(element), className: isTurningOn ? 'is-turning-on' : 'is-turning-off' }];
+  }
+  function animateChosenSegment(element) {
+    if (element.classList.contains('is-active')) return;
+    effects = [{ selector: selectorFor(element), className: 'is-chosen' }];
+  }
+  function exerciseEffect(exerciseId, target, className) {
+    return { selector: '.exercise[data-id="' + exerciseId + '"]' + target, className: className };
+  }
+  /* A seta gira a partir de onde estava antes do redesenho. */
+  function chevronEffect(exerciseId, isOpening) {
+    return exerciseEffect(exerciseId, ' .chevron', isOpening ? 'is-turning-open' : 'is-turning-closed');
+  }
+  function animateSection(element) {
+    if (element.classList.contains('is-active')) return;
+    animateChosenSegment(element);
+    effects.push({ selector: '.screen', className: 'is-switching-section' });
+  }
+  /* Gravação sem redesenho: o campo pisca e o leitor de tela ouve "Salvo". */
+  function confirmFieldSaved(field) {
+    restartAnimation(field, 'flash');
+    announce('Salvo');
+  }
+  /* Concluir comemora; desfazer só volta ao estado anterior. */
+  function celebrateHabit(key, isUndoing) {
+    if (isUndoing) return;
+    effects = [
+      { selector: '.habit-done[data-key="' + key + '"]', className: 'stamp' },
+      { selector: '.habit-row[data-key="' + key + '"]', className: 'flash' },
+    ];
+  }
   function captureFocus() {
     var element = document.activeElement;
     if (
@@ -248,17 +293,23 @@
     openerSelector = null;
     restoreFocus(selector);
   }
+  /* A cópia que está saindo (data-ghost) não conta como aviso aberto. */
+  var LEVEL_UP_SELECTOR = '.level-up:not([data-ghost])';
   function render() {
     if (context.view !== 'hoje') context.backupShown = null;
     var scrollTop = window.scrollY,
       focusSelector = captureFocus(),
       hadSheet = !!queryElement('.sheet', context.layer);
+    previousExercises = {};
+    queryAllElements('.exercise[data-id]', context.root).forEach(function (element) {
+      previousExercises[exerciseStateKey(element)] = captureBlock(element);
+    });
     previousBars = {};
     queryAllElements('[data-bar-key]', context.root).forEach(function (element) {
       previousBars[context.view + '|' + context.date + '|' + element.dataset.barKey] = element.style.width;
     });
     var isOnboarding = !!context.onboarding;
-    context.root.className = (navigationEffect ? 'is-navigating ' : '') + (isOnboarding ? '' : 'below-compact-header');
+    context.root.className = navigationClassName() + (isOnboarding ? '' : 'below-compact-header');
     if (context.mini) context.mini.hidden = isOnboarding;
     context.root.innerHTML = isOnboarding
       ? viewOnboarding()
@@ -271,14 +322,20 @@
               : context.view === 'sobre'
                 ? viewAbout()
                 : viewSettings()) + renderTabBar();
+    /* Toda folha que fecha (X, Esc, fundo, salvar, excluir, escolher) sai pelo mesmo caminho. */
+    if (hadSheet && !context.sheet) leaveWithGhost(queryElement('.scrim', context.layer));
     context.layer.innerHTML = context.sheet ? sheetHtml() : '';
     window.scrollTo(0, scrollTop);
     afterRender();
-    lockBg(!!context.sheet || !!queryElement('.level-up'));
+    lockBg(!!context.sheet || !!queryElement(LEVEL_UP_SELECTOR));
     var sheetElement = queryElement('.sheet', context.layer);
     if (sheetElement) {
       sheetElement.setAttribute('tabindex', '-1');
-      if (hadSheet) sheetElement.style.animation = 'none'; // redesenhar o sheet aberto não repete a entrada
+      if (hadSheet) {
+        // redesenhar o sheet aberto não repete a entrada
+        sheetElement.style.animation = 'none';
+        sheetElement.parentElement.style.animation = 'none';
+      }
       if (!hadSheet) {
         var firstField =
           context.sheet && (context.sheet.name === 'activity' || context.sheet.name === 'habitDefinition')
@@ -291,8 +348,15 @@
     } else if (hadSheet) restoreOpener();
     else restoreFocus(focusSelector);
   }
+  function exerciseStateKey(element) {
+    return context.view + '|' + context.date + '|' + element.dataset.id;
+  }
   function afterRender() {
-    if (!prefersReducedMotion) {
+    queryAllElements('.exercise[data-id]', context.root).forEach(function (element) {
+      var before = previousExercises[exerciseStateKey(element)];
+      if (before) animateBlock(element, before);
+    });
+    if (!prefersReducedMotion()) {
       queryAllElements('[data-bar-key]', context.root).forEach(function (element) {
         var previous = previousBars[context.view + '|' + context.date + '|' + element.dataset.barKey],
           next = element.style.width;
@@ -300,42 +364,20 @@
           element.style.transition = 'none';
           element.style.width = previous;
           void element.offsetWidth;
-          element.style.transition = 'width .7s cubic-bezier(.2,.8,.2,1)';
+          element.style.transition = 'width .8s cubic-bezier(.2,.8,.2,1)';
           element.style.width = next;
         }
       });
-      queryAllElements('[data-counter]', context.root).forEach(function (element) {
-        var key = element.dataset.counter,
-          target = +element.dataset.value,
-          previous = previousCounters[key];
-        previousCounters[key] = target;
-        if (previous !== undefined && target > previous) {
-          var startTime = performance.now(),
-            duration = 700;
-          (function step(timestamp) {
-            var progress = Math.min(1, (timestamp - startTime) / duration),
-              eased = 1 - Math.pow(1 - progress, 3);
-            element.textContent = formatNumber(Math.round(previous + (target - previous) * eased), 0);
-            if (progress < 1 && element.isConnected) requestAnimationFrame(step);
-            else if (element.isConnected) element.textContent = formatNumber(target, 0);
-          })(startTime);
-        }
-      });
-      effects.forEach(function (effect) {
-        queryAllElements(effect.selector, context.root).forEach(function (element) {
-          element.classList.remove(effect.className);
-          void element.offsetWidth;
-          element.classList.add(effect.className);
-          element.addEventListener('animationend', function handleEnd(event) {
-            if (event.target !== element) return;
-            element.classList.remove(effect.className);
-            element.removeEventListener('animationend', handleEnd);
-          });
-        });
-      });
     }
+    effects.forEach(function (effect) {
+      queryAllElements(effect.selector, context.root)
+        .concat(queryAllElements(effect.selector, context.layer))
+        .forEach(function (element) {
+          restartAnimation(element, effect.className);
+        });
+    });
     effects = [];
-    navigationEffect = false;
+    navigationKind = null;
     updateMini();
     onScroll();
   }
@@ -390,7 +432,7 @@
     if (context.mini) context.mini.classList.add('is-visible');
   }
   function confetti(count) {
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion()) return;
     var colors = ['#d03a20', '#f8d96a', '#1f7f8e', '#3f8f4f', '#6f5bd0'],
       container = document.createElement('div');
     container.className = 'confetti';
@@ -408,7 +450,7 @@
     document.body.appendChild(container);
     setTimeout(function () {
       container.remove();
-    }, 1400);
+    }, 1500);
   }
   function announce(text) {
     var liveRegion = queryElement('#live-region');
@@ -421,6 +463,10 @@
   }
   function popText(text) {
     announce(text);
+    /* um aviso por vez: o novo substitui o anterior */
+    queryAllElements('.pop').forEach(function (previous) {
+      previous.remove();
+    });
     var element = document.createElement('div');
     element.className = 'pop';
     element.setAttribute('aria-hidden', 'true');
@@ -428,14 +474,17 @@
     document.body.appendChild(element);
     setTimeout(function () {
       element.remove();
-    }, 1000);
+    }, 1100);
   }
   function showLevelUp(level, levelBefore) {
     var rank = Forja.rankInfo(level),
-      isNewRank = rank.index > Forja.rankInfo(levelBefore).index,
+      rankBefore = Forja.rankInfo(levelBefore),
+      isNewRank = rank.index > rankBefore.index,
+      isNewStar = rank.filledStars > rankBefore.filledStars,
       userName = context.appState.settings.name,
       overlay = document.createElement('div');
-    overlay.className = 'level-up';
+    overlay.className =
+      'level-up' + (isNewRank ? ' is-new-rank' : '') + (isNewRank || isNewStar ? ' has-new-badge' : '');
     overlay.innerHTML =
       '<div class="level-up-box" role="alertdialog" aria-label="Novo nível"><div class="caption" style="color:var(--ink)">SUBIU DE NÍVEL</div><div class="level-up-title">NÍVEL ' +
       level +
@@ -477,11 +526,16 @@
   }
   function closeLevelUp(button) {
     var overlay = button.closest('.level-up');
-    if (overlay) overlay.remove();
+    var hasNewBadge = !!overlay && overlay.classList.contains('has-new-badge');
+    if (overlay) {
+      leaveWithGhost(overlay);
+      overlay.remove();
+    }
     if (!context.sheet) lockBg(false);
     var selector = levelUpOpenerSelector;
     levelUpOpenerSelector = null;
     restoreFocus(selector);
+    if (hasNewBadge) restartAnimation(queryElement('.compact-header-rank', context.mini), 'stamp');
   }
   /* Dias passados guardam o retrato das metas da época; hoje e o futuro sempre usam as metas atuais. */
   function stampDate(isoDate) {
@@ -514,21 +568,9 @@
     }
   }
   function closeSheet() {
-    var scrim = queryElement('.scrim', context.layer);
-    if (scrim && !prefersReducedMotion && !closing) {
-      closing = true;
-      scrim.classList.add('is-leaving');
-      setTimeout(function () {
-        closing = false;
-        context.sheet = null;
-        render();
-        if (pendingRoll) checkDay();
-      }, 170);
-    } else if (!closing) {
-      context.sheet = null;
-      render();
-      if (pendingRoll) checkDay();
-    }
+    context.sheet = null;
+    render();
+    if (pendingRoll) checkDay();
   }
   /* Virada de dia com o app aberto: se o usuário via "hoje", acompanha; se foi para outro dia de propósito, mantém. */
   function checkDay() {
@@ -546,10 +588,19 @@
     save();
     if (wasToday) context.date = currentToday;
     context.backupShown = null;
-    navigationEffect = false;
+    navigationKind = null;
     render();
   }
   /* ---------- ações ---------- */
+  /* Blocos recolhíveis (<details>) abrem e fecham animando a altura. */
+  document.addEventListener('click', function (event) {
+    var summary = event.target.closest('summary');
+    if (!summary) return;
+    var details = summary.parentElement;
+    var isOpening = !details.open || details.classList.contains('is-closing');
+    if (isOpening && details.classList.contains('about-card')) restartAnimation(details, 'is-opening');
+    if (toggleDetails(details)) event.preventDefault();
+  });
   document.addEventListener('change', function (event) {
     var target = event.target;
     if (!target || target.id !== 'activity-time' || !target.value || !context.layer || !context.layer.contains(target))
@@ -567,7 +618,12 @@
   });
   var actions = {
     nav: function (element) {
-      if (context.view !== element.dataset.view) navigationEffect = true;
+      /* já na Sobre: só volta ao topo; redesenhar fecharia os cartões que a pessoa abriu */
+      if (context.view === 'sobre' && element.dataset.view === 'sobre') {
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (context.view !== element.dataset.view) navigationKind = 'tab';
       context.view = element.dataset.view;
       context.backupShown = null;
       context.sheet = null;
@@ -577,7 +633,7 @@
     editWorkoutPlan: function (element) {
       context.planTab = element.dataset.key;
       context.view = 'plano';
-      navigationEffect = true;
+      navigationKind = 'tab';
       window.scrollTo(0, 0);
       render();
     },
@@ -585,7 +641,7 @@
       var targetDate = Forja.addDays(context.date, +element.dataset.delta);
       if (targetDate > today()) return;
       context.date = targetDate;
-      navigationEffect = true;
+      navigationKind = +element.dataset.delta < 0 ? 'day-back' : 'day-forward';
       render();
     },
     goHabits: function () {
@@ -595,28 +651,29 @@
       window.scrollTo({
         top:
           card.getBoundingClientRect().top + window.scrollY - ((context.mini && context.mini.offsetHeight) || 44) - 8,
-        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       });
     },
     goToday: function () {
       context.date = today();
-      navigationEffect = true;
+      navigationKind = 'day-forward';
       render();
     },
     pickDay: function (element) {
       if (element.dataset.date > today()) return;
       context.date = element.dataset.date;
       context.view = 'hoje';
-      navigationEffect = true;
+      navigationKind = 'tab';
       context.sheet = null;
       window.scrollTo(0, 0);
       render();
     },
     toggleExercise: function (element) {
       var key = context.date + element.dataset.id;
+      var id = element.dataset.id;
       context.openOverrides[key] = !context.openOverrides[key];
-      if (context.openOverrides[key])
-        effects = [{ selector: '.exercise[data-id="' + element.dataset.id + '"]', className: 'is-opening' }];
+      effects = [chevronEffect(id, context.openOverrides[key])];
+      if (context.openOverrides[key]) effects.push(exerciseEffect(id, '', 'is-opening'));
       render();
     },
     toggleSet: function (element) {
@@ -647,12 +704,29 @@
                 nextId = other.id;
             });
           context.openOverrides[context.date + id] = false;
+          /* último toque do exercício: carimbo no selo dele e entrada do próximo */
+          effects.push(exerciseEffect(id, ' .badge', 'stamp'), chevronEffect(id, false));
           var nextExercise = nextId && Forja.currentExercise(context.appState, nextId);
           if (
             nextExercise &&
             !(exercise.g && nextExercise.g === exercise.g && context.openOverrides[context.date + nextId] === false)
-          )
+          ) {
+            if (!context.openOverrides[context.date + nextId])
+              effects.push(exerciseEffect(nextId, '', 'is-opening'), chevronEffect(nextId, true));
             context.openOverrides[context.date + nextId] = true;
+          }
+          /* o par do superset é aberto pela própria tela de Hoje: anima junto */
+          context.appState.plan[workoutKey].ex.forEach(function (other) {
+            if (
+              nextExercise &&
+              nextExercise.g &&
+              other.g === nextExercise.g &&
+              other.id !== nextId &&
+              context.openOverrides[context.date + other.id] === undefined &&
+              Forja.exerciseToday(context.appState, other, context.date).done < other.sets
+            )
+              effects.push(exerciseEffect(other.id, '', 'is-opening'), chevronEffect(other.id, true));
+          });
         }
       });
     },
@@ -727,10 +801,7 @@
       var key = element.dataset.key,
         goals = context.appState.settings.habits,
         targets = { water: goals.water * 1000, protein: goals.protein, sleep: goals.sleep, steps: goals.steps }[key];
-      effects = [
-        { selector: '.habit-done[data-key="' + key + '"]', className: 'stamp' },
-        { selector: '.habit-row[data-key="' + key + '"]', className: 'flash' },
-      ];
+      celebrateHabit(key, Forja.habitDone(context.appState, context.date, key));
       commit(function () {
         var log = logFor(context.date);
         log.h = log.h || {};
@@ -751,10 +822,8 @@
     completeActivity: function (element) {
       var id = element.dataset.key,
         activity = Forja.activityById(context.appState, id);
-      effects = [
-        { selector: '.habit-done[data-key="' + id + '"]', className: 'stamp' },
-        { selector: '.habit-row[data-key="' + id + '"]', className: 'flash' },
-      ];
+      var previous = (context.appState.logs[context.date] || {}).acts;
+      celebrateHabit(id, !!(previous && previous[id] && previous[id].done));
       commit(function () {
         var log = logFor(context.date);
         log.acts = log.acts || {};
@@ -795,7 +864,7 @@
         weekday: element.dataset.weekday ? +element.dataset.weekday : undefined,
       };
       render();
-      var field = queryElement('.sheet input');
+      var field = queryElement('.sheet input', context.layer);
       if (field && (context.sheet.name === 'habit' || context.sheet.name === 'weight')) {
         try {
           field.focus({ preventScroll: true });
@@ -898,14 +967,17 @@
       );
     },
     selectProgressTab: function (element) {
+      animateSection(element);
       context.progressTab = element.dataset.key;
       render();
     },
     selectProgressPeriod: function (element) {
+      animateChosenSegment(element);
       context.progressPeriod = element.dataset.key;
       render();
     },
     selectBodySeries: function (element) {
+      animateChosenSegment(element);
       context.bodySeries = element.dataset.key;
       render();
     },
@@ -914,9 +986,10 @@
       render();
       var card = queryElement('#xp-by-day');
       if (card && card.scrollIntoView)
-        card.scrollIntoView({ block: 'start', behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+        card.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     },
     selectProgressMode: function (element) {
+      animateChosenSegment(element);
       context.progressMode = element.dataset.mode;
       render();
     },
@@ -925,6 +998,7 @@
       render();
     },
     selectPlanTab: function (element) {
+      animateSection(element);
       context.planTab = element.dataset.key;
       render();
     },
@@ -973,6 +1047,7 @@
       Forja.editSchedule(context.appState, today(), function () {
         activity.on = !activity.on;
       });
+      animateSwitch(element, activity.on);
       save();
       render();
     },
@@ -1086,6 +1161,7 @@
         render();
         return;
       }
+      animateSwitch(element, !definition.on);
       commit(
         function () {
           definition.on = !definition.on;
@@ -1187,6 +1263,7 @@
       var moved = workout.ex[index];
       workout.ex[index] = workout.ex[target];
       workout.ex[target] = moved;
+      effects = [{ selector: '.plan-exercise[data-id="' + moved.id + '"]', className: 'flash' }];
       save();
       render();
     },
@@ -1216,6 +1293,7 @@
         return other.id === element.dataset.id;
       })[0];
       reminder.on = !reminder.on;
+      animateSwitch(element, reminder.on);
       save();
       render();
       if (reminder.on && context.notificationPermission !== 'granted') askPermission();
@@ -1244,7 +1322,7 @@
       save();
       render();
     },
-    toggleNotifications: function () {
+    toggleNotifications: function (element) {
       var notifications = context.appState.settings.notif;
       if (context.notificationPermission === 'unsupported') return;
       if (context.notificationPermission !== 'granted') {
@@ -1252,6 +1330,7 @@
         return;
       }
       notifications.on = !notifications.on;
+      animateSwitch(element, notifications.on);
       save();
       render();
     },
@@ -1440,7 +1519,7 @@
       var mode = element.dataset.mode,
         previous = context.onboarding.draft;
       context.onboarding = { step: 1, draft: previous && previous.mode === mode ? previous : createDraft(mode) };
-      showOnboardingStep();
+      showOnboardingStep('step-forward');
     },
     nextOnboardingStep: function () {
       var onboarding = context.onboarding;
@@ -1463,17 +1542,19 @@
       collectDraft(context.onboarding.draft, context.root);
       context.onboarding.errors = {};
       context.onboarding.step--;
-      showOnboardingStep();
+      showOnboardingStep('step-back');
     },
-    toggleOnboardingFight: function () {
+    toggleOnboardingFight: function (element) {
       collectDraft(context.onboarding.draft, context.root);
       context.onboarding.draft.fight = !context.onboarding.draft.fight;
+      animateSwitch(element, context.onboarding.draft.fight);
       render();
     },
     toggleOnboardingHabit: function (element) {
       var draft = context.onboarding.draft;
       collectDraft(draft, context.root);
       draft.habitsOn[element.dataset.key] = !draft.habitsOn[element.dataset.key];
+      animateSwitch(element, draft.habitsOn[element.dataset.key]);
       render();
     },
     installApp: function () {
@@ -1488,8 +1569,10 @@
       closeLevelUp(element);
     },
   };
-  /* Cada tela nova do primeiro uso começa no topo, com o foco no título. */
-  function showOnboardingStep() {
+  /* Cada tela nova do primeiro uso começa no topo, com o foco no título.
+     transition: 'step-forward' | 'step-back' | 'choice' (abertura da tela de escolha) */
+  function showOnboardingStep(transition) {
+    navigationKind = transition;
     window.scrollTo(0, 0);
     render();
     var title = queryElement('#onboarding-title');
@@ -1498,7 +1581,7 @@
   function advanceOnboarding() {
     if (context.onboarding.step < ONBOARDING_STEP_COUNT) {
       context.onboarding.step++;
-      showOnboardingStep();
+      showOnboardingStep('step-forward');
       return;
     }
     var state = buildState(context.onboarding.draft);
@@ -1525,7 +1608,7 @@
     context.date = today();
     lastToday = context.date;
     context.openOverrides = {};
-    showOnboardingStep();
+    showOnboardingStep('choice');
   }
   function setHabit(key, value) {
     var log = logFor(context.date);
@@ -1560,7 +1643,10 @@
     context.view = 'hoje';
     context.openOverrides = {};
     var ok = flushSave();
+    navigationKind = 'arrival';
+    headerRank = null; // dados trocados: a estrela do cabeçalho não é uma conquista nova
     render();
+    restartAnimation(context.mini, 'is-arriving');
     return ok;
   }
   /* Troca o estado e só então descarta os dados guardados de antes do exemplo. */
@@ -1673,11 +1759,14 @@
       else delete context.appState.settings.name;
       element.value = name;
       save();
+      confirmFieldSaved(element);
       return;
     }
     if (key === 'start') {
-      if (/^\d{4}-\d\d-\d\d$/.test(element.value)) context.appState.settings.start = element.value;
+      var isValidDate = /^\d{4}-\d\d-\d\d$/.test(element.value);
+      if (isValidDate) context.appState.settings.start = element.value;
       save();
+      if (isValidDate) confirmFieldSaved(element);
       return;
     }
     var target =
@@ -1693,6 +1782,7 @@
     if (path[0] === 'settings' && Forja.GOAL_KEYS.indexOf(key) >= 0 && !element.value.trim()) {
       target[key] = null;
       save();
+      confirmFieldSaved(element);
       return;
     }
     if (!Forja.inRange(key, value)) {
@@ -1714,6 +1804,7 @@
     }
     target[key] = key === 'months' ? Math.round(value) : value;
     save();
+    confirmFieldSaved(element);
   });
   document.addEventListener(
     'pointerdown',
@@ -1724,7 +1815,7 @@
   );
   document.addEventListener('keydown', function (event) {
     lastTouch = Date.now();
-    var overlay = queryElement('.level-up');
+    var overlay = queryElement(LEVEL_UP_SELECTOR);
     if (event.key === 'Escape') {
       if (overlay) {
         var closeButton = queryElement('button', overlay);
@@ -1938,7 +2029,7 @@
   /* Nova versão do app: recarrega sozinho, mas só quando é seguro (sem sheet aberta nem toque recente). */
   function tryUpdate() {
     if (!updatePending) return;
-    if (context.onboarding || context.sheet || queryElement('.level-up') || Date.now() - lastTouch < 5000 || closing) {
+    if (context.onboarding || context.sheet || queryElement(LEVEL_UP_SELECTOR) || Date.now() - lastTouch < 5000) {
       setTimeout(tryUpdate, 4000);
       return;
     }
@@ -1965,6 +2056,8 @@
       if (context.view === 'ajustes') render();
     });
     window.addEventListener('pagehide', flushSave);
+    /* Sem um ouvinte de toque o iPhone não aplica o :active. */
+    document.addEventListener('touchstart', function () {}, { passive: true });
     window.addEventListener('storage', function (event) {
       if (event.key === STORAGE_KEY || event.key === null) reloadIfChangedElsewhere();
     });
@@ -2009,6 +2102,7 @@
         })
         .catch(function () {});
     }
+    if (context.onboarding) navigationKind = 'choice';
     render();
     checkReminders();
     setInterval(function () {

@@ -356,7 +356,7 @@ svg {
   color: var(--ink);
 }
 .chevron {
-  transition: transform 0.15s;
+  transition: transform 0.25s;
 }
 .is-open .chevron {
   transform: rotate(180deg);
@@ -829,7 +829,7 @@ svg {
   height: 24px;
   border-radius: 50%;
   background: var(--muted);
-  transition: transform 0.15s;
+  transition: transform 0.25s;
 }
 .switch.is-active {
   background: var(--red);
@@ -959,7 +959,7 @@ svg {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  animation: sheet-enter 0.18s ease-out;
+  animation: sheet-enter 0.28s ease-out;
 }
 .sheet .sheet-grabber {
   width: 48px;
@@ -1011,7 +1011,7 @@ svg {
   font-size: 44px;
   color: var(--ink);
   text-shadow: 3px 3px 0 var(--yellow);
-  animation: pop 0.9s ease-out forwards;
+  animation: pop 1s ease-out forwards;
 }
 @keyframes pop {
   0% {
@@ -1035,7 +1035,7 @@ svg {
   align-items: center;
   justify-content: center;
   background: rgba(42, 26, 20, 0.6);
-  animation: fade 0.2s;
+  animation: fade 0.3s;
 }
 .level-up .level-up-box {
   width: min(340px, 86vw);
@@ -1044,7 +1044,7 @@ svg {
   box-shadow: 6px 6px 0 var(--ink);
   padding: var(--space-6);
   text-align: center;
-  animation: bump 0.4s ease-out;
+  animation: bump 0.5s ease-out;
 }
 .level-up .level-up-title {
   font-family: var(--title-font);
@@ -1091,7 +1091,7 @@ svg {
   margin: 0 calc(var(--space-2) * -1);
   border-top: 1px solid var(--line);
   border-radius: 4px;
-  transition: background-color 0.35s;
+  transition: background-color 0.45s;
 }
 .habit-row:first-of-type {
   border-top: 0;
@@ -1165,8 +1165,8 @@ svg {
   transition:
     transform 0.12s,
     box-shadow 0.12s,
-    background-color 0.25s,
-    color 0.25s;
+    background-color 0.35s,
+    color 0.35s;
 }
 .habit-done .habit-done-label {
   font-family: var(--heading-font);
@@ -1215,7 +1215,7 @@ svg {
   max-width: 480px;
   z-index: 30;
   transform: translate(-50%, -115%);
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
   background: var(--yellow);
   border-bottom: 2px solid var(--ink);
   box-shadow: 0 3px 0 var(--ink);
@@ -1242,7 +1242,7 @@ svg {
   background: var(--card);
 }
 .compact-header-bar i {
-  transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: width 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .compact-header-xp {
   font-family: var(--heading-font);
@@ -1268,10 +1268,10 @@ svg {
   transition:
     transform 0.12s,
     box-shadow 0.12s,
-    background-color 0.2s;
+    background-color 0.3s;
 }
 .tab-bar button svg {
-  transition: transform 0.2s;
+  transition: transform 0.3s;
 }
 .tab-bar button:active svg {
   transform: scale(0.85);
@@ -1280,22 +1280,22 @@ svg {
   transform: rotate(180deg);
 }
 .stamp {
-  animation: stamp 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+  animation: stamp 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .flash {
-  animation: flash 0.8s ease-out;
+  animation: flash 0.9s ease-out;
 }
 .exercise.is-opening > :not(.exercise-header) {
-  animation: rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .scrim.is-leaving {
-  animation: fade-out 0.17s ease-in forwards;
+  animation: fade-out 0.27s ease-in forwards;
 }
 .scrim.is-leaving .sheet {
-  animation: sheet-leave 0.17s ease-in forwards;
+  animation: sheet-leave 0.27s ease-in forwards;
 }
 .is-navigating .screen > * {
-  animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise 0.52s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .is-navigating .screen > *:nth-child(2) {
   animation-delay: 0.05s;
@@ -1314,25 +1314,25 @@ svg {
 }
 .is-navigating .bar i {
   transform-origin: left;
-  animation: grow 0.8s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: grow 0.9s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .is-navigating .chart path[pathLength] {
-  animation: draw 1.1s 0.3s ease-out both;
+  animation: draw 1.2s 0.3s ease-out both;
 }
 .is-navigating .chart rect {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: grow-vertical 0.6s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: grow-vertical 0.7s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .is-navigating .calendar .calendar-day {
-  animation: calendar-day-enter 0.35s both;
+  animation: calendar-day-enter 0.45s both;
 }
 .is-navigating .tab-bar button.is-active::before {
   transform-origin: left;
-  animation: grow 0.3s ease-out both;
+  animation: grow 0.4s ease-out both;
 }
 .is-navigating .tab-bar button.is-active svg {
-  animation: stamp 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+  animation: stamp 0.55s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .confetti {
   position: fixed;
@@ -1346,7 +1346,7 @@ svg {
   width: 10px;
   height: 14px;
   border: 1.5px solid var(--ink);
-  animation: confetti-fall 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  animation: confetti-fall 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
 }
 @keyframes rise {
   from {
@@ -1450,7 +1450,7 @@ svg {
   padding-top: calc(44px + var(--space-6));
 }
 .compact-header {
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* acessibilidade */
@@ -1911,7 +1911,7 @@ button.compact-header-content:focus-visible {
   transform: none;
 }
 .rank-star.is-new {
-  animation: star-light 0.7s ease-out;
+  animation: star-light 0.8s ease-out;
 }
 @keyframes star-light {
   0% {
@@ -2131,4 +2131,374 @@ button.compact-header-content:focus-visible {
   stroke: #6f5c4b;
   stroke-width: 3.2;
   transform: scale(0.88);
+}
+
+/* ---------- movimento: variáveis ---------- */
+:root {
+  --motion-press: 90ms;
+  --motion-quick: 280ms;
+  --motion-base: 340ms;
+  --motion-ceremony: 600ms;
+  --motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-stamp: cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+/* ---------- movimento: resposta ao toque (aperta em 90 ms, solta em 150 ms) ---------- */
+.exercise-header,
+button.habit-main,
+.onboarding-link,
+summary,
+.exercise-row,
+.compact-header-content {
+  transition: opacity 150ms ease-out;
+}
+.exercise-header:active,
+button.habit-main:active,
+.onboarding-link:active,
+summary:active,
+.exercise-row:active,
+.compact-header-content:active {
+  opacity: 0.6;
+  transition-duration: var(--motion-press);
+}
+.onboarding-option {
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+.onboarding-option:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+  transition-duration: var(--motion-press);
+}
+.segmented button,
+.switch {
+  transition: transform 150ms ease-out;
+}
+.segmented button:active,
+.switch:active {
+  transform: scale(0.94);
+  transition-duration: var(--motion-press);
+}
+
+/* ---------- movimento: troca de aba (350 ms no total, sem tela vazia) ---------- */
+@keyframes rise-soft {
+  from {
+    opacity: 0.35;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.is-navigating .screen > * {
+  animation: rise-soft 330ms var(--motion-ease-out) both;
+}
+.is-navigating .screen > *:nth-child(2) {
+  animation-delay: 30ms;
+}
+.is-navigating .screen > *:nth-child(3) {
+  animation-delay: 60ms;
+}
+.is-navigating .screen > *:nth-child(4) {
+  animation-delay: 90ms;
+}
+.is-navigating .screen > *:nth-child(5),
+.is-navigating .screen > *:nth-child(n + 6) {
+  animation-delay: 120ms;
+}
+.is-navigating .bar i {
+  animation-duration: 550ms;
+  animation-delay: 250ms;
+}
+.is-navigating .chart path[pathLength] {
+  animation-duration: 600ms;
+  animation-delay: 200ms;
+}
+.is-navigating .chart rect {
+  animation-duration: 600ms;
+  animation-delay: 200ms;
+}
+.is-navigating .tab-bar button.is-active svg {
+  animation-duration: 450ms;
+}
+
+/* ---------- movimento: troca de dia (a barra de data fica parada) ---------- */
+@keyframes enter-from-left {
+  from {
+    opacity: 0.35;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes enter-from-right {
+  from {
+    opacity: 0.35;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#app.is-navigating-day-back,
+#app.is-navigating-day-forward {
+  overflow-x: clip;
+}
+.is-navigating-day-back .screen > *:not(.date-bar) {
+  animation: enter-from-left 300ms var(--motion-ease-out) both;
+}
+.is-navigating-day-forward .screen > *:not(.date-bar) {
+  animation: enter-from-right 300ms var(--motion-ease-out) both;
+}
+
+/* ---------- movimento: entrada e saída de folhas e do aviso de nível ---------- */
+.scrim:not(.is-leaving) {
+  animation: fade var(--motion-quick) ease-out;
+}
+.scrim.is-leaving .sheet * {
+  animation: none;
+}
+.level-up.is-leaving {
+  animation: fade-out 260ms var(--motion-ease-in) forwards;
+}
+.level-up.is-leaving * {
+  animation: none;
+}
+.level-up.is-leaving .level-up-box {
+  animation: box-leave 260ms var(--motion-ease-in) forwards;
+}
+@keyframes box-leave {
+  to {
+    transform: scale(0.9);
+  }
+}
+
+/* ---------- movimento: interruptores e segmentos ---------- */
+.switch.is-turning-on i {
+  animation: switch-on var(--motion-quick) var(--motion-ease-stamp);
+}
+.switch.is-turning-off i {
+  animation: switch-off var(--motion-quick) var(--motion-ease-stamp);
+}
+@keyframes switch-on {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(20px);
+  }
+}
+@keyframes switch-off {
+  from {
+    transform: translateX(20px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.segmented button.is-chosen {
+  animation: choose var(--motion-quick) var(--motion-ease-out);
+}
+@keyframes choose {
+  from {
+    transform: scale(0.9);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* ---------- movimento: primeiro uso com direção (os botões ficam parados) ---------- */
+@keyframes step-from-right {
+  from {
+    opacity: 0.2;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes step-from-left {
+  from {
+    opacity: 0.2;
+    transform: translateX(-32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#app.is-navigating-step-forward,
+#app.is-navigating-step-back {
+  overflow-x: clip;
+}
+.is-navigating-step-forward .onboarding > *:not(.onboarding-actions) {
+  animation: step-from-right 320ms var(--motion-ease-out) both;
+}
+.is-navigating-step-back .onboarding > *:not(.onboarding-actions) {
+  animation: step-from-left 320ms var(--motion-ease-out) both;
+}
+
+/* ---------- movimento: chegada em Hoje (o cabeçalho desce) ---------- */
+.compact-header.is-arriving {
+  animation: header-arrive 380ms var(--motion-ease-out);
+}
+@keyframes header-arrive {
+  from {
+    transform: translate(-50%, -115%);
+  }
+  to {
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ---------- movimento: patente nova (até 850 ms, "Continuar" já utilizável) ---------- */
+.level-up.is-new-rank:not(.is-leaving) .rank-icon {
+  animation: rank-stamp var(--motion-ceremony) var(--motion-ease-stamp) 150ms both;
+}
+.level-up.is-new-rank:not(.is-leaving) .level-up-new-rank {
+  animation: rank-stamp 350ms var(--motion-ease-stamp) 600ms both;
+}
+@keyframes rank-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.8) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* com movimento reduzido o "+XP" continua visível, parado */
+@media (prefers-reduced-motion: reduce) {
+  .pop {
+    opacity: 1;
+  }
+}
+
+/* ---------- movimento: cartão da Sobre e seta do exercício ---------- */
+.about-card.is-opening > :not(summary) {
+  animation: card-content-enter 300ms var(--motion-ease-out) both;
+}
+.about-card.is-opening > summary::after {
+  animation: turn-sign 300ms var(--motion-ease-out);
+}
+@keyframes card-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes turn-sign {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: none;
+  }
+}
+.exercise .chevron.is-turning-open {
+  animation: chevron-open var(--motion-quick) var(--motion-ease-out);
+}
+.exercise .chevron.is-turning-closed {
+  animation: chevron-close var(--motion-quick) var(--motion-ease-out);
+}
+@keyframes chevron-open {
+  from {
+    transform: rotate(0);
+  }
+  to {
+    transform: rotate(180deg);
+  }
+}
+@keyframes chevron-close {
+  from {
+    transform: rotate(180deg);
+  }
+  to {
+    transform: rotate(0);
+  }
+}
+
+/* ---------- movimento: abas internas do Progresso e do Plano ---------- */
+.screen.is-switching-section > .segmented ~ *:not(.segmented) {
+  animation: section-enter 300ms var(--motion-ease-out);
+}
+@keyframes section-enter {
+  from {
+    opacity: 0.3;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- movimento: tela de escolha e chegada ao último passo ---------- */
+.is-navigating-choice .onboarding-title {
+  animation: stamp 520ms var(--motion-ease-stamp) both;
+  /* o carimbo amplia a partir do próprio texto e do topo dele, para não passar das bordas da tela */
+  width: fit-content;
+  transform-origin: 40% top;
+}
+.is-navigating-choice .onboarding > .onboarding-option,
+.is-navigating-choice .onboarding > .onboarding-link {
+  animation: rise-soft 330ms var(--motion-ease-out) both;
+}
+.is-navigating-choice .onboarding > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.is-navigating-choice .onboarding > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.is-navigating-choice .onboarding > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.is-navigating-choice .onboarding > :nth-child(6) {
+  animation-delay: 240ms;
+}
+.is-navigating-step-forward .onboarding-rank .rank-badge,
+.is-navigating-step-forward .onboarding-rank b {
+  animation: stamp var(--motion-ceremony) var(--motion-ease-stamp) 200ms both;
+}
+
+/* ---------- movimento: campo salvo ---------- */
+.field input.flash {
+  animation: field-flash 0.9s ease-out;
+}
+@keyframes field-flash {
+  from {
+    background-color: var(--yellow);
+  }
+  to {
+    background-color: var(--card);
+  }
+}
+
+/* ---------- blocos recolhíveis: o sinal troca assim que começa a fechar ---------- */
+.about-card.is-closing summary::after,
+.onboarding-times.is-closing summary::after {
+  content: '+';
+}
+
+/* ---------- Sobre: onde você está na lista de patentes ---------- */
+.about-list .about-rank {
+  padding: var(--space-2);
+  border: 2px solid transparent;
+}
+.about-list .about-rank.is-current {
+  background: var(--yellow);
+  border-color: var(--ink);
 }

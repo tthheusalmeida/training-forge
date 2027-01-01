@@ -12,7 +12,7 @@ A aba abre em **Resumo** e tem quatro seções (`progressTab`: `resumo`, `corpo`
 
 ## Núcleo (`core.js`)
 - `Forja.history(state, {today, period|from,to})` é **pura** e rápida (4–5 ms com 400 dias × 20 exercícios). Retorna `body`, `strength`, `weeks`, `run`, `ice`, `xp`, `summary`.
-- `Forja.periodRange(state, today, period)` alinha a segunda-feira.
+- `Forja.periodRange(state, today, period)` alinha ao domingo.
 - `summarize` gera veredito e destaques.
 - Exercício removido do plano fica em `settings.exArchive` (até 200, nome até 60, campo aditivo sem subir `v`), gravado na exclusão do exercício; sem arquivo o nome vira "Exercício removido". Validado na importação (`validateExArchive`).
 
