@@ -1439,7 +1439,7 @@
       var mode = element.dataset.mode,
         previous = context.onboarding.draft;
       context.onboarding = { step: 1, draft: previous && previous.mode === mode ? previous : createDraft(mode) };
-      showOnboardingStep();
+      showOnboardingStep('step-forward');
     },
     nextOnboardingStep: function () {
       var onboarding = context.onboarding;
@@ -1462,7 +1462,7 @@
       collectDraft(context.onboarding.draft, context.root);
       context.onboarding.errors = {};
       context.onboarding.step--;
-      showOnboardingStep();
+      showOnboardingStep('step-back');
     },
     toggleOnboardingFight: function (element) {
       collectDraft(context.onboarding.draft, context.root);
@@ -1489,8 +1489,10 @@
       closeLevelUp(element);
     },
   };
-  /* Cada tela nova do primeiro uso começa no topo, com o foco no título. */
-  function showOnboardingStep() {
+  /* Cada tela nova do primeiro uso começa no topo, com o foco no título.
+     transition: 'step-forward' | 'step-back' | 'choice' (abertura da tela de escolha) */
+  function showOnboardingStep(transition) {
+    navigationKind = transition;
     window.scrollTo(0, 0);
     render();
     var title = queryElement('#onboarding-title');
@@ -1499,7 +1501,7 @@
   function advanceOnboarding() {
     if (context.onboarding.step < ONBOARDING_STEP_COUNT) {
       context.onboarding.step++;
-      showOnboardingStep();
+      showOnboardingStep('step-forward');
       return;
     }
     var state = buildState(context.onboarding.draft);
@@ -1526,7 +1528,7 @@
     context.date = today();
     lastToday = context.date;
     context.openOverrides = {};
-    showOnboardingStep();
+    showOnboardingStep('choice');
   }
   function setHabit(key, value) {
     var log = logFor(context.date);

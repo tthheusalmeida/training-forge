@@ -2313,3 +2313,35 @@ summary:active,
     transform: none;
   }
 }
+
+/* ---------- movimento: primeiro uso com direção (os botões ficam parados) ---------- */
+@keyframes step-from-right {
+  from {
+    opacity: 0.2;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes step-from-left {
+  from {
+    opacity: 0.2;
+    transform: translateX(-32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#app.is-navigating-step-forward,
+#app.is-navigating-step-back {
+  overflow-x: clip;
+}
+.is-navigating-step-forward .onboarding > *:not(.onboarding-actions) {
+  animation: step-from-right 220ms var(--motion-ease-out) both;
+}
+.is-navigating-step-back .onboarding > *:not(.onboarding-actions) {
+  animation: step-from-left 220ms var(--motion-ease-out) both;
+}
