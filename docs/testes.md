@@ -2,7 +2,7 @@
 
 ## Lógica (Node, sem dependências)
 ```
-node tests/core.test.js        # 47 testes: XP, nível, sequência, progressão, corrida, migração v1→v2, .ics, validação, history
+node tests/core.test.js        # 52 testes: XP, nível, sequência, progressão, corrida, migração v1→v2, .ics, validação, history
 ```
 
 ## Ponta a ponta (Python + Playwright + Chrome)
@@ -11,6 +11,7 @@ Requer `pip install playwright` e Chrome em `/usr/bin/google-chrome` (ajuste `ex
 python3 -m http.server 8126 --directory app &     # e2e, e2e2, e2e3, e2e4
 python3 -m http.server 8128 --directory app &     # e2e5
 python3 -m http.server 8131 --directory app &     # e2e6
+python3 -m http.server 8135 --directory app &     # e2e7
 python3 tests/e2e4.py
 ```
 | Script | Porta | Cobre |
@@ -21,6 +22,7 @@ python3 tests/e2e4.py
 | `e2e4.py` | 8126 | atividades e hábitos configuráveis (24 critérios, 94 checagens) |
 | `e2e5.py` | 8128 | correções da rodada 6 (cache, renomear, 320 px, rótulos) |
 | `e2e6.py` | 8131 | Progresso: evolução histórica (27 critérios, 115 checagens) |
+| `e2e7.py` | 8135 | melhorias da rodada 1: exemplo sem perda de dados, aviso de backup, validação, importação, hábitos, superset, alvos de toque, 320 px, sheets, dia passado, "Como funciona" (demora alguns minutos) |
 
 Os scripts antigos fixam o relógio em 2026-12-31 quando dependem da data. Screenshots vão para `shots/` (ignorado pelo git). Referências visuais em `tests/fixtures/ref-*.png`; `tests/fixtures/v1-backup.json` é um backup do formato antigo usado na migração.
 

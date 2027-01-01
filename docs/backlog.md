@@ -13,6 +13,15 @@
 - Criar treinos novos além de A/B/C; reordenar com renumeração automática (1A, 1B, …).
 - Corrida: voltar uma semana do programa após 14 dias sem correr.
 
+## Adiados na rodada de melhorias 1
+- Compartilhar o backup com `navigator.share` (depende de teste em Android e iPhone reais).
+- Rolar até o par do superset ao abrir (recusado nesta rodada: move a tela no meio do toque).
+
+## Aguardando decisão do dono
+- Cronômetro de descanso entre séries (P5): usaria? barra acima das abas, 2:00, vibração?
+- Aviso "ontem ficou em branco" com atalho para preencher (P8b): o app deve incentivar preenchimento retroativo?
+- Período do Progresso em chips menores (D7): muda o layout aprovado.
+
 ## Conhecidos e aceitos
 - Depois de rolar a tela, nada indica a data em edição: a faixa "Editando dia anterior" sai junto com o topo e o cabeçalho `#mini` não mostra a data.
 - Texto "0 de 0" quando todos os hábitos estão desligados; "Dia de descanso" pouco específico.

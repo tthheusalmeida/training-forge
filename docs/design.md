@@ -24,7 +24,11 @@ Espaçamento em grade de 4/8 (`--sp1..--sp6`). Toque mínimo de 44 px.
 Fontes locais (woff2): **Anton** (títulos grandes), **Barlow Condensed** (rótulos, botões), **Barlow** (texto). Não carregar fontes de CDN (funciona offline).
 
 ## Componentes
-`.card`, `.btn` (com variações), `.seg` (controle segmentado), `.chip`, bottom sheets (`#layer`), barra de abas inferior, **cabeçalho global `#mini`** (amarelo, fixo: "NV n • PATENTE", barra de XP, XP atual/necessário, chama da sequência). O cabeçalho global aparece em todas as telas; **não existe mais o herói grande "FORJA / NÍVEL"**. O texto da meta fica no subtítulo de Progresso.
+`.card`, `.btn` (com variações), `.seg` (controle segmentado), `.chip`, bottom sheets (`#layer`), barra de abas inferior, **cabeçalho global `#mini`** (amarelo, fixo: "NV n • PATENTE", barra de XP, XP atual/necessário, chama da sequência). O cabeçalho global aparece em todas as telas; **não existe mais o herói grande "FORJA / NÍVEL"**. O texto da meta fica no subtítulo de Progresso. O cabeçalho é um botão que abre o sheet "Como funciona" (tabela de XP, sequência, patente), também disponível em Ajustes.
+
+- **Sheets**: todo sheet tem um X de 44 px (`.sheetx`, "Fechar") preso no canto superior direito; os botões de cancelar/fechar existentes continuam.
+- **Hoje**: dia passado mostra a faixa amarela "Editando dia anterior" com "Voltar para hoje"; a linha do XP tem o atalho "Hábitos N/M"; avisos de exemplo e de backup usam `.notebox`.
+- **Toque**: quando o desenho é menor que 44 px (`.switch`, "Ver vídeo", "Hábitos N/M"), só a área clicável é ampliada.
 
 ## Animações
 Só em navegação e em resposta a ações: entrada de telas (`.nav`), selo ao concluir, flash/pulso, barras que crescem a partir do valor anterior (`data-bk`), contagem de números (`data-cnt`), confete (subida de nível, todos os hábitos, treino completo), chama da sequência, fechamento animado de sheet. **`prefers-reduced-motion` desliga tudo.**

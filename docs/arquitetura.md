@@ -28,7 +28,7 @@ Sem build, sem framework, sem dependências de runtime. Tudo é servido como arq
 - Animações só via classes CSS + `fx`; respeitam `prefers-reduced-motion` (`RM`).
 
 ## Persistência
-Chaves de `localStorage`: `forja.v1` (estado, apesar do nome o formato é `v: 2`), `forja.v1.prev` (cópia antes de operações destrutivas), `forja.v1.corrupt` (texto ilegível preservado), mais a data do último backup. Detalhes em `dados.md`.
+Chaves de `localStorage`: `forja.v1` (estado, apesar do nome o formato é `v: 2`), `forja.v1.prev` (cópia antes de operações destrutivas), `forja.v1.corrupt` (texto ilegível preservado), `forja.v1.real` (dados de antes do exemplo), mais a data do último backup e a do adiamento do aviso (`forja.v1.bkpSnooze`). Detalhes em `dados.md`.
 
 ## Service worker
 Precache atômico versionado (`CACHE`), cache-first, recarga automática quando seguro. **Aumente `CACHE` a cada entrega.** Detalhes em `deploy-pwa.md`.
