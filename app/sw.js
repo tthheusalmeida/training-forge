@@ -1,10 +1,11 @@
 /* Forja: funciona sem internet depois da primeira visita. */
-var CACHE = 'forja-v14';
+var CACHE = 'forja-v16';
 var CORE = [
   './',
   'index.html',
   'styles.css',
   'core.js',
+  'components/splash.js',
   'context.js',
   'components/format.js',
   'components/motion.js',
@@ -33,6 +34,11 @@ var CORE = [
   'icon-192.png',
   'icon-512.png',
   'apple-touch-icon.png',
+  'icon-maskable-512.png',
+  'favicon.ico',
+  'favicon-16.png',
+  'favicon-32.png',
+  'logo.png',
   'fonts/anton-latin-400-normal.woff2',
   'fonts/barlow-condensed-latin-500-normal.woff2',
   'fonts/barlow-condensed-latin-600-normal.woff2',

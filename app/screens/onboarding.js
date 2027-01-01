@@ -10,6 +10,9 @@
   var switchRow = window.ForjaComponents.switchRow;
   var rankBadge = window.ForjaComponents.rankBadge;
   var today = window.ForjaComponents.today;
+  var renderIcon = window.ForjaComponents.renderIcon;
+  var habitIcon = window.ForjaComponents.habitIcon;
+  var WEEKDAY_SHORT_NAMES = window.ForjaComponents.WEEKDAY_SHORT_NAMES;
   var WEEKDAY_NAMES = window.ForjaComponents.WEEKDAY_NAMES;
   var readStorage = window.ForjaStorage.readStorage;
   var KEY_PREVIOUS = window.ForjaStorage.KEY_PREVIOUS;
@@ -17,6 +20,13 @@
 
   var STEP_COUNT = 4;
   var STEP_TITLES = ['Você', 'Meta', 'Sua semana', 'Hábitos'];
+  var STEP_SUBTITLES = ['Seu ponto de partida', 'Aonde você quer chegar', 'Monte a rotina', 'O que você faz todo dia'];
+  var STEP_ICONS = ['person', 'target', 'calendar', 'check'];
+  /* unidade escrita no campo de meta de cada hábito (o nome já está no cartão) */
+  var HABIT_UNITS = { water: 'Litros por dia', protein: 'Gramas por dia', sleep: 'Horas', steps: 'Por dia' };
+  /* letra e cor de cada opção no mapa da semana */
+  var DAY_MARKS = { A: 'A', B: 'B', C: 'C', R: 'Co' };
+  var DAY_CLASSES = { A: 'is-workout', B: 'is-workout', C: 'is-workout', R: 'is-running' };
   var WEEK_ORDER = window.ForjaComponents.WEEK_ORDER;
   var WORKOUT_OPTIONS = [
     ['A', 'Treino A'],
@@ -181,8 +191,52 @@
     return (
       draftField(draft, errors, 'goalWeight', 'Peso meta (kg)', 'inputmode="decimal"') +
       draftField(draft, errors, 'goalFat', 'Gordura meta (%)', 'inputmode="decimal"') +
-      draftField(draft, errors, 'months', 'Duração (meses)', 'inputmode="numeric"')
+      draftField(draft, errors, 'months', 'Duração (meses)', 'inputmode="numeric"') +
+      '<div class="onboarding-summary" data-preview="goal">' +
+      goalSummary(draft) +
+      '</div>'
     );
+  }
+
+  /* "72 kg → 68 kg em 6 meses": só com os dois pesos válidos. */
+  function goalSummary(draft) {
+    var weight = parseDraftNumber('w0', String(draft.values.weight).trim()),
+      goal = parseDraftNumber('wg', String(draft.values.goalWeight).trim()),
+      months = parseDraftNumber('months', String(draft.values.months).trim());
+    if (!Forja.inRange('w0', weight) || !Forja.inRange('wg', goal)) return '';
+    return (
+      '<p class="onboarding-summary-weights"><b>' +
+      formatDecimal(weight) +
+      ' kg</b> → <b>' +
+      formatDecimal(goal) +
+      ' kg</b></p>' +
+      (Forja.inRange('months', months) ? '<p class="small">em ' + Math.round(months) + ' meses</p>' : '')
+    );
+  }
+
+  /* Sete quadrados, de domingo a sábado, com o que foi escolhido em cada dia. */
+  function weekMap(draft) {
+    return WEEK_ORDER.map(function (weekday) {
+      var choice = draft.values['day-' + weekday];
+      return (
+        '<span class="week-map-day"><span class="week-map-name">' +
+        WEEKDAY_SHORT_NAMES[weekday] +
+        '</span><span class="week-map-box ' +
+        (DAY_CLASSES[choice] || 'is-rest') +
+        '">' +
+        (DAY_MARKS[choice] || '–') +
+        '</span></span>'
+      );
+    }).join('');
+  }
+
+  /* Atualiza o resumo da meta e o mapa da semana enquanto a pessoa preenche, sem redesenhar a tela. */
+  function refreshOnboardingPreview(draft, container) {
+    collectDraft(draft, container);
+    var goal = container.querySelector('[data-preview="goal"]'),
+      week = container.querySelector('[data-preview="week"]');
+    if (goal) goal.innerHTML = goalSummary(draft);
+    if (week) week.innerHTML = weekMap(draft);
   }
 
   function weekStep(draft) {
@@ -228,6 +282,9 @@
       );
     }
     return (
+      '<div class="week-map" data-preview="week" aria-hidden="true">' +
+      weekMap(draft) +
+      '</div>' +
       days +
       '<details class="onboarding-times"' +
       (draft.isTimesOpen ? ' open' : '') +
@@ -244,19 +301,32 @@
   }
 
   function habitStep(draft, errors) {
-    var rows = Object.keys(HABIT_NAMES)
+    var cards = Object.keys(HABIT_NAMES)
       .map(function (habitId) {
-        var row = switchRow('onboarding-habit-title-' + habitId, HABIT_NAMES[habitId], draft.habitsOn[habitId], {
-          'data-action': 'toggleOnboardingHabit',
-          'data-key': habitId,
-        });
-        if (draft.habitsOn[habitId] && HABIT_TARGET_LABELS[habitId])
-          row += draftField(draft, errors, 'habit-' + habitId, HABIT_TARGET_LABELS[habitId], 'inputmode="decimal"');
-        return row;
+        var isOn = !!draft.habitsOn[habitId];
+        var card =
+          '<div class="onboarding-habit' +
+          (isOn ? ' is-on' : '') +
+          '"><span class="onboarding-habit-icon">' +
+          habitIcon(habitId) +
+          '</span><div class="grow">' +
+          switchRow('onboarding-habit-title-' + habitId, HABIT_NAMES[habitId], isOn, {
+            'data-action': 'toggleOnboardingHabit',
+            'data-key': habitId,
+          });
+        if (isOn && HABIT_UNITS[habitId])
+          card += draftField(
+            draft,
+            errors,
+            'habit-' + habitId,
+            HABIT_UNITS[habitId],
+            'inputmode="decimal" aria-label="' + HABIT_NAMES[habitId] + ', ' + HABIT_UNITS[habitId] + '"',
+          );
+        return card + '</div></div>';
       })
       .join('');
     return (
-      rows +
+      cards +
       '<div class="onboarding-rank"><span class="small">Você começa como</span>' +
       rankBadge({ rankIndex: 0, filledStars: 0, size: 'large' }) +
       '<b>' +
@@ -266,27 +336,76 @@
   }
 
   function choiceScreen() {
-    function option(mode, title, subtitle) {
+    function option(mode, icon, title, subtitle, chips) {
       return (
         '<button type="button" class="card onboarding-option" data-action="chooseStart" data-mode="' +
         mode +
-        '"><span class="heading-2">' +
+        '"><span class="onboarding-option-icon' +
+        (mode === 'empty' ? ' is-empty' : '') +
+        '">' +
+        renderIcon(icon, 30, 'currentColor', 2.2) +
+        '</span><span class="onboarding-option-text"><span class="heading-2">' +
         title +
         '</span><span class="small">' +
         subtitle +
-        '</span></button>'
+        '</span><span class="onboarding-chips">' +
+        chips
+          .map(function (chip) {
+            return '<span class="chip">' + chip + '</span>';
+          })
+          .join('') +
+        '</span></span></button>'
       );
     }
     return (
-      '<div class="screen onboarding"><h1 id="onboarding-title" class="onboarding-title" tabindex="-1">Bem-vindo à Forja</h1>' +
-      option('example', 'Começar com o treino de exemplo', 'Treinos A/B/C, corrida e luta, sem histórico') +
-      option('empty', 'Começar do zero', 'Tudo em branco, você monta') +
+      '<div class="screen onboarding is-choice"><h1 id="onboarding-title" class="onboarding-title" tabindex="-1">Bem-vindo à Forja</h1>' +
+      '<img class="onboarding-hero" src="logo.png" alt="" width="480" height="474" decoding="sync">' +
+      '<p class="onboarding-tagline">Seu treino vira progresso.</p>' +
+      option('example', 'swords', 'Começar com o treino de exemplo', 'Treinos prontos, sem histórico', [
+        'A',
+        'B',
+        'C',
+        'Corrida',
+        'Luta',
+      ]) +
+      option('empty', 'pencil', 'Começar do zero', 'Tudo em branco, você monta', ['Seu plano']) +
       '<button type="button" class="onboarding-link" data-action="pickImportFile">Já tenho um backup</button>' +
       '<input type="file" id="import-file" accept="application/json,.json" hidden>' +
       (readStorage(KEY_PREVIOUS)
         ? '<button type="button" class="onboarding-link" data-action="openSheet" data-sheet="restore">Restaurar versão anterior</button>'
         : '') +
       '</div>'
+    );
+  }
+
+  /* Barra de 4 partes: feitas, atual e futuras. */
+  function stepProgress(step) {
+    var segments = '';
+    for (var number = 1; number <= STEP_COUNT; number++)
+      segments +=
+        '<span class="step-segment' + (number < step ? ' is-done' : number === step ? ' is-current' : '') + '"></span>';
+    return (
+      '<div class="caption">Passo ' +
+      step +
+      ' de ' +
+      STEP_COUNT +
+      '<div class="step-progress" aria-hidden="true">' +
+      segments +
+      '</div></div>'
+    );
+  }
+
+  function stepPanel(step) {
+    return (
+      '<div class="card onboarding-panel is-step-' +
+      step +
+      '"><div class="grow"><h1 id="onboarding-title" class="onboarding-title" tabindex="-1">' +
+      STEP_TITLES[step - 1] +
+      '</h1><p class="small">' +
+      STEP_SUBTITLES[step - 1] +
+      '</p></div><span class="onboarding-panel-art">' +
+      renderIcon(STEP_ICONS[step - 1], 40, 'currentColor', 2) +
+      '</span></div>'
     );
   }
 
@@ -298,13 +417,10 @@
       errors = onboarding.errors || {},
       render = [personStep, goalStep, weekStep, habitStep][step - 1];
     return (
-      '<div class="screen onboarding"><p class="caption">Passo ' +
-      step +
-      ' de ' +
-      STEP_COUNT +
-      '</p><h1 id="onboarding-title" class="onboarding-title" tabindex="-1">' +
-      STEP_TITLES[step - 1] +
-      '</h1><div class="card stack-12">' +
+      '<div class="screen onboarding">' +
+      stepProgress(step) +
+      stepPanel(step) +
+      '<div class="card stack-12">' +
       render(draft, errors) +
       '</div><div class="onboarding-actions"><button type="button" class="button" data-action="nextOnboardingStep">' +
       (step === STEP_COUNT ? 'Concluir' : 'Continuar') +
@@ -315,6 +431,7 @@
   var ForjaScreens = (window.ForjaScreens = window.ForjaScreens || {});
   ForjaScreens.ONBOARDING_STEP_COUNT = STEP_COUNT;
   ForjaScreens.viewOnboarding = viewOnboarding;
+  ForjaScreens.refreshOnboardingPreview = refreshOnboardingPreview;
   ForjaScreens.createDraft = createDraft;
   ForjaScreens.collectDraft = collectDraft;
   ForjaScreens.resetStep = resetStep;
