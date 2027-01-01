@@ -672,7 +672,7 @@
 
   /* ---------- AJUSTES ---------- */
   function viewAjustes() {
-    var st = S.settings, n = st.notif, h = '<div class="screen">' + smallHead('AJUSTES', 'Lembretes, metas e backup');
+    var st = S.settings, n = st.notif, h = '<div class="screen">' + smallHead('AJUSTES', 'Lembretes, metas e backup') + '<button class="btn ghost" data-a="sheet" data-t="how" data-k="aj">Como funciona</button>';
     var granted = perm === 'granted', denied = perm === 'denied', unsup = perm === 'unsupported';
     h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Notificações</h2>';
     h += '<div class="set-row"><div class="grow"><div class="t">Receber lembretes</div><div class="small" style="color:' + (granted ? '#3f8f4f' : denied ? '#a82a14' : 'var(--muted)') + '">' + (unsup ? 'Este navegador não suporta notificações' : granted ? 'Permitido neste aparelho' : denied ? 'Bloqueado nas configurações do navegador' : 'Toque para permitir') + '</div></div><button class="switch ' + (n.on && granted ? 'on' : '') + '" role="switch" aria-checked="' + (n.on && granted) + '" aria-label="Receber lembretes" data-a="notifMain"><i></i></button></div>';
@@ -817,6 +817,12 @@
         h += '<button class="hab" style="grid-template-columns:1fr auto" data-a="pickDay" data-d="' + d + '"><div><div class="n">' + dayLabel(d) + '</div><div class="small">' + (parts.join(' • ') || 'sem registro') + '</div></div><span class="chip y">+' + num(b.total, 0) + ' XP</span></button>';
       });
       h += '<button class="btn ghost" data-a="closeSheet">Fechar</button>';
+    } else if (s.t === 'how') {
+      var tot = totalNow(), lvl = F.levelInfo(tot).level, nr = F.nextRank(tot), X = F.XP;
+      h = '<h2 class="h2">Como funciona</h2><p class="small">Patente atual: <b>' + F.rankOf(lvl) + '</b> (nível ' + lvl + ').' +
+        (nr ? ' Próxima: <b>' + nr.name + '</b> no nível ' + nr.level + ', faltam ' + num(nr.xp, 0) + ' XP.' : '') + '</p>' +
+        tblHTML(['Ação', 'XP'], [['Série concluída', X.set], ['Treino completo (bônus)', '+' + X.workout], ['Corrida concluída', X.run], ['Atividade', 'o XP de cada uma'], ['Hábito concluído', X.habit], ['Todos os hábitos do dia (2 ou mais ativos)', '+' + X.allHabits], ['Pesagem', X.weigh]]) +
+        '<h3 class="h3">Sequência</h3><p class="small">Conta os dias seguidos com XP. Dia de descanso agendado e o dia de hoje ainda vazio não quebram. Perder uma atividade que não conta para a sequência também não.</p><button class="btn ghost" data-a="closeSheet">Fechar</button>';
     } else if (s.t === 'demo') {
       h = '<h2 class="h2">Dados de exemplo</h2><p class="small">Isto substitui o que você registrou por 9 semanas de dados fictícios, só para ver o app cheio. Exporte um backup antes se já tem dados seus.</p><button class="btn" data-a="demoGo">Carregar exemplo</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'wipe') {
@@ -843,12 +849,12 @@
   }
   function captureFocus() {
     var el = document.activeElement;
-    if (!el || el === document.body || !(root.contains(el) || layer.contains(el))) return null;
+    if (!el || el === document.body || !(root.contains(el) || layer.contains(el) || (mini && mini.contains(el)))) return null;
     return selFor(el);
   }
   function restoreFocus(sel) {
     if (!sel) return false;
-    var el = null; try { el = $(sel, layer) || $(sel, root); } catch (e) { }
+    var el = null; try { el = $(sel, layer) || $(sel, root) || $(sel); } catch (e) { }
     if (el && el !== document.activeElement) { try { el.focus({ preventScroll: true }); } catch (e) { } }
     return !!el;
   }
@@ -920,6 +926,7 @@
     $('.mxp', mini).textContent = num(L.cur, 0) + ' / ' + num(L.need, 0);
     $('.mbar i', mini).style.width = Math.max(0, Math.min(100, L.pct * 100)).toFixed(1) + '%';
     $('.mst b', mini).textContent = heroInfo.st;
+    $('.mini-in', mini).setAttribute('aria-label', 'Nível ' + L.level + ', ' + F.rankOf(L.level) + ', ' + num(L.cur, 0) + ' de ' + num(L.need, 0) + ' XP, sequência de ' + heroInfo.st + (heroInfo.st === 1 ? ' dia' : ' dias') + '. Como funciona');
   }
   function onScroll() {
     var h = $('.hero', root);
@@ -1425,7 +1432,7 @@
   function init() {
     root = $('#app'); layer = $('#layer'); mini = $('#mini');
     if (mini) {
-      mini.innerHTML = '<div class="mini-in"><span class="mlv"></span><span class="bar sm mbar"><i></i></span><span class="mxp"></span><span class="mst">' + ic('flame', 16, '#d03a20', 1.8, '#d03a20') + '<b></b></span></div>';
+      mini.innerHTML = '<button type="button" class="mini-in" data-a="sheet" data-t="how" data-k="mini"><span class="mlv"></span><span class="bar sm mbar"><i></i></span><span class="mxp"></span><span class="mst">' + ic('flame', 16, '#d03a20', 1.8, '#d03a20') + '<b></b></span></button>';
       window.addEventListener('scroll', onScroll, { passive: true });
     }
     readPerm();

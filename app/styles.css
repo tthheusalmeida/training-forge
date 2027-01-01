@@ -363,3 +363,6 @@ details.nums summary{min-height:44px;display:flex;align-items:center;font-family
 .datebar.past .btn{position:relative}
 /* veredito do Resumo em caixa normal */
 .verdict:not(.sm){text-transform:none;font-size:19px}
+/* cabeçalho global tocável, com o mesmo desenho */
+button.mini-in{width:100%;margin:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
+button.mini-in:focus-visible{outline-offset:-4px}

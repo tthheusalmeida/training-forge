@@ -654,4 +654,14 @@ t('resumo do backup: dias com XP, pesagens e último registro', () => {
   assert.ok(!F.backupLooksOlder(x(1, '2026-12-05'), x(0, null)));
 });
 
+t('próxima patente e XP que falta', () => {
+  assert.deepStrictEqual([1, 4, 5, 9, 10, 20, 30, 39, 40, 99].map(F.rankOf), ['NOVATO', 'NOVATO', 'APRENDIZ', 'APRENDIZ', 'GUERREIRO', 'VETERANO', 'MESTRE', 'MESTRE', 'LENDA', 'LENDA']);
+  assert.deepStrictEqual(F.nextRank(0), { level: 5, name: 'APRENDIZ', xp: 650 + 800 + 950 + 1100 });
+  assert.strictEqual(F.nextRank(700).xp, 650 + 800 + 950 + 1100 - 700);
+  assert.strictEqual(F.levelInfo(F.nextRank(700).xp + 700).level, 5);
+  let cum = 0; for (let l = 1; l < 40; l++) cum += F.costOf(l);
+  assert.strictEqual(F.nextRank(cum), null);
+  assert.strictEqual(F.nextRank(cum - 1).name, 'LENDA');
+});
+
 console.log('\n' + n + ' testes passaram');

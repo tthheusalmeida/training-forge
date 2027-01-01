@@ -538,13 +538,18 @@
     while (rem >= costOf(l)) { rem -= costOf(l); l++; }
     return { level: l, cur: rem, need: costOf(l), pct: rem / costOf(l) };
   }
+  var RANKS = [[1, 'NOVATO'], [5, 'APRENDIZ'], [10, 'GUERREIRO'], [20, 'VETERANO'], [30, 'MESTRE'], [40, 'LENDA']];
   function rankOf(level) {
-    if (level >= 40) return 'LENDA';
-    if (level >= 30) return 'MESTRE';
-    if (level >= 20) return 'VETERANO';
-    if (level >= 10) return 'GUERREIRO';
-    if (level >= 5) return 'APRENDIZ';
-    return 'NOVATO';
+    for (var i = RANKS.length - 1; i > 0; i--) if (level >= RANKS[i][0]) break;
+    return RANKS[i][1];
+  }
+  /* Próxima patente e o XP que falta para ela; null na última. */
+  function nextRank(total) {
+    var L = levelInfo(total), next = RANKS.filter(function (r) { return r[0] > L.level; })[0];
+    if (!next) return null;
+    var xp = -L.cur;
+    for (var l = L.level; l < next[0]; l++) xp += costOf(l);
+    return { level: next[0], name: next[1], xp: xp };
   }
 
   /* Sequência: dias com atividade; descanso agendado e o dia de hoje ainda vazio não quebram. */
@@ -965,7 +970,7 @@
     XP: XP, HABITS: HABITS, iso: iso, parse: parse, addDays: addDays, diffDays: diffDays, wday: wday, weekStart: weekStart, q: q,
     defaultPlan: defaultPlan, defaultState: defaultState, defaultReminders: defaultReminders, migrate: migrate, RUN: RUN,
     programWeek: programWeek, runText: runText, workoutFor: workoutFor, actIdsAt: actIdsAt, activityById: findAct, dayActivities: dayActivities, habitKeys: habitKeys, buildIcs: buildIcs, ACT_ICONS: ACT_ICONS, LIMITS: LIMITS, defaultActivity: defaultActivity, normActivities: normActivities, habitValues: habitValues, habitDone: habitDone,
-    dayBreakdown: dayBreakdown, xpMap: xpMap, totalXP: totalXP, levelInfo: levelInfo, rankOf: rankOf, costOf: costOf, streak: streak,
+    dayBreakdown: dayBreakdown, xpMap: xpMap, totalXP: totalXP, levelInfo: levelInfo, rankOf: rankOf, nextRank: nextRank, costOf: costOf, streak: streak,
     weightSeries: weightSeries, lastWith: lastWith, weightSlope: weightSlope, weeksToGoal: weeksToGoal,
     sessionsOf: sessionsOf, lastSession: lastSession, currentExercise: currentExercise, exerciseToday: exerciseToday, setLabel: setLabel,
     plannedSets: plannedSets, parseNum: parseNum, validate: validate, runWeek: runWeek, runsBefore: runsBefore, workLoad: workLoad, freeze: freeze, stampDay: stampDay, scheduleAt: scheduleAt, editSchedule: editSchedule, weightFit: weightFit, doneSetsOfPlan: doneSetsOfPlan, countSets: countSets, seedDemo: seedDemo, logOf: logOf
