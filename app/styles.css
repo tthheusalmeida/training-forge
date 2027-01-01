@@ -2181,3 +2181,78 @@ summary:active,
   transform: scale(0.94);
   transition-duration: var(--motion-press);
 }
+
+/* ---------- movimento: troca de aba (350 ms no total, sem tela vazia) ---------- */
+@keyframes rise-soft {
+  from {
+    opacity: 0.35;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.is-navigating .screen > * {
+  animation: rise-soft 230ms var(--motion-ease-out) both;
+}
+.is-navigating .screen > *:nth-child(2) {
+  animation-delay: 30ms;
+}
+.is-navigating .screen > *:nth-child(3) {
+  animation-delay: 60ms;
+}
+.is-navigating .screen > *:nth-child(4) {
+  animation-delay: 90ms;
+}
+.is-navigating .screen > *:nth-child(5),
+.is-navigating .screen > *:nth-child(n + 6) {
+  animation-delay: 120ms;
+}
+.is-navigating .bar i {
+  animation-duration: 450ms;
+  animation-delay: 250ms;
+}
+.is-navigating .chart path[pathLength] {
+  animation-duration: 500ms;
+  animation-delay: 200ms;
+}
+.is-navigating .chart rect {
+  animation-duration: 500ms;
+  animation-delay: 200ms;
+}
+.is-navigating .tab-bar button.is-active svg {
+  animation-duration: 350ms;
+}
+
+/* ---------- movimento: troca de dia (a barra de data fica parada) ---------- */
+@keyframes enter-from-left {
+  from {
+    opacity: 0.35;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes enter-from-right {
+  from {
+    opacity: 0.35;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#app.is-navigating-day-back,
+#app.is-navigating-day-forward {
+  overflow-x: clip;
+}
+.is-navigating-day-back .screen > *:not(.date-bar) {
+  animation: enter-from-left 200ms var(--motion-ease-out) both;
+}
+.is-navigating-day-forward .screen > *:not(.date-bar) {
+  animation: enter-from-right 200ms var(--motion-ease-out) both;
+}

@@ -568,7 +568,7 @@
       var targetDate = Forja.addDays(context.date, +element.dataset.delta);
       if (targetDate > today()) return;
       context.date = targetDate;
-      navigationKind = 'tab';
+      navigationKind = +element.dataset.delta < 0 ? 'day-back' : 'day-forward';
       render();
     },
     goHabits: function () {
@@ -583,7 +583,7 @@
     },
     goToday: function () {
       context.date = today();
-      navigationKind = 'tab';
+      navigationKind = 'day-forward';
       render();
     },
     pickDay: function (element) {
