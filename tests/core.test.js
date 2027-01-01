@@ -547,13 +547,28 @@ t('history.summary: veredito e no máximo 3 destaques', () => {
   const sm = F.history(histState(), { today: HT, per: 'tudo' }).summary;
   assert.deepStrictEqual(sm.highlights.map(x => [x.k, x.big]), [['forca', '+10 kg'], ['peso', '−1 kg'], ['treinos', '3 de 11']]);
   assert.strictEqual(sm.highlights[0].title, 'Agachamento'); assert.strictEqual(sm.highlights[1].arrow, '▼');
-  assert.strictEqual(sm.verdict, 'Atenção: peso −1 kg em 4 semanas, carga subindo em Agachamento, 3 de 11 treinos.');
+  assert.strictEqual(sm.verdict, 'Atenção: peso −1 kg em 3 semanas, carga subindo em Agachamento, 3 de 11 treinos.');
   const vz = F.history(F.defaultState('2026-12-01'), { today: HT, per: 'tudo' }).summary;
   assert.strictEqual(vz.verdict, 'Ainda sem dados para comparar.'); assert.strictEqual(vz.highlights.length, 0);
   const one = F.defaultState('2026-12-01'); one.weights = [{ d: '2026-12-20', kg: 70 }, { d: '2026-12-25', kg: 69 }];
   assert.ok(!F.history(one, { today: HT, per: 'tudo' }).summary.highlights.some(x => x.k === 'peso'));   // menos de 7 dias entre as medições
   const demo = F.history(F.seedDemo(HT), { today: HT, per: 'tudo' }).summary;
   assert.ok(demo.highlights.length >= 1 && demo.highlights.length <= 3 && /^Você está no caminho/.test(demo.verdict));
+});
+
+t('history.summary: veredito usa o período real do peso', () => {
+  const s = F.defaultState('2026-12-01');
+  s.weights = [{ d: '2026-12-17', kg: 71 }, { d: '2026-12-31', kg: 70 }];
+  assert.ok(F.history(s, { today: HT, per: 'tudo' }).summary.verdict.includes('peso −1 kg em 2 semanas'));
+  s.weights[0].d = '2026-12-24';
+  assert.ok(/em 1 semana[,.]/.test(F.history(s, { today: HT, per: 'tudo' }).summary.verdict));
+});
+
+t('importação: pesagem repetida mantém gordura e cintura; __proto__ é descartado do exArchive', () => {
+  const m = F.migrate(JSON.parse('{"weights":[{"d":"2026-12-10","kg":71,"bf":15,"waist":90},{"d":"2026-12-10","kg":70.5,"waist":89}],"settings":{"exArchive":{"__proto__":{"n":"X","kind":"kg"},"a":{"n":"Ok","kind":"kg"}}}}'), HT);
+  assert.deepStrictEqual(m.weights, [{ d: '2026-12-10', kg: 70.5, waist: 89, bf: 15 }]);
+  assert.deepStrictEqual(Object.keys(m.settings.exArchive), ['a']);
+  assert.strictEqual(Object.getPrototypeOf(m.settings.exArchive), Object.prototype);
 });
 
 t('exArchive: normalização, validação, limite e idempotência', () => {

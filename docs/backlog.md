@@ -20,12 +20,5 @@
 - Limite de XP não é reaplicado ao importar arquivos editados à mão.
 - Metas de hábitos desligados continuam guardadas.
 
-## Bugs menores achados na verificação final (baixa prioridade)
-1. O veredito do Resumo diz sempre "em 4 semanas", mas o destaque de peso mostra o período real (1 a 3 semanas).
-2. "Antes × agora" inclui exercício removido e chama de "Hoje" a última sessão.
-3. Com ~100 pesagens na visão "Tudo" os marcadores se sobrepõem e escondem a curva.
-4. A linha da meta de peso cai sobre o eixo X quando a meta é o mínimo do gráfico.
-5. Importação aceita o id `__proto__` em `exArchive` (sem efeito real; vale filtrar).
-6. A legenda do mapa de dias cita "corrida" mesmo com a corrida desligada.
-7. Pesagem duplicada importada perde gordura/cintura da primeira do dia.
-Sugestões visuais: destacar "72,1 → 69,7 kg (−2,4)" em Corpo; suavizar sparklines de repetições; limitar o mapa a 16 semanas em telas ≤340 px.
+## Sugestões visuais
+Destacar "72,1 → 69,7 kg (−2,4)" em Corpo; suavizar sparklines de repetições; limitar o mapa a 16 semanas em telas ≤340 px.

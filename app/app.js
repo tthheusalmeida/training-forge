@@ -348,9 +348,10 @@
   var SER = { kg: { col: '#1f7f8e', shape: 'circle', name: 'Peso', unit: 'kg' }, bf: { col: '#a8790a', shape: 'square', name: 'Gordura', unit: '%' }, waist: { col: '#d03a20', shape: 'triangle', name: 'Cintura', unit: 'cm' } };
   function marker(shape, x, y, col, attrs, r) {
     r = r || 5;
-    if (shape === 'square') return '<rect ' + attrs + ' x="' + (x - r + 0.5).toFixed(1) + '" y="' + (y - r + 0.5).toFixed(1) + '" width="' + (2 * r - 1) + '" height="' + (2 * r - 1) + '" fill="' + col + '" stroke="' + INK + '" stroke-width="1.5"/>';
-    if (shape === 'triangle') return '<polygon ' + attrs + ' points="' + x.toFixed(1) + ',' + (y - r - 1).toFixed(1) + ' ' + (x + r + 0.5).toFixed(1) + ',' + (y + r - 0.5).toFixed(1) + ' ' + (x - r - 0.5).toFixed(1) + ',' + (y + r - 0.5).toFixed(1) + '" fill="' + col + '" stroke="' + INK + '" stroke-width="1.5"/>';
-    return '<circle ' + attrs + ' cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="' + col + '" stroke="' + INK + '" stroke-width="1.5"/>';
+    var sw = r < 3 ? 0 : 1.5;   // série densa: ponto pequeno e sem contorno, para não esconder a curva
+    if (shape === 'square') return '<rect ' + attrs + ' x="' + (x - r + 0.5).toFixed(1) + '" y="' + (y - r + 0.5).toFixed(1) + '" width="' + (2 * r - 1) + '" height="' + (2 * r - 1) + '" fill="' + col + '" stroke="' + INK + '" stroke-width="' + sw + '"/>';
+    if (shape === 'triangle') return '<polygon ' + attrs + ' points="' + x.toFixed(1) + ',' + (y - r - 1).toFixed(1) + ' ' + (x + r + 0.5).toFixed(1) + ',' + (y + r - 0.5).toFixed(1) + ' ' + (x - r - 0.5).toFixed(1) + ',' + (y + r - 0.5).toFixed(1) + '" fill="' + col + '" stroke="' + INK + '" stroke-width="' + sw + '"/>';
+    return '<circle ' + attrs + ' cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (r < 3 ? r : 5) + '" fill="' + col + '" stroke="' + INK + '" stroke-width="' + sw + '"/>';
   }
   /* Gráfico de linha por data real. o: {key, pts, x0, x1, goal, proj:{d0,v0,d1,v1}, title, desc, dec} */
   function lineChart(o) {
@@ -361,6 +362,7 @@
     if (o.proj) vals.push(o.proj.v0, o.proj.v1);
     var ticks = niceTicks(Math.min.apply(null, vals), Math.max.apply(null, vals), 3), lo = ticks[0], hi = ticks[ticks.length - 1];
     if (hi === lo) { lo -= 1; hi += 1; ticks = [lo, hi]; }
+    if (o.goal != null && o.goal <= lo) { lo -= ticks[1] - ticks[0]; ticks.unshift(Math.round(lo * 1000) / 1000); }   // meta fora do eixo X
     function X(d) { return L + (F.diffDays(d, o.x0) / span) * (W - L - R); }
     function Y(v) { return T + (1 - (v - lo) / (hi - lo)) * (H - T - B); }
     var g = '', nx = root.clientWidth && root.clientWidth <= 340 ? 4 : 6, i;
@@ -378,7 +380,7 @@
       line += '<line x1="' + X(a.d).toFixed(1) + '" y1="' + Y(a.v).toFixed(1) + '" x2="' + X(p.d).toFixed(1) + '" y2="' + Y(p.v).toFixed(1) + '" stroke="' + sr.col + '" stroke-width="3" stroke-linecap="round"' + (p.gap ? ' stroke-dasharray="3 6" data-gap' : '') + '/>';
     });
     if (o.proj) line += '<line data-proj x1="' + X(o.proj.d0).toFixed(1) + '" y1="' + Y(o.proj.v0).toFixed(1) + '" x2="' + X(o.proj.d1).toFixed(1) + '" y2="' + Y(o.proj.v1).toFixed(1) + '" stroke="' + sr.col + '" stroke-width="2.5" stroke-dasharray="3 5"/>';
-    o.pts.forEach(function (p) { line += marker(sr.shape, X(p.d), Y(p.v), sr.col, 'data-pt data-series="' + o.key + '" data-d="' + p.d + '"', o.pts.length > 12 ? 3.5 : 5); });
+    o.pts.forEach(function (p) { line += marker(sr.shape, X(p.d), Y(p.v), sr.col, 'data-pt data-series="' + o.key + '" data-d="' + p.d + '"', o.pts.length > 40 ? 2 : o.pts.length > 12 ? 3.5 : 5); });
     var lp = o.pts[o.pts.length - 1];
     if (lp) line += '<text x="' + Math.min(W - R - 2, Math.max(L + 2, X(lp.d))).toFixed(1) + '" y="' + (Y(lp.v) - 10).toFixed(1) + '" text-anchor="' + (X(lp.d) > W - 40 ? 'end' : 'middle') + '" font-size="14" font-weight="700">' + num(lp.v, o.dec == null ? 1 : o.dec) + '</text>';
     return svgHead('chart line', W + ' ' + H, o.title, o.desc) + g + line + '</svg>';
@@ -457,10 +459,10 @@
       var bfL = b.bf.last ? b.bf.last.v : null;
       row('Gordura', num(b.start.bf) + '%' + (b.start.bfSrc === 'metas' ? '*' : ''), bfL != null ? num(bfL) + '%' : '–', num(st.bfg) + '%');
       row('Cintura', b.start.waist != null ? num(b.start.waist) + ' cm' : '–', b.waist.last ? num(b.waist.last.v) + ' cm' : '–', '–');
-      H.strength.filter(function (x) { return x.kind === 'kg'; }).sort(function (a, z) { return z.best.v - a.best.v; }).slice(0, 3).forEach(function (x) { row(x.name, num(x.first.v) + ' kg', num(x.last.v) + ' kg', '–'); });
+      H.strength.filter(function (x) { return x.kind === 'kg' && !x.removed; }).sort(function (a, z) { return z.best.v - a.best.v; }).slice(0, 3).forEach(function (x) { row(x.name, num(x.first.v) + ' kg', num(x.last.v) + ' kg', '–'); });
       if (H.run.longest) row('Maior corrida', '–', H.run.longest.km ? num(H.run.longest.km) + ' km' : H.run.longest.min + ' min', '–');
       if (H.run.bestPace) row('Melhor ritmo', '–', num(H.run.bestPace.v, 1) + ' min/km', '–');
-      h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Antes × agora</h2><table class="tbl ba"><thead><tr><th scope="col"><span class="sr-only">Medida</span></th><th scope="col">Início</th><th scope="col">Hoje</th><th scope="col">Meta</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' +
+      h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Antes × agora</h2><table class="tbl ba"><thead><tr><th scope="col"><span class="sr-only">Medida</span></th><th scope="col">Início</th><th scope="col">Atual</th><th scope="col">Meta</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' +
         ((b.start.kgSrc === 'metas' || b.start.bfSrc === 'metas') ? '<div class="small">* valor inicial das Metas (ainda sem medição)</div>' : '') + '</div>';
     }
     return h;
@@ -546,9 +548,9 @@
     h += '<div class="verdict sm">' + esc(tline) + '</div>' +
       chartBox(barChart(items.slice(-26), 'Treinos completos por semana', tline, '#1f7f8e'), 'Barra cheia: completos. Contorno tracejado: previstos. Semana sem registro: contorno pontilhado.', ['Semana', 'Completos', 'Previstos', 'Parciais'], weeks.map(function (w) { return [fmtD(w.start), w.hasData ? String(w.done) : 'sem registro', String(w.planned), String(w.partial)]; })) + '</div>';
     /* mapa */
-    var cols = H.days.length / 7, hm = heat(H.days, cols), doneN = H.days.filter(function (x) { return x.w || x.r || x.a; }).length;
-    h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Mapa de dias</h2><div class="chartbox">' + svgHead('heat', hm.W + ' ' + hm.H, 'Mapa de dias', cols + ' semanas, ' + doneN + ' dias com treino, corrida ou atividade concluídos') + hm.g + '</svg>' +
-      '<div class="small">' + (H.truncated ? 'Mostrando as últimas 26 semanas. ' : '') + 'Linhas: segunda a domingo. Cor: XP do dia. Ponto: treino, corrida ou atividade concluídos (' + doneN + ' dias).</div>' +
+    var cols = H.days.length / 7, hm = heat(H.days, cols), doneWhat = runDays().length || H.days.some(function (x) { return x.r; }) ? 'treino, corrida ou atividade' : 'treino ou atividade', doneN = H.days.filter(function (x) { return x.w || x.r || x.a; }).length;
+    h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Mapa de dias</h2><div class="chartbox">' + svgHead('heat', hm.W + ' ' + hm.H, 'Mapa de dias', cols + ' semanas, ' + doneN + ' dias com ' + doneWhat + ' concluídos') + hm.g + '</svg>' +
+      '<div class="small">' + (H.truncated ? 'Mostrando as últimas 26 semanas. ' : '') + 'Linhas: segunda a domingo. Cor: XP do dia. Ponto: ' + doneWhat + ' concluídos (' + doneN + ' dias).</div>' +
       '<div class="legend" aria-hidden="true"><span class="hc l0"></span> 0 <span class="hc l1"></span><span class="hc l2"></span><span class="hc l3"></span><span class="hc l4"></span> mais XP</div>' +
       '<details class="nums"><summary>Ver números</summary>' + tblHTML(['Semana', 'Dias com XP', 'Dias concluídos'], weeks.slice(-26).map(function (w) { var ds = H.days.filter(function (x) { return x.d >= w.start && x.d <= F.addDays(w.start, 6); }); return [fmtD(w.start), String(ds.filter(function (x) { return x.xp > 0; }).length), String(ds.filter(function (x) { return x.w || x.r || x.a; }).length)]; })) + '</details></div>' +
       '<button class="btn ghost sm" style="margin-top:8px;width:100%" data-a="heatMonth">Ver calendário do mês</button></div>';

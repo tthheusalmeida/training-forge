@@ -1,5 +1,5 @@
 /* Forja: funciona sem internet depois da primeira visita. */
-var CACHE = 'forja-v7';
+var CACHE = 'forja-v8';
 var CORE = ['./', 'index.html', 'styles.css', 'core.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'fonts/anton-latin-400-normal.woff2', 'fonts/barlow-condensed-latin-500-normal.woff2', 'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-normal.woff2', 'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2'];
 
 /* Estratégia: o conjunto de arquivos do app é guardado inteiro em um cache com versão (CACHE).
