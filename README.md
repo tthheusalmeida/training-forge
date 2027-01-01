@@ -12,6 +12,8 @@ App de treino gamificado (PWA) para acompanhar séries, cargas, corridas, ativid
 - **Duas abas abertas:** a que ficou para trás recarrega em vez de gravar por cima da outra.
 - **Patentes:** 17, uma a cada 4 níveis (Júnior, Intermediário e Sênior da 5ª à 1ª classe, Grande Cavaleiro Mágico e Rei Mago), cada uma com ícone e 3 estrelas que acendem uma por nível.
 
+- **Transições:** o app responde ao toque; abas e dias deslizam sem piscar; folhas entram e saem animadas por qualquer caminho; o primeiro uso acompanha o sentido dos passos; patente nova tem comemoração própria. Nenhuma animação atrasa a gravação, e a opção de **reduzir movimento** do aparelho desliga todas.
+
 ## Rodar localmente
 ```
 python3 tests/server.py 8080 app      # ou: npm start

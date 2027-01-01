@@ -34,7 +34,27 @@ Fontes locais (woff2): **Anton** (títulos grandes), **Barlow Condensed** (rótu
 - **Toque**: quando o desenho é menor que 44 px, só a área clicável é ampliada.
 
 ## Animações
-Só em navegação e em resposta a ações: entrada de telas (`.is-navigating`), selo ao concluir, flash, barras que crescem a partir do valor anterior (`data-bar-key`), confete, estrela recém-acesa, chama da sequência, fechamento de folha. **`prefers-reduced-motion` desliga tudo.**
+Três gestos: **carimbo** (confirmar algo), **virar de quadro** (trocar de conteúdo, deslize curto) e **apertar** (o item tocado afunda ou esmaece). Nada flutua, pulsa em repouso ou anima altura.
+
+| Gesto | Duração | Onde |
+|---|---|---|
+| Apertar / soltar | 90 / 150 ms | cabeçalhos de exercício, hábitos, links, `summary`, segmentos, interruptores, opções do primeiro uso |
+| Interruptor, segmento, seta do exercício | 180 ms | `.is-turning-on/off`, `.is-chosen`, `.is-turning-open/closed` |
+| Folha entra / sai | 180 / 170 ms | o aviso de nível sai em 160 ms |
+| Troca de dia, abas internas | 200 ms | a barra de data fica parada |
+| Passo do primeiro uso | 220 ms | os botões ficam parados |
+| Troca de aba e chegada em Hoje | 350 ms no total | barras e gráficos terminam em 700 ms |
+| Carimbo / flash | 500 / 800 ms | |
+| Patente nova | até 850 ms | "Continuar" tocável desde o início |
+
+Variáveis em `:root`: `--motion-press`, `--motion-quick`, `--motion-base`, `--motion-ceremony`, `--motion-ease-out`, `--motion-ease-in`, `--motion-ease-stamp`.
+
+Como funciona:
+- O `innerHTML` recria os elementos, então transição CSS não roda depois do render. A ação preenche `effects` (`{ selector, className }`) e o `@keyframes` da classe parte do estado anterior.
+- `navigationKind` (`tab`, `day-back`, `day-forward`, `step-forward`, `step-back`, `choice`, `arrival`) vira a classe de entrada em `#app`.
+- Saída: `leaveWithGhost` (`components/motion.js`) deixa uma cópia marcada com `data-ghost`, sem `id` nem `data-action`, que some sozinha; o app redesenha na hora. O fundo da cópia segura o toque por até 180 ms.
+- Não anima: redesenho que a pessoa não pediu (virada de dia, voltar ao app, permissão, recarga), `−`/`+` de carga e desfazer hábito.
+- **`prefers-reduced-motion` desliga tudo** (no CSS e no JavaScript, lido na hora); o "+XP" aparece parado.
 
 ## Acessibilidade
 Sheets com `role="dialog"`, `aria-labelledby`, foco preso e fundo `inert`; `#live-region` anuncia resultados; interruptores com `aria-pressed`/`role="switch"`; texto longo quebra (`overflow-wrap:anywhere`, `min-width:0`) sem rolagem horizontal até 320 px; contraste mínimo 4.5:1 para texto; informação nunca só por cor.
