@@ -216,6 +216,36 @@ with sync_playwright() as p:
         chk(pg.evaluate('document.documentElement.scrollWidth<=%d' % vp[0]), 'D6 %d sem rolagem horizontal' % vp[0])
     ctx.close()
 
+    # ---- D2: X em todo sheet ----
+    XCHK = """(()=>{var s=document.querySelector('.sheet'),x=s.querySelector('.sheetx'),t=document.getElementById('sheet-title');if(!x)return 'sem X';
+      var a=x.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(t);var bad=[].some.call(r.getClientRects(),function(c){return c.right>a.left&&c.left<a.right&&c.bottom>a.top&&c.top<a.bottom});
+      var h=document.elementFromPoint(a.left+22,a.top+22);
+      if(a.width<44||a.height<44)return 'pequeno';if(bad)return 'cobre o título';if(!h||!x.contains(h))return 'coberto';if(a.top<s.getBoundingClientRect().top)return 'fora';return ''})()"""
+    for vp in ((390, 844), (320, 640)):
+        ctx, pg = mk(vp=vp, clock=MON); demo(pg); pg.evaluate("localStorage.setItem('forja.v1.prev', JSON.stringify(window.__forja.state))"); ev(pg, "window.__forja.render()")
+        def xok(name, opener, focus=None):
+            opener(); wait(pg)
+            r = pg.evaluate(XCHK); chk(r == '', 'D2 %d %s %s' % (vp[0], name, r))
+            if focus: chk(pg.evaluate("document.activeElement.matches('%s')" % focus), 'D2 %d %s: foco inicial em %s' % (vp[0], name, focus))
+            pg.evaluate("document.querySelector('.sheet').scrollTop=9999"); wait(pg, 100); r = pg.evaluate(XCHK); chk(r in ('', 'cobre o título'), 'D2 %d %s rolado %s' % (vp[0], name, r))
+            for i in range(30): pg.keyboard.press('Tab')
+            chk(pg.evaluate("document.querySelector('.sheet').contains(document.activeElement)"), 'D2 %d %s: Tab preso' % (vp[0], name))
+            pg.click('.sheet .sheetx'); wait(pg); chk(pg.locator('.sheet').count() == 0, 'D2 %d %s: X fecha' % (vp[0], name))
+        def at(t, sel=None): return lambda: (tab(pg, t), sel and pg.click(sel))
+        for n, t in (('demo', 'demo'), ('wipe', 'wipe'), ('restore', 'restore'), ('bkptext', 'bkptext')): xok(n, at(3, '[data-a=sheet][data-t=%s] >> nth=0' % t), '.sheet')
+        xok('rem', at(3, '[data-a=sheet][data-t=rem] >> nth=0'), '.sheet')
+        xok('act', at(3, '[data-a=actNew]'), '#an'); xok('actedit', at(3, '[data-a=sheet][data-t=act] >> nth=0'), '#an')
+        xok('hdef', at(3, '[data-a=hdefNew]'), '#hn')
+        xok('hist', lambda: (tab(pg, 1), pg.click('[data-a=ptab2][data-k=rotina]'), pg.click('[data-a=sheet][data-t=hist]')), '.sheet')
+        xok('exhist', lambda: (tab(pg, 1), pg.click('[data-a=ptab2][data-k=forca]'), pg.click('[data-a=sheet][data-t=exhist] >> nth=0')), '.sheet')
+        xok('dow', at(2, '[data-a=sheet][data-t=dow] >> nth=0'), '.sheet')
+        xok('wname', at(2, '[data-a=sheet][data-t=wname]'), '.sheet'); xok('ex', at(2, '[data-a=sheet][data-t=ex] >> nth=0'), '.sheet'); xok('exnew', at(2, '[data-a=sheet][data-t=exnew]'), '.sheet')
+        xok('hab', at(0, '.hrow[data-k=water] .hmain'), '#hv'); xok('weight', at(0, '.hrow[data-k=weight] [data-a=sheet]'), '#wk'); xok('wk', at(0, '[data-a=sheet][data-t=wk]'), '.sheet')
+        xok('set', lambda: (tab(pg, 0), pg.click('[data-a=set] >> nth=0'), closeLevel(pg), wait(pg), pg.locator('.sheet').count() or pg.click('[data-a=set] >> nth=0')), '.sheet')
+        tab(pg, 3); sheet(pg, 'wipe'); pg.keyboard.press('Escape'); wait(pg); chk(pg.locator('.sheet').count() == 0, 'D2 Esc fecha')
+        sheet(pg, 'wipe'); pg.mouse.click(10, 5); wait(pg); chk(pg.locator('.sheet').count() == 0, 'D2 fundo fecha')
+        ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

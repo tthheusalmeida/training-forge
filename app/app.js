@@ -817,7 +817,7 @@
         (F.backupLooksOlder(s.file, s.here) ? '<div class="notebox" role="alert">Atenção: o arquivo parece ter menos registros, ou mais antigos, que este aparelho.</div>' : '') + '<button class="btn" data-a="importGo">Importar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     }
     h = h.replace('<h2 class="h2">', '<h2 class="h2" id="sheet-title">');
-    return '<div class="scrim" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="grab"></div>' + h + '</div></div>';
+    return '<div class="scrim" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="grab"></div><button type="button" class="iconbtn sheetx" data-a="closeSheet" aria-label="Fechar">' + ic('x', 22) + '</button>' + h + '</div></div>';
   }
 
   /* ---------- render ---------- */
