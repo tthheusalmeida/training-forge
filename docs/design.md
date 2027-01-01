@@ -13,28 +13,31 @@ Mangá colorido: papel creme, contorno de tinta de 2 px e sombra dura de 3 px, t
 | `--ink` | #2a1a14 | texto e contornos |
 | `--muted` | #6b5546 | texto secundário |
 | `--line` | #d4c0a3 | divisórias |
-| `--red` / `--red-d` | #d03a20 / #a82a14 | ação principal, alerta |
-| `--yellow` / `--yellow-l` | #f8d96a / #fbe9a6 | cabeçalho global, destaque |
-| `--gold` / `--gold-t` | #e0a91f / #7a4f00 | XP; `gold-t` é a versão de texto com contraste |
+| `--red` / `--red-dark` | #d03a20 / #a82a14 | ação principal, alerta |
+| `--yellow` / `--yellow-light` | #f8d96a / #fbe9a6 | cabeçalho global, destaque |
+| `--gold` / `--gold-text` | #e0a91f / #7a4f00 | XP; `gold-text` é a versão de texto com contraste |
 | `--teal` #1f7f8e, `--green` #3f8f4f, `--violet` #6f5bd0, `--blue` #2f7fa8 | séries de gráficos e estados |
 
-Espaçamento em grade de 4/8 (`--sp1..--sp6`). Toque mínimo de 44 px.
+Espaçamento em grade de 4/8 (`--space-1..--space-6`). Toque mínimo de 44 px.
 
 ## Tipografia
 Fontes locais (woff2): **Anton** (títulos grandes), **Barlow Condensed** (rótulos, botões), **Barlow** (texto). Não carregar fontes de CDN (funciona offline).
 
 ## Componentes
-`.card`, `.btn` (com variações), `.seg` (controle segmentado), `.chip`, bottom sheets (`#layer`), barra de abas inferior, **cabeçalho global `#mini`** (amarelo, fixo: "NV n • PATENTE", barra de XP, XP atual/necessário, chama da sequência). O cabeçalho global aparece em todas as telas; **não existe mais o herói grande "FORJA / NÍVEL"**. O texto da meta fica no subtítulo de Progresso. O cabeçalho é um botão que abre o sheet "Como funciona" (tabela de XP, sequência, patente), também disponível em Ajustes.
+`.card`, `.button` (com variações), `.segmented` (controle segmentado), `.chip`, folhas de baixo (`#layer`), barra de abas com **5 itens** (Hoje, Progresso, Plano, Ajustes, Sobre) e o **cabeçalho global `#compact-header`** (amarelo, fixo, 44 px): "NV n", selo de patente, barra de XP, XP atual/necessário, chama da sequência. A 340 px ou menos o número de XP some; a barra e as estrelas nunca. Tocar no cabeçalho abre a aba Sobre.
 
-- **Sheets**: todo sheet tem um cabeçalho fixo e opaco (`.sheethead`) com um X de 44 px (`.sheetx`, "Fechar") à direita e nada tocável ao lado; os botões de cancelar/fechar existentes continuam.
-- **Hoje**: dia passado mostra a faixa amarela "Editando dia anterior" com "Voltar para hoje"; a linha do XP tem o atalho "Hábitos N/M"; avisos de exemplo e de backup usam `.notebox`.
-- **Toque**: quando o desenho é menor que 44 px (`.switch`, "Ver vídeo", "Hábitos N/M"), só a área clicável é ampliada.
+- **Selo de patente** (`components/rank-badge.js`): ícone original por família (Júnior círculo turquesa, Intermediário escudo violeta, Sênior hexágono vermelho, com o número da classe; Grande Cavaleiro escudo com asas e gema; Rei Mago coroa dourada) e sempre 3 estrelas ao lado (acesa cheia e dourada; apagada menor e vazada). Tamanhos `small`, `medium`, `large`.
+- **Folhas**: cabeçalho fixo e opaco com um X de 44 px ("Fechar") e nada tocável ao lado.
+- **Sobre**: cartões recolhíveis (`details`), alvo de 44 px.
+- **Primeiro uso**: sem cabeçalho nem barra de abas; botões no fluxo da página (o teclado não os cobre).
+- **Hoje**: dia passado mostra a faixa "Editando dia anterior"; a linha do XP tem o atalho "Hábitos N/M"; avisos usam `.note-box`.
+- **Toque**: quando o desenho é menor que 44 px, só a área clicável é ampliada.
 
 ## Animações
-Só em navegação e em resposta a ações: entrada de telas (`.nav`), selo ao concluir, flash/pulso, barras que crescem a partir do valor anterior (`data-bk`), contagem de números (`data-cnt`), confete (subida de nível, todos os hábitos, treino completo), chama da sequência, fechamento animado de sheet. **`prefers-reduced-motion` desliga tudo.**
+Só em navegação e em resposta a ações: entrada de telas (`.is-navigating`), selo ao concluir, flash, barras que crescem a partir do valor anterior (`data-bar-key`), contagem de números (`data-counter`), confete, estrela recém-acesa, chama da sequência, fechamento de folha. **`prefers-reduced-motion` desliga tudo.**
 
 ## Acessibilidade
-Sheets com `role="dialog"`, `aria-labelledby`, foco preso e fundo `inert`; `#live` anuncia resultados; interruptores com `aria-pressed`/`role="switch"`; texto longo quebra (`overflow-wrap:anywhere`, `min-width:0`) sem rolagem horizontal até 320 px; contraste mínimo 4.5:1 para texto; informação nunca só por cor.
+Sheets com `role="dialog"`, `aria-labelledby`, foco preso e fundo `inert`; `#live-region` anuncia resultados; interruptores com `aria-pressed`/`role="switch"`; texto longo quebra (`overflow-wrap:anywhere`, `min-width:0`) sem rolagem horizontal até 320 px; contraste mínimo 4.5:1 para texto; informação nunca só por cor.
 
 ## Regras para mudar CSS
-Só **adicionar** regras; não reescrever existentes. Confira Hoje, Plano e Ajustes contra `tests/fixtures/ref-*.png` (devem ficar com 0 px de diferença quando a mudança não é sobre elas).
+Só **adicionar** regras; não reescrever existentes. Nomes de classe por extenso. Para conferir que uma mudança não afetou outras telas, compare capturas com `tests/visual.py` antes e depois; `node tests/css-equivalence.js --allow-additions` confere que as regras antigas continuam iguais.

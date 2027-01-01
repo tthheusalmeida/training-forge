@@ -21,4 +21,16 @@ Formato: decisão → motivo. Só mude com um bom motivo e atualize aqui.
 17. **Exportação `.ics` com `UID` estável e `SEQUENCE` crescente** → reimportar atualiza os eventos em vez de duplicar.
 18. **Cache do service worker versionado e atômico** → nunca misturar arquivos de versões diferentes.
 
+### Rodada 2 (patentes, Sobre, primeiro uso, refactor)
+19. **Patente a cada 4 níveis, 17 patentes, 3 estrelas** → progressão uniforme e sem fim curto; Rei Mago no nível 65. Nomes tirados de uma obra de terceiros: ok para uso pessoal, rever se publicar. Ícones originais.
+20. **Sobre é a 5ª aba** (no lugar da folha "Como funciona") → pedido do dono; uma fonte só de explicações. Cabe a 320 px.
+21. **Estrelas ao lado do ícone, também no cabeçalho** → pedido do dono; se faltar espaço, some o número de XP.
+22. **"Treino de exemplo" = treino pronto sem histórico** → o histórico fictício continua como "Ver o app cheio (dados fictícios)".
+23. **"Do zero" = sem exercícios, agenda, atividades, hábitos ligados nem metas** → "todos os dados limpos".
+24. **Nomes completos em todo o código** (classes, ids, `data-*`, variáveis CSS, JS, API `Forja.*`), exceto o que está gravado em `localStorage` e backups → legibilidade sem tocar nos dados.
+25. **Componentes e telas em arquivos com scripts clássicos** (sem módulos, sem build) → `core.js` continua rodando no Node.
+26. **Sem nenhum compromisso semanal, um dia passado vazio quebra a sequência** → do contrário, quem começa do zero nunca perderia a sequência. XP não muda.
+27. **"Apagar tudo" volta ao primeiro uso, mantendo `forja.v1.prev`** → permite escolher de novo sem perder a cópia.
+28. **Peso do primeiro uso vira peso inicial, sem criar pesagem** → uma pesagem daria XP sem ação.
+
 O processo por trás (crítico × implementador, rodadas, critérios de aceitação) está em `historico/` e só deve ser lido se alguém pedir.

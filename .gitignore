@@ -3,3 +3,4 @@ node_modules/
 shots/
 *.zip
 .DS_Store
+__pycache__/

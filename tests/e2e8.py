@@ -1,8 +1,9 @@
 """Rodada 2: patentes, aba Sobre, estado vazio, wizard e proteção dos dados. Servidor em 127.0.0.1:8140."""
-import json, os, re, sys
+import functools, http.server, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile, threading
 from playwright.sync_api import sync_playwright
 from seed import skip_onboarding
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 URL = 'http://127.0.0.1:8140/'
 NOW = '2027-01-01T10:00:00-03:00'  # sexta: treino C
@@ -422,6 +423,57 @@ with sync_playwright() as playwright:
     wait(page, 600)
     chk(page.locator('.tab-bar').count() == 1 and page.evaluate(KEY) is not None, 'W7 válido: o app abre com o backup')
     context.close()
+
+    # ---- C2 e C3: instalar a v10, publicar a versão nova e abrir sem internet ----
+    def app_at_v10(folder):
+        archive = subprocess.run(['git', 'archive', '--format=tar', '4953d71', 'app'], cwd=ROOT, check=True,
+                                 capture_output=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(folder, filter='data')
+
+    class QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *arguments):
+            pass
+
+        def end_headers(self):
+            self.send_header('Cache-Control', 'no-cache')
+            super().end_headers()
+
+    class Server(http.server.ThreadingHTTPServer):
+        request_queue_size = 128
+
+    with tempfile.TemporaryDirectory() as folder:
+        app_at_v10(folder)
+        served = os.path.join(folder, 'app')
+        server = Server(('127.0.0.1', 0), functools.partial(QuietHandler, directory=served))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        address = 'http://127.0.0.1:%d/' % server.server_address[1]
+        context = browser.new_context(viewport={'width': 390, 'height': 844}, locale='pt-BR')
+        page = context.new_page()
+        page.on('pageerror', lambda error: ERRORS.append('pageerror: ' + str(error)))
+        page.goto(address)
+        page.wait_for_function('navigator.serviceWorker.controller !== null', timeout=30000)
+        page.wait_for_selector('.screen')
+        page.click('.hdone[data-k=ice]')  # nomes da versão antiga
+        wait(page, 500)
+        before = page.evaluate("JSON.parse(localStorage.getItem('forja.v1')).logs")
+        shutil.copytree(os.path.join(ROOT, 'app'), served, dirs_exist_ok=True)
+        page.evaluate('navigator.serviceWorker.getRegistration().then(registration => registration.update())')
+        page.wait_for_selector('.tab-bar button[data-view=sobre]', timeout=40000)  # recarrega sozinho
+        wait(page, 1000)
+        cache_names = page.evaluate('caches.keys()')
+        chk(cache_names == ['forja-v11'], 'C3 atualizou o cache: %s' % cache_names)
+        chk(page.evaluate("JSON.parse(localStorage.getItem('forja.v1')).logs") == before and before,
+            'C3 dados mantidos depois de atualizar')
+        server.shutdown()
+        server.server_close()
+        context.set_offline(True)
+        page.reload()
+        page.wait_for_selector('.tab-bar')
+        page.click('.tab-bar button[data-view=sobre]')
+        wait(page)
+        chk(page.locator('.rank-badge').count() > 17, 'C2 sem internet o app abre completo')
+        context.close()
 
     chk(not ERRORS, 'sem erros de console: %s' % ERRORS)
     browser.close()

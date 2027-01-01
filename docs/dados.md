@@ -1,11 +1,11 @@
 # Dados
 
-Estado único `S` salvo como JSON em `localStorage['forja.v1']`. `v` no JSON é **2**. Criação e normalização em `core.js`: `defaultState`, `validate`, `migrate`.
+Estado único (`context.appState`) salvo como JSON em `localStorage['forja.v1']`. `v` no JSON é **2**. Criação e normalização em `core.js`: `defaultState` (preenchimento padrão e "treino de exemplo"), `createEmptyState` (começar do zero), `validate`, `migrate`.
 
 ## Forma do estado
 ```
 { v: 2,
-  settings: { start, months, w0, wg, bf0, bfg, height,
+  settings: { name?, start, months, w0, wg, bf0, bfg, height,
               habits: {water, protein, sleep, steps},     // metas diárias (água em litros)
               schedule: {0..6: 'A'|'B'|'C'|'R'|null},     // dia da semana -> treino (0 = domingo)
               activities: [ {id, name, icon, days[], time, end, remind:{on, lead}, xp, streak, on} ],  // até 8
@@ -19,6 +19,8 @@ Estado único `S` salvo como JSON em `localStorage['forja.v1']`. `v` no JSON é 
   fired:   { ... } }                                       // lembretes já disparados
 ```
 
+`name` é opcional (sem espaços nas pontas, até 24 caracteres). `w0`, `wg`, `bf0` e `bfg` podem ser `null` (meta em branco): `migrate` preserva o `null` escolhido; campo ausente ou inválido vira o padrão. Nada disso subiu o `v`.
+
 ## Log do dia
 `sets{exId:[{r,l}|null]}` séries por posição; `h{water,protein,sleep,steps,ice,h_<id>}` hábitos; `hp` valor parcial antes de "concluir" (para desfazer); `loads{exId}` carga escolhida; `run{min,km,done}`; `acts{id:{done,xp,n}}` atividades feitas com **XP e nome congelados**; `actOn[]` atividades extras do dia; `runOn`; `wk` treino trocado no dia; `snap{hd,v,k,act}` retrato das metas/cronograma da época (para XP não mudar retroativamente).
 
@@ -28,9 +30,10 @@ Em `migrate` (idempotente). Campos antigos `fightDone`, `fightOn`, `settings.fig
 ## Regras de integridade
 - `validate(json)` recusa arquivo inválido com mensagem; `migrate` normaliza (planos ausentes, logs nulos, tipos, limites). Nunca confiar em JSON importado.
 - Antes de importar, carregar exemplo, apagar ou restaurar: copia para `forja.v1.prev` (Ajustes → Restaurar versão anterior).
-- Dados de exemplo: `demoGo` guarda o estado atual (mesmo sem registros) em `forja.v1.real` e marca `settings.demo = true` (preservado por `migrate`). Se não conseguir guardar, não carrega o exemplo. Enquanto o exemplo está aberto, `forja.v1.prev` nunca recebe o exemplo (recebe `.real`, se tiver registros), exportar não atualiza o "Último backup" e nada do que for marcado sobrevive à saída. "Voltar aos meus dados" usa `.real` (sem ele, estado padrão) e não toca em `prev`; apagar, importar e restaurar removem `.real` depois de concluídos.
+- Dados fictícios ("Ver o app cheio"): `confirmDemo` guarda o estado atual (mesmo sem registros) em `forja.v1.real` e marca `settings.demo = true` (preservado por `migrate`). Se não conseguir guardar, não carrega o exemplo. Enquanto o exemplo está aberto, `forja.v1.prev` nunca recebe o exemplo (recebe `.real`, se tiver registros), exportar não atualiza o "Último backup" e nada do que for marcado sobrevive à saída. "Voltar aos meus dados" usa `.real` (sem ele, estado padrão) e não toca em `prev`; apagar, importar e restaurar removem `.real` depois de concluídos.
+- "Apagar tudo" grava `prev` (se houver registros), remove `forja.v1` e `.real` e volta ao primeiro uso, que não grava nada até "Concluir".
 - Quem **já estava no exemplo** ao receber essa versão não tem `settings.demo` (não há heurística de detecção, para nunca tratar dados reais como exemplo). Os dados reais podem ser recuperados em Ajustes → Restaurar versão anterior, se a cópia ainda não foi sobrescrita.
-- Fora do estado, em chaves próprias: `forja.v1.lastBackup` (data do último arquivo exportado) e `forja.v1.bkpSnooze` (data do "Lembrar em 7 dias"). O aviso de backup em Hoje segue `F.backupDue`. Antes de importar, o app mostra o resumo do arquivo e do aparelho (`F.backupSummary`). Os limites de números aceitos estão em `F.RANGE`, usados por `migrate` e pela interface.
+- Fora do estado, em chaves próprias: `forja.v1.lastBackup` (data do último arquivo exportado) e `forja.v1.bkpSnooze` (data do "Lembrar em 7 dias"). O aviso de backup em Hoje segue `Forja.backupDue`. Antes de importar, o app mostra o resumo do arquivo e do aparelho (`Forja.backupSummary`). Os limites de números aceitos estão em `Forja.RANGE`, usados por `migrate` e pela interface.
 - Se o JSON salvo estiver ilegível: copiado para `forja.v1.corrupt`, aviso próprio, e nada é sobrescrito sem ação do usuário.
 - Mudar campo/forma de dado: novo código em `migrate`, teste de idempotência, e manter leitura do formato anterior.
 - Backup: Ajustes → Exportar (arquivo), Copiar como texto, e "Último backup" visível. `navigator.storage.persist()` é pedido na abertura.
