@@ -30,6 +30,7 @@
   var viewProgress = window.ForjaScreens.viewProgress;
   var viewPlan = window.ForjaScreens.viewPlan;
   var viewSettings = window.ForjaScreens.viewSettings;
+  var viewAbout = window.ForjaScreens.viewAbout;
   var sheetHtml = window.ForjaScreens.sheetHtml;
 
   function queryElement(selector, container) {
@@ -238,7 +239,9 @@
           ? viewProgress()
           : context.view === 'plano'
             ? viewPlan()
-            : viewSettings()) + renderTabBar();
+            : context.view === 'sobre'
+              ? viewAbout()
+              : viewSettings()) + renderTabBar();
     context.layer.innerHTML = context.sheet ? sheetHtml() : '';
     window.scrollTo(0, scrollTop);
     afterRender();
@@ -351,7 +354,7 @@
         ' XP, sequência de ' +
         streakDays +
         (streakDays === 1 ? ' dia' : ' dias') +
-        '. Como funciona',
+        '. Abrir Sobre',
     );
   }
   function onScroll() {
@@ -1817,7 +1820,7 @@
     context.mini = queryElement('#compact-header');
     if (context.mini) {
       context.mini.innerHTML =
-        '<button type="button" class="compact-header-content" data-action="openSheet" data-sheet="howItWorks" data-key="header"><span class="compact-header-level"></span><span class="compact-header-rank"></span><span class="bar small-size compact-header-bar"><i></i></span><span class="compact-header-xp"></span><span class="compact-header-streak">' +
+        '<button type="button" class="compact-header-content" data-action="nav" data-view="sobre" data-key="header"><span class="compact-header-level"></span><span class="compact-header-rank"></span><span class="bar small-size compact-header-bar"><i></i></span><span class="compact-header-xp"></span><span class="compact-header-streak">' +
         renderIcon('flame', 16, '#d03a20', 1.8, '#d03a20') +
         '<b></b></span></button>';
       window.addEventListener('scroll', onScroll, { passive: true });

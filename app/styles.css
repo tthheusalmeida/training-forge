@@ -1987,3 +1987,53 @@ button.compact-header-content:focus-visible {
     display: none;
   }
 }
+
+/* ---------- aba Sobre ---------- */
+/* cinco abas desde a Sobre */
+.tab-bar {
+  grid-template-columns: repeat(5, 1fr);
+}
+.tab-bar button {
+  min-width: 0;
+}
+.about-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.about-card summary::-webkit-details-marker {
+  display: none;
+}
+.about-card summary::after {
+  content: '+';
+  font-family: var(--title-font);
+  font-size: 24px;
+}
+.about-card[open] summary::after {
+  content: '−';
+}
+.about-card p {
+  margin: var(--space-2) 0 0;
+}
+.about-list,
+.about-stages {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.about-rank {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+@media (max-width: 340px) {
+  .tab-bar button {
+    letter-spacing: 0;
+  }
+}

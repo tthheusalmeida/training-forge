@@ -37,6 +37,10 @@ with sync_playwright() as playwright:
     def wait(page, milliseconds=350):
         page.wait_for_timeout(milliseconds)
 
+    def tab(page, index):
+        page.click('.tab-bar button >> nth=%d' % index)
+        wait(page, 250)
+
     def run(page, body):
         return page.evaluate('(function(){var S=window.__forja.state,F=window.Forja;' + body + '})()')
 
@@ -110,6 +114,35 @@ with sync_playwright() as playwright:
     chk('nova patente' not in text.lower(), 'P7 mesmo nível de patente: sem "Nova patente"')
     chk(page.locator('.level-up .rank-star.is-new').count() == 1, 'P7 só a estrela recém-acesa anima')
     context.close()
+
+    # ---- S1 a S4: aba Sobre ----
+    for width in (390, 320):
+        context, page = open_app(viewport=(width, 700))
+        stored = page.evaluate("localStorage.getItem('forja.v1')")
+        page.click('#compact-header button')
+        wait(page)
+        chk(page.locator('[data-about=rank]').count() == 1, 'S1 %d px: tocar no cabeçalho abre a aba Sobre' % width)
+        names = page.eval_on_selector_all('[data-about=ranks] .setting-title', 'els => els.map(e => e.textContent)')
+        chk(len(names) == 17 and len(set(names)) == 17 and names[-1] == 'Rei Mago', 'S2 17 patentes: %d' % len(names))
+        chk('foguinho' in page.inner_text('[data-about=streak]'), 'S2 explicação do foguinho')
+        table = page.eval_on_selector('[data-about=xp]', 'e => e.textContent')
+        chk(all(str(value) in table for value in run(page, 'return Object.keys(F.XP).map(function(k){return F.XP[k]})')),
+            'S2 XP igual às constantes')
+        for index in range(page.locator('.about-card summary').count()):
+            page.click('.about-card summary >> nth=%d' % index)
+        heights = page.eval_on_selector_all('.about-card summary, .tab-bar button',
+                                            'els => els.map(e => e.getBoundingClientRect().height)')
+        tabs = page.eval_on_selector_all('.tab-bar button', """els => els.map(e => ({
+            right: e.getBoundingClientRect().right, width: e.getBoundingClientRect().width,
+            fits: e.querySelector('span').scrollWidth <= e.clientWidth}))""")
+        chk(len(tabs) == 5 and min(heights) >= 44 and all(t['fits'] and t['width'] >= 44 for t in tabs)
+            and page.evaluate('document.documentElement.scrollWidth') <= width,
+            'S4 %d px: 5 abas sem rolagem e alvos de 44 px %s' % (width, tabs))
+        page.screenshot(path='shots/sobre-%d.png' % width, full_page=True)
+        for index in range(5):
+            tab(page, index)
+        chk(page.evaluate("localStorage.getItem('forja.v1')") == stored, 'S3 navegar não muda o que está salvo')
+        context.close()
 
     chk(not ERRORS, 'sem erros de console: %s' % ERRORS)
     browser.close()

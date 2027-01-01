@@ -24,6 +24,7 @@ var CORE = [
   'screens/plan.js',
   'screens/settings.js',
   'screens/sheets.js',
+  'screens/about.js',
   'app.js',
   'manifest.webmanifest',
   'icon-192.png',

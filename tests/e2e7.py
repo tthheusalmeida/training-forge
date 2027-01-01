@@ -316,21 +316,18 @@ with sync_playwright() as p:
     chk(pg.eval_on_selector('.verdict.small-size', 'e=>{var c=getComputedStyle(e);return c.textTransform+c.fontSize}') == 'uppercase19px', 'D8 veredito da Rotina inalterado')
     ctx.close()
 
-    # ---- P8a: como funciona ----
+    # ---- P8a: o cabeçalho abre a aba Sobre ----
     for vp in ((390, 844), (320, 640)):
-        ctx, pg = mk(vp=vp); tab(pg, 3); bt = '[data-action=openSheet][data-sheet=howItWorks][data-key=settings]'; mi = '#compact-header button'
-        pg.click(bt); wait(pg); a = pg.inner_text('.sheet')
-        for v in ev(pg, "return [F.XP.set,F.XP.workout,F.XP.run,F.XP.habit,F.XP.allHabits,F.XP.weigh]"): chk(str(v) in a, 'P8a XP %s na tabela' % v)
+        ctx, pg = mk(vp=vp); mi = '#compact-header button'
+        pg.click(mi); wait(pg); a = pg.inner_text('.screen')
+        for v in ev(pg, "return [F.XP.set,F.XP.workout,F.XP.run,F.XP.habit,F.XP.allHabits,F.XP.weigh]"): chk(str(v) in pg.eval_on_selector('[data-about=xp]', 'e=>e.textContent'), 'P8a XP %s na tabela' % v)
         chk('Júnior 5ª classe' in a and 'Júnior 4ª classe' in a and 'faltam 3.500 XP' in a, 'P8a patente atual, próxima e XP que falta')
-        chk(pg.eval_on_selector('#compact-header', 'e=>e.hasAttribute("inert") && !e.hasAttribute("aria-hidden")'), 'P8a cabeçalho inerte atrás do sheet')
-        pg.keyboard.press('Escape'); wait(pg); chk(pg.evaluate("document.activeElement.matches('%s')" % bt), 'P8a foco volta ao botão de Ajustes')
-        pg.click(mi); wait(pg); chk(pg.inner_text('.sheet') == a, 'P8a cabeçalho abre o mesmo conteúdo')
-        pg.click('.sheet .sheet-close'); wait(pg); chk(pg.evaluate("document.activeElement.matches('%s')" % mi), 'P8a foco volta ao cabeçalho')
-        pg.focus(mi); pg.keyboard.press('Enter'); wait(pg); chk(pg.locator('.sheet').count() == 1, 'P8a abre pelo teclado'); pg.keyboard.press('Escape'); wait(pg)
-        chk('Como funciona' in pg.get_attribute(mi, 'aria-label') and pg.eval_on_selector(mi, 'e=>e.getBoundingClientRect().height') >= 44, 'P8a nome acessível e alvo de 44 px')
+        chk(pg.locator('.sheet').count() == 0 and pg.get_attribute('.tab-bar button[data-view=sobre]', 'aria-current') == 'page', 'P8a aba Sobre marcada, sem folha')
+        pg.focus(mi); pg.keyboard.press('Enter'); wait(pg); chk(pg.locator('[data-about=ranks]').count() == 1, 'P8a abre pelo teclado')
+        chk('Abrir Sobre' in pg.get_attribute(mi, 'aria-label') and pg.eval_on_selector(mi, 'e=>e.getBoundingClientRect().height') >= 44, 'P8a nome acessível e alvo de 44 px')
         chk(pg.evaluate('document.documentElement.scrollWidth<=%d' % vp[0]), 'P8a cabe')
         demo(pg); ev(pg, "for(var i=0;i<400;i++){var d=F.addDays('2025-01-01',i);S.logs[d]={acts:{x:{done:true,xp:1000,n:'x'}}}}window.__forja.render()"); wait(pg)
-        pg.click(mi); wait(pg); t = pg.inner_text('.sheet'); chk('Rei Mago' in t and 'Próxima' not in t, 'P8a última patente sem "próxima"')
+        pg.click(mi); wait(pg); t = pg.inner_text('[data-about=rank]'); chk('Rei Mago' in t and 'Próxima' not in t, 'P8a última patente sem "próxima"')
         ctx.close()
 
     # ---- R1: cabeçalho fixo do sheet, nada tocável ao lado do X ----

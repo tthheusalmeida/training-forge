@@ -40,6 +40,7 @@
       renderTab('progresso', 'Progresso', barsIconPaths) +
       renderTab('plano', 'Plano', renderIcon('scroll', 26)) +
       renderTab('ajustes', 'Ajustes', renderIcon('gear', 26)) +
+      renderTab('sobre', 'Sobre', renderIcon('info', 26)) +
       '</nav>'
     );
   }

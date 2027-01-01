@@ -2256,6 +2256,7 @@
     totalXP: totalXP,
     levelInfo: levelInfo,
     RANK_COUNT: RANK_COUNT,
+    LEVELS_PER_RANK: LEVELS_PER_RANK,
     STARS_PER_RANK: STARS_PER_RANK,
     rankStartLevel: rankStartLevel,
     rankByIndex: rankByIndex,

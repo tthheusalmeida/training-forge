@@ -19,7 +19,7 @@ stop_servers() {
 trap stop_servers EXIT
 
 for port in 8126 8128 8131 8135 8140; do
-  "$PYTHON" -m http.server "$port" --bind 127.0.0.1 --directory app >/dev/null 2>&1 &
+  "$PYTHON" tests/server.py "$port" app >/dev/null 2>&1 &
   server_pids+=("$!")
 done
 sleep 2

@@ -24,10 +24,7 @@
   function viewSettings() {
     var settings = context.appState.settings,
       notifications = settings.notif,
-      html =
-        '<div class="screen">' +
-        smallHead('AJUSTES', 'Lembretes, metas e backup') +
-        '<button class="button ghost" data-action="openSheet" data-sheet="howItWorks" data-key="settings">Como funciona</button>';
+      html = '<div class="screen">' + smallHead('AJUSTES', 'Lembretes, metas e backup');
     var granted = context.notificationPermission === 'granted',
       denied = context.notificationPermission === 'denied',
       isUnsupported = context.notificationPermission === 'unsupported';

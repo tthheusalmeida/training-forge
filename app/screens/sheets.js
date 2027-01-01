@@ -20,9 +20,7 @@
   var HABIT_ICON_NAMES = window.ForjaComponents.HABIT_ICON_NAMES;
   var field = window.ForjaComponents.field;
   var stepper = window.ForjaComponents.stepper;
-  var tableHtml = window.ForjaComponents.tableHtml;
   var itemOf = window.ForjaScreens.itemOf;
-  var totalNow = window.ForjaScreens.totalNow;
   var exDetail = window.ForjaScreens.exDetail;
 
   function weekdayActivities(weekday) {
@@ -561,40 +559,6 @@
           ' XP</span></button>';
       });
       html += '<button class="button ghost" data-action="closeSheet">Fechar</button>';
-    } else if (current.name === 'howItWorks') {
-      var total = totalNow(),
-        level = Forja.levelInfo(total).level,
-        next = Forja.nextRank(total),
-        XP_VALUES = Forja.XP;
-      html =
-        '<h2 class="heading-2">Como funciona</h2><p class="small">Patente atual: <b>' +
-        Forja.rankOf(level) +
-        '</b> (nível ' +
-        level +
-        ').' +
-        (next
-          ? ' Próxima: <b>' +
-            next.name +
-            '</b> no nível ' +
-            next.level +
-            ', faltam ' +
-            formatNumber(next.xp, 0) +
-            ' XP.'
-          : '') +
-        '</p>' +
-        tableHtml(
-          ['Ação', 'XP'],
-          [
-            ['Série concluída', XP_VALUES.set],
-            ['Treino completo (bônus)', '+' + XP_VALUES.workout],
-            ['Corrida concluída', XP_VALUES.run],
-            ['Atividade', 'o XP de cada uma'],
-            ['Hábito concluído', XP_VALUES.habit],
-            ['Todos os hábitos do dia (2 ou mais ativos)', '+' + XP_VALUES.allHabits],
-            ['Pesagem', XP_VALUES.weigh],
-          ],
-        ) +
-        '<h3 class="heading-3">Sequência</h3><p class="small">Conta os dias seguidos com XP. Dia de descanso agendado e o dia de hoje ainda vazio não quebram. Perder uma atividade que não conta para a sequência também não.</p><button class="button ghost" data-action="closeSheet">Fechar</button>';
     } else if (current.name === 'demo') {
       html =
         '<h2 class="heading-2">Dados de exemplo</h2><p class="small">Isto substitui o que você registrou por 9 semanas de dados fictícios, só para ver o app cheio. Exporte um backup antes se já tem dados seus.</p><button class="button" data-action="confirmDemo">Carregar exemplo</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
