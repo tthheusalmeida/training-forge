@@ -2124,3 +2124,11 @@ button.compact-header-content:focus-visible {
 .onboarding-times[open] summary::after {
   content: '−';
 }
+
+/* Estrela apagada em tamanho pequeno e médio: maior, mais grossa e com fundo, sem o dourado das acesas */
+.rank-badge:not(.is-large) .rank-star:not(.is-lit) path {
+  fill: #d3c3ae;
+  stroke: #6f5c4b;
+  stroke-width: 3.2;
+  transform: scale(0.88);
+}

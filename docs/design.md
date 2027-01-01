@@ -26,7 +26,7 @@ Fontes locais (woff2): **Anton** (títulos grandes), **Barlow Condensed** (rótu
 ## Componentes
 `.card`, `.button` (com variações), `.segmented` (controle segmentado), `.chip`, folhas de baixo (`#layer`), barra de abas com **5 itens** (Hoje, Progresso, Plano, Ajustes, Sobre) e o **cabeçalho global `#compact-header`** (amarelo, fixo, 44 px): "NV n", selo de patente, barra de XP, XP atual/necessário, chama da sequência. A 340 px ou menos o número de XP some; a barra e as estrelas nunca. Tocar no cabeçalho abre a aba Sobre.
 
-- **Selo de patente** (`components/rank-badge.js`): ícone original por família (Júnior círculo turquesa, Intermediário escudo violeta, Sênior hexágono vermelho, com o número da classe; Grande Cavaleiro escudo com asas e gema; Rei Mago coroa dourada) e sempre 3 estrelas ao lado (acesa cheia e dourada; apagada menor e vazada). Tamanhos `small`, `medium`, `large`.
+- **Selo de patente** (`components/rank-badge.js`): ícone original por família (Júnior círculo turquesa, Intermediário escudo violeta, Sênior hexágono vermelho, com o número da classe; Grande Cavaleiro escudo com asas e gema; Rei Mago coroa dourada) e sempre 3 estrelas ao lado (acesa cheia e dourada; apagada um pouco menor e de fundo claro com contorno marrom; em `small` e `medium` o contorno é mais grosso para aparecer). Tamanhos `small`, `medium`, `large`.
 - **Folhas**: cabeçalho fixo e opaco com um X de 44 px ("Fechar") e nada tocável ao lado.
 - **Sobre**: cartões recolhíveis (`details`), alvo de 44 px.
 - **Primeiro uso**: sem cabeçalho nem barra de abas; botões no fluxo da página (o teclado não os cobre).
