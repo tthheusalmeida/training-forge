@@ -341,3 +341,8 @@ details.nums summary{min-height:44px;display:flex;align-items:center;font-family
 
 /* ---- rodada de melhorias 1 (somente adições) ---- */
 .pbody{display:flex;flex-direction:column;gap:var(--sp4)}
+/* alvos de toque de 44 px sem mudar o desenho */
+.switch::after{content:"";position:absolute;top:-8px;bottom:-8px;left:-2px;right:-2px}
+.tip{padding-bottom:2px}
+.tip a{position:relative;padding-bottom:28px}
+.exh{position:relative}   /* o cabeçalho seguinte fica por cima da área do link */

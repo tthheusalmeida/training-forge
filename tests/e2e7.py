@@ -179,6 +179,26 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_selector('.screen'); wait(pg); chk(opened(pg) == ['a3'], 'P3 inicial com 2A completo: só o 2B')
     ctx.close()
 
+    # ---- D3: alvos de toque de 44 px ----
+    # altura clicável em volta do elemento, medida com elementFromPoint na coluna do meio
+    HIT = """(e)=>{e.scrollIntoView({block:'center'});var r=e.getClientRects()[0],x=r.left+r.width/2,top=null,bot=null;
+      for(var y=r.top-30;y<r.bottom+40;y+=0.5){var h=document.elementFromPoint(x,y);if(h&&(h===e||e.contains(h))){if(top===null)top=y;bot=y}}
+      return {h:bot-top+0.5,up:r.top-top}}"""
+    for vp in ((390, 844), (320, 640)):
+        ctx, pg = mk(vp=vp, clock=MON); tab(pg, 3)
+        hs = [pg.eval_on_selector_all('.switch', 'l=>l.length')]
+        sw = [el.evaluate(HIT) for el in pg.query_selector_all('.switch')]
+        chk(sw and all(a['h'] >= 44 for a in sw), 'D3 %d interruptores >= 44 px %s' % (len(sw), min(a['h'] for a in sw)))
+        tab(pg, 0)
+        for eid in ('a1', 'a2', 'a4', 'a6'):
+            if pg.get_attribute('[data-a=toggleEx][data-id=%s]' % eid, 'aria-expanded') != 'true': pg.click('[data-a=toggleEx][data-id=%s]' % eid); wait(pg)
+        for i, a in enumerate(pg.query_selector_all('.tip a')):
+            m = a.evaluate(HIT); chk(m['h'] >= 44 and m['up'] <= 1, 'D3 %d Ver vídeo %d: altura %.1f, topo +%.1f' % (vp[0], i, m['h'], m['up']))
+        covered = pg.evaluate("""(()=>{var bad=[];document.querySelectorAll('.step [data-d]:not([data-d^="-"]), .exh').forEach(function(e){e.scrollIntoView({block:'center'});var r=e.getBoundingClientRect();
+          for(var x=r.left+3;x<r.right-2;x+=6)for(var y=r.top+0.5;y<r.bottom;y+=1){var h=document.elementFromPoint(x,y);if(h&&h.matches('a')){bad.push(e.className+' '+e.dataset.id+' '+(y-r.top));return}}});return bad})()""")
+        chk(not covered, 'D3 %d o link não cobre o "+" nem o cabeçalho seguinte %s' % (vp[0], covered))
+        ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
