@@ -149,6 +149,22 @@ with sync_playwright() as p:
     chk(ev(pg, "return Object.keys(S.logs).length===2 && !S.settings.demo") and ls(pg, 'forja.v1.real') is None and '2026-12-31' in ls(pg, 'forja.v1.prev'), 'P6/P1 importar no exemplo guarda os dados reais em prev')
     ctx.close()
 
+    # ---- P4: botões rápidos salvam na hora ----
+    ctx, pg = mk(); tab(pg, 0)
+    def openHab(pg, k): pg.click('.hrow[data-k=%s] .hmain' % k); wait(pg)
+    def val(pg, k): return ev(pg, "return (S.logs['%s']&&S.logs['%s'].h&&S.logs['%s'].h.%s)||0" % (TODAY, TODAY, TODAY, k))
+    openHab(pg, 'water'); pg.click('[data-a=habAdd][data-d="500"]'); wait(pg)
+    chk(pg.locator('.sheet').count() == 1 and pg.input_value('#hv') == '500' and 'Total: 500 ml' in pg.inner_text('#live'), 'P4 sheet continua aberto e anuncia o total')
+    chk(pg.evaluate("document.activeElement.dataset.d") == '500', 'P4 foco continua no botão')
+    pg.mouse.click(10, 10); wait(pg); chk(pg.locator('.sheet').count() == 0 and '0,5 L / 3 L' in pg.inner_text('.hrow[data-k=water]'), 'P4 +500 e fundo: 0,5 L')
+    openHab(pg, 'water'); pg.click('[data-a=habAdd][data-d="-250"]'); wait(pg); chk(val(pg, 'water') == 250, 'P4 -250: 0,25 L')
+    pg.click('[data-a=habAdd][data-d="-250"]'); wait(pg); pg.click('[data-a=habAdd][data-d="-250"]'); wait(pg); chk(val(pg, 'water') == 0, 'P4 nunca abaixo de 0')
+    pg.keyboard.press('Escape'); wait(pg)
+    for k, v in (('water', '900'), ('protein', '80'), ('sleep', '6,5'), ('steps', '4000')):
+        openHab(pg, k); pg.fill('#hv', v); pg.click('[data-a=habSave]'); wait(pg)
+        chk(val(pg, k) == float(v.replace(',', '.')) and pg.locator('.sheet').count() == 0, 'P4 digitar e salvar: ' + k)
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

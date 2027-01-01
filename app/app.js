@@ -854,6 +854,7 @@
     var sh = $('.sheet', layer);
     if (sh) {
       sh.setAttribute('tabindex', '-1');
+      if (hadSheet) sh.style.animation = 'none';   // redesenhar o sheet aberto não repete a entrada
       if (!hadSheet) { var f1 = (sheet && (sheet.t === 'act' || sheet.t === 'hdef')) ? $('#an, #hn', sh) : null; if (f1) f1.focus({ preventScroll: true }); else if (!(sheet && (sheet.t === 'hab' || sheet.t === 'weight'))) sh.focus({ preventScroll: true }); }
       else restoreFocus(fsel);
     } else if (hadSheet) restoreOpener();
@@ -1050,8 +1051,12 @@
     scrim: function (el, ev) { if (ev.target === el) closeSheet(); },
     closeSheet: closeSheet,
     nudge: function (el) { var inp = $('#' + el.dataset.for); if (!inp) return; var v = F.parseNum(inp.value, false) || 0; v = Math.max(0, Math.round((v + +el.dataset.d) * 100) / 100); inp.value = dec(v); },
-    habAdd: function (el) { var inp = $('#hv'), v = F.parseNum(inp.value, el.dataset.k !== 'sleep') || 0; v = Math.max(0, Math.round((v + +el.dataset.d) * 100) / 100); inp.value = dec(v); },
-    habSave: function (el) { var k = el.dataset.k, v = readNum('hv', k !== 'sleep'); if (isNaN(v)) v = 0; sheet = null; commit(function () { var l = logFor(date); l.h = l.h || {}; l.h[k] = v; if (l.hp) delete l.hp[k]; }); },
+    habAdd: function (el) {   // soma e salva na hora; o sheet continua aberto
+      var k = el.dataset.k, v = Math.max(0, Math.round(((readNum('hv', k !== 'sleep') || 0) + +el.dataset.d) * 100) / 100);
+      commit(function () { setHabit(k, v); });
+      announce('Total: ' + num(v) + ' ' + { water: 'ml', protein: 'g', sleep: 'horas', steps: 'passos' }[k]);
+    },
+    habSave: function (el) { var k = el.dataset.k, v = readNum('hv', k !== 'sleep'); if (isNaN(v)) v = 0; sheet = null; commit(function () { setHabit(k, v); }); },
     weightSave: function () {
       var kg = readNum('wk', false), bf = readNum('wb', false), wa = readNum('ww', false);
       var bad = [['wk', 'kg', kg, 'Peso', true], ['wb', 'bf', bf, 'Gordura', false], ['ww', 'waist', wa, 'Cintura', false]].filter(function (c) { return (c[4] || $('#' + c[0]).value.trim()) && !F.inRange(c[1], c[2]); })[0];
@@ -1223,6 +1228,7 @@
     install: function () { if (!deferredPrompt) return; deferredPrompt.prompt(); deferredPrompt.userChoice.then(function () { deferredPrompt = null; render(); }); },
     lvlClose: function (el) { closeLevelUp(el); }
   };
+  function setHabit(k, v) { var l = logFor(date); l.h = l.h || {}; l.h[k] = v; if (l.hp) delete l.hp[k]; }
   var pendingImport = null;
   /* Estado real do aparelho: no exemplo, o de antes dele (sem a cópia, vazio). */
   function realState() {
