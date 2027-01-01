@@ -2278,3 +2278,38 @@ summary:active,
     transform: scale(0.9);
   }
 }
+
+/* ---------- movimento: interruptores e segmentos ---------- */
+.switch.is-turning-on i {
+  animation: switch-on var(--motion-quick) var(--motion-ease-stamp);
+}
+.switch.is-turning-off i {
+  animation: switch-off var(--motion-quick) var(--motion-ease-stamp);
+}
+@keyframes switch-on {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(20px);
+  }
+}
+@keyframes switch-off {
+  from {
+    transform: translateX(20px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.segmented button.is-chosen {
+  animation: choose var(--motion-quick) var(--motion-ease-out);
+}
+@keyframes choose {
+  from {
+    transform: scale(0.9);
+  }
+  to {
+    transform: none;
+  }
+}

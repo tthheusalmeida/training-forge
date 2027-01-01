@@ -220,6 +220,14 @@
         .join('')
     );
   }
+  /* O redesenho cria o interruptor já no estado final: o efeito faz o pino partir do estado anterior. */
+  function animateSwitch(element, isTurningOn) {
+    effects = [{ selector: selectorFor(element), className: isTurningOn ? 'is-turning-on' : 'is-turning-off' }];
+  }
+  function animateChosenSegment(element) {
+    if (element.classList.contains('is-active')) return;
+    effects = [{ selector: selectorFor(element), className: 'is-chosen' }];
+  }
   function captureFocus() {
     var element = document.activeElement;
     if (
@@ -880,14 +888,17 @@
       );
     },
     selectProgressTab: function (element) {
+      animateChosenSegment(element);
       context.progressTab = element.dataset.key;
       render();
     },
     selectProgressPeriod: function (element) {
+      animateChosenSegment(element);
       context.progressPeriod = element.dataset.key;
       render();
     },
     selectBodySeries: function (element) {
+      animateChosenSegment(element);
       context.bodySeries = element.dataset.key;
       render();
     },
@@ -899,6 +910,7 @@
         card.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     },
     selectProgressMode: function (element) {
+      animateChosenSegment(element);
       context.progressMode = element.dataset.mode;
       render();
     },
@@ -907,6 +919,7 @@
       render();
     },
     selectPlanTab: function (element) {
+      animateChosenSegment(element);
       context.planTab = element.dataset.key;
       render();
     },
@@ -955,6 +968,7 @@
       Forja.editSchedule(context.appState, today(), function () {
         activity.on = !activity.on;
       });
+      animateSwitch(element, activity.on);
       save();
       render();
     },
@@ -1068,6 +1082,7 @@
         render();
         return;
       }
+      animateSwitch(element, !definition.on);
       commit(
         function () {
           definition.on = !definition.on;
@@ -1198,6 +1213,7 @@
         return other.id === element.dataset.id;
       })[0];
       reminder.on = !reminder.on;
+      animateSwitch(element, reminder.on);
       save();
       render();
       if (reminder.on && context.notificationPermission !== 'granted') askPermission();
@@ -1226,7 +1242,7 @@
       save();
       render();
     },
-    toggleNotifications: function () {
+    toggleNotifications: function (element) {
       var notifications = context.appState.settings.notif;
       if (context.notificationPermission === 'unsupported') return;
       if (context.notificationPermission !== 'granted') {
@@ -1234,6 +1250,7 @@
         return;
       }
       notifications.on = !notifications.on;
+      animateSwitch(element, notifications.on);
       save();
       render();
     },
@@ -1447,15 +1464,17 @@
       context.onboarding.step--;
       showOnboardingStep();
     },
-    toggleOnboardingFight: function () {
+    toggleOnboardingFight: function (element) {
       collectDraft(context.onboarding.draft, context.root);
       context.onboarding.draft.fight = !context.onboarding.draft.fight;
+      animateSwitch(element, context.onboarding.draft.fight);
       render();
     },
     toggleOnboardingHabit: function (element) {
       var draft = context.onboarding.draft;
       collectDraft(draft, context.root);
       draft.habitsOn[element.dataset.key] = !draft.habitsOn[element.dataset.key];
+      animateSwitch(element, draft.habitsOn[element.dataset.key]);
       render();
     },
     installApp: function () {
