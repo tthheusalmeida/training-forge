@@ -1,4 +1,7 @@
 """Critérios de aceitação das atividades/hábitos configuráveis (C1..C24). Servidor em 127.0.0.1:8126."""
+import os, tempfile
+CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
+TMP = tempfile.gettempdir()
 import json, os, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 
@@ -16,7 +19,7 @@ NOTIF_INIT = """window.__notifs=[];(function(){function F(t,o){window.__notifs.p
 IGN = ('fonts.g',)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
 
     def newpage(clock=TUE, init=None, vp=(390, 844), perms=None):
         ctx = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, locale='pt-BR', timezone_id='America/Sao_Paulo', accept_downloads=True, permissions=perms or [])
@@ -293,7 +296,7 @@ with sync_playwright() as p:
         o = {'id': 'a%d' % i, 'name': 'N%d' % i, 'days': [1], 'time': '07:00', 'xp': 100, 'remind': {'on': True, 'lead': 10}}; o.update(kw); return o
     cases = {'nove': [mk(i) for i in range(9)], 'idrep': [mk(1), mk(1)], 'hora': [mk(1, time='25:99')], 'dias': [mk(1, days=[7])]}
     for nme, lst in cases.items():
-        fp = '/tmp/imp_%s.json' % nme; json.dump({'settings': {'activities': lst}, 'logs': {}}, open(fp, 'w'))
+        fp = os.path.join(TMP, 'imp_%s.json' % nme); json.dump({'settings': {'activities': lst}, 'logs': {}}, open(fp, 'w'))
         tab(pg, 3); pg.set_input_files('#imp', fp); pg.wait_for_selector('.sheet'); t4 = pg.inner_text('.sheet')
         chk(17, 'Arquivo inválido' in t4 and pg.locator('[data-a=importGo]').count() == 0, 'import recusado (%s): %s' % (nme, t4.split('\n')[1][:60]))
         pg.click('[data-a=closeSheet]'); pg.wait_for_timeout(300)

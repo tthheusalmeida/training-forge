@@ -1,4 +1,6 @@
 """Rodada de melhorias 1: critérios de aceite da execução. Servidor em 127.0.0.1:8135."""
+import os, tempfile
+CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 import json, os, sys, tempfile
 from playwright.sync_api import sync_playwright
 
@@ -12,7 +14,7 @@ def chk(cond, msg):
     if not cond: FAILS.append(msg)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
     ERRS = []
 
     def mk(vp=(390, 844), clock=NOW, rm=None, init=None):

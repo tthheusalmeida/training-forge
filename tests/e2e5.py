@@ -1,4 +1,6 @@
 """Rodada 6: P1 (CACHE v6), P2 (renomear vale no histórico), defaults da atividade, a11y, 320px. Porta 8128."""
+import os, tempfile
+CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 import os, re, sys
 from playwright.sync_api import sync_playwright
 URL='http://127.0.0.1:8128/'; HERE=os.path.dirname(os.path.abspath(__file__)); F=[]
@@ -7,7 +9,7 @@ def chk(c,m):
     if not c: F.append(m)
 chk(int(re.search(r"CACHE = 'forja-v(\d+)'", open(os.path.join(HERE,'..','app','sw.js')).read()).group(1)) >= 6, 'P1 sw.js CACHE >= forja-v6')
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
     def mk(vp=(390,844)):
         ctx=b.new_context(viewport={'width':vp[0],'height':vp[1]},locale='pt-BR',timezone_id='America/Sao_Paulo'); pg=ctx.new_page(); errs=[]
         pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)

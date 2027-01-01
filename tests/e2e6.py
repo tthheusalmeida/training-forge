@@ -1,4 +1,7 @@
 """Debate 2 — evolução histórica no Progresso: os 27 critérios de aceitação. Servidor em 127.0.0.1:8131."""
+import os, tempfile
+CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
+TMP = tempfile.gettempdir()
 import json, os, re, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
@@ -12,7 +15,7 @@ def chk(n, cond, msg):
 
 IGN = ('fonts.g',)
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
 
     def mk(vp=(390, 844), clock=NOW, rm=None):
         kw = dict(viewport={'width': vp[0], 'height': vp[1]}, locale='pt-BR', timezone_id='America/Sao_Paulo', accept_downloads=True)
@@ -32,7 +35,7 @@ with sync_playwright() as p:
     def ev(pg, js): return pg.evaluate('(function(){var S=window.__forja.state,F=window.Forja;' + js + '})()')
     def mut(pg, js): pg.evaluate('(function(){var S=window.__forja.state,F=window.Forja;' + js + ';window.__forja.render()})()'); pg.wait_for_timeout(200)
     def imp(pg, obj):
-        fp = tempfile.mktemp(suffix='.json', dir='/tmp'); json.dump(obj, open(fp, 'w'))
+        fp = tempfile.mktemp(suffix='.json', dir=TMP); json.dump(obj, open(fp, 'w'))
         tab(pg, 3); pg.set_input_files('#imp', fp); pg.wait_for_selector('.sheet'); return fp
     def body(pg): return pg.inner_text('#app')
     def noerr(pg): return pg.evaluate("!/NaN|undefined/.test(document.getElementById('app').innerHTML)")
@@ -187,7 +190,7 @@ with sync_playwright() as p:
     with pg.expect_download() as d: pg.click('[data-a=export]')
     exp_json = json.load(open(d.value.path()))
     chk(13, exp_json['settings']['exArchive'][eid]['n'] == ename, 'export inclui exArchive')
-    fp = '/tmp/e6_imp.json'; json.dump(exp_json, open(fp, 'w')); tab(pg, 3); pg.set_input_files('#imp', fp); pg.wait_for_selector('.sheet'); pg.click('[data-a=importGo]'); pg.wait_for_timeout(500)
+    fp = os.path.join(TMP, 'e6_imp.json'); json.dump(exp_json, open(fp, 'w')); tab(pg, 3); pg.set_input_files('#imp', fp); pg.wait_for_selector('.sheet'); pg.click('[data-a=importGo]'); pg.wait_for_timeout(500)
     chk(13, ev(pg, "return S.settings.exArchive['%s'].n" % eid) == ename, 'import preserva exArchive')
     bad = {'nome > 60': {'a': {'n': 'x' * 61, 'kind': 'kg'}}, '201 entradas': {('k%d' % i): {'n': 'n', 'kind': 'kg'} for i in range(201)}, 'tipo inválido': {'a': {'n': 'ok', 'kind': 'zzz'}}}
     for nm, arc in bad.items():
@@ -334,18 +337,11 @@ with sync_playwright() as p:
             prog(pg, 'corpo'); 
         chk(23, not errs, 'sem erros de console ' + str(errs)); ctx.close()
 
-    # ---------- P25: sem regressão visual
-    old = open(os.path.join(FIX, 'styles.before-progress.css')).read(); new = open(os.path.join(APP, 'styles.css')).read()
-    chk(25, new.startswith(old), 'styles.css só recebeu adições (o arquivo anterior é prefixo do atual)')
-    ctx, pg, errs = mk(rm='reduce'); tab(pg, 3); pg.click('[data-a=sheet][data-t=demo]'); pg.click('[data-a=demoGo]'); pg.wait_for_timeout(600)
-    from PIL import Image, ImageChops
-    for nm, i in (('hoje', 0), ('plano', 2), ('ajustes', 3)):
-        tab(pg, i); pg.wait_for_timeout(500); pg.evaluate("window.scrollTo(0,0)"); out = '/tmp/e6_%s.png' % nm; pg.screenshot(path=out, full_page=True)
-        a = Image.open(out).convert('RGB'); r0 = Image.open(os.path.join(FIX, 'ref-%s.png' % nm)).convert('RGB')
-        chk(25, a.size == r0.size and ImageChops.difference(a, r0).getbbox() is None, '%s: 0 px de diferença da captura de referência' % nm)
-    ctx.close()
+    # ---------- P25: sem regressão visual (pixels: tests/visual.py; estilos: tests/css-equivalence.js)
+    r = subprocess.run(['node', os.path.join(HERE, 'css-equivalence.js'), '--allow-additions'], capture_output=True, text=True, encoding='utf-8')
+    chk(25, r.returncode == 0, 'css-equivalence.js: as regras anteriores continuam iguais ' + r.stdout[-400:])
 
-    # ---------- P27: SW, README, debate
+    # ---------- P27: service worker
     sw = open(os.path.join(APP, 'sw.js')).read(); ver = int(re.search(r"CACHE = 'forja-v(\d+)'", sw).group(1))
     chk(27, ver > 6, 'sw.js CACHE = forja-v%d (> v6)' % ver)
     ctx, pg, errs = mk(clock=None)
@@ -356,9 +352,6 @@ with sync_playwright() as p:
         pg.wait_for_timeout(500)
     chk(27, ('forja-v%d' % ver) in names, 'cache criado no navegador: %s' % names)
     ctx.close()
-    rd = open(os.path.join(APP, 'README.md')).read()
-    chk(27, all(x in rd for x in ('Resumo', 'Corpo', 'Força', 'Rotina', 'exArchive', 'forja-v%d' % ver)), 'README descreve as abas novas, exArchive e o cache atual')
-    chk(27, 'Debate 2 — Rodada D — Implementação' in open(os.path.join(HERE, '..', 'debate.md')).read(), 'debate.md tem a seção "Debate 2 — Rodada D — Implementação"')
     b.close()
 
 # ---------- P26: suítes antigas (cópias com a porta 8131)

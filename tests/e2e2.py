@@ -1,8 +1,10 @@
+import os, tempfile
+CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 import json, sys
 from playwright.sync_api import sync_playwright
 URL='http://127.0.0.1:8126/'
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
     ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,locale='pt-BR',timezone_id='America/Sao_Paulo')
     pg=ctx.new_page(); errs=[]; pg.clock.install(time='2026-12-31T10:00:00-03:00')
     pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'fonts.g' not in m.text and 'ERR_' not in m.text else None)

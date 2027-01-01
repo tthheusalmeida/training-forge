@@ -1,9 +1,12 @@
+import os, tempfile
+CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
+TMP = tempfile.gettempdir()
 import json
 from playwright.sync_api import sync_playwright
 URL='http://127.0.0.1:8126/'
 ok=lambda c,m: print(('OK  ' if c else 'FAIL'),m)
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
     def newpage(init=None, clock=None):
         ctx=b.new_context(viewport={'width':390,'height':844},locale='pt-BR',timezone_id='America/Sao_Paulo',accept_downloads=True)
         pg=ctx.new_page(); errs=[]
@@ -24,11 +27,11 @@ with sync_playwright() as p:
     ctx,pg,errs=newpage(); pg.goto(URL); pg.wait_for_selector('.screen')
     pg.click('.hdone[data-k=ice]')
     pg.click('.tabbar button >> nth=3')
-    open('/tmp/bad.json','w').write('{"a":1}'); open('/tmp/bad2.json','w').write('{"settings":{},"plan":{"A":{"ex":[]}},"logs":{"2026-12-30":null}}')
-    pg.set_input_files('#imp','/tmp/bad.json'); pg.wait_for_selector('.sheet')
+    open(os.path.join(TMP,'bad.json'),'w').write('{"a":1}'); open(os.path.join(TMP,'bad2.json'),'w').write('{"settings":{},"plan":{"A":{"ex":[]}},"logs":{"2026-12-30":null}}')
+    pg.set_input_files('#imp',os.path.join(TMP,'bad.json')); pg.wait_for_selector('.sheet')
     ok('Arquivo inválido' in pg.inner_text('.sheet'),'import inválido recusado')
     pg.click('[data-a=closeSheet]'); pg.wait_for_timeout(300)
-    pg.set_input_files('#imp','/tmp/bad2.json'); pg.wait_for_selector('.sheet')
+    pg.set_input_files('#imp',os.path.join(TMP,'bad2.json')); pg.wait_for_selector('.sheet')
     pg.click('[data-a=importGo]'); pg.wait_for_timeout(300)
     for i in range(4):
         pg.click(f'.tabbar button >> nth={i}'); pg.wait_for_timeout(150)
