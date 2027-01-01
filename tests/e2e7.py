@@ -286,6 +286,26 @@ with sync_playwright() as p:
         chk(pg.eval_on_selector('#mini', 'e=>e.textContent.indexOf("Editando")<0'), 'D5 mini sem mudança')
         ctx.close()
 
+    # ---- P9: atalho para os hábitos ----
+    TAP = """(e)=>{var r=e.getBoundingClientRect(),x=r.left+r.width/2,n=0;for(var y=r.top-2;y<r.bottom+2;y+=0.5){var h=document.elementFromPoint(x,y);if(h===e)n++}return n*0.5}"""
+    for vp, rm in (((390, 844), None), ((320, 640), 'reduce')):
+        ctx, pg = mk(vp=vp, rm=rm); tab(pg, 0); pg.click('.hdone[data-k=ice]'); wait(pg, 900)
+        pg.evaluate('scrollTo(0,0)'); wait(pg, 100); ln = pg.locator('.hlink'); foot = pg.inner_text('#habitos')
+        chk(ln.inner_text() == 'Hábitos 1/5' and 'Completos: 1 de 5' in foot, 'P9 %d N/M igual ao rodapé %s' % (vp[0], ln.inner_text()))
+        chk(ln.evaluate(TAP) >= 44, 'P9 %d alvo %.1f' % (vp[0], ln.evaluate(TAP)))
+        chk(pg.evaluate('document.documentElement.scrollWidth<=%d' % vp[0]), 'P9 %d cabe' % vp[0])
+        ln.click(); wait(pg, 50 if rm else 900)
+        if not rm:
+            pg.wait_for_timeout(600)
+        top = pg.eval_on_selector('#habitos .h2', 'e=>e.getBoundingClientRect().top'); mh = pg.eval_on_selector('#mini', 'e=>e.getBoundingClientRect().bottom')
+        chk(mh <= top < vp[1] * 0.4 and '#' not in pg.url.split('/')[-1], 'P9 %d título visível abaixo do cabeçalho (%.0f >= %.0f)' % (vp[0], top, mh))
+        pg.evaluate('scrollTo(0,0)'); pg.click('[data-a=day][data-d="-1"]'); wait(pg, 700)
+        chk(pg.locator('.hlink').evaluate(TAP) >= 44, 'P9 %d alvo em dia passado %.1f' % (vp[0], pg.locator('.hlink').evaluate(TAP)))
+        chk(pg.locator('.datebar .btn').bounding_box()['height'] >= 44 and pg.locator('.datebar .btn').evaluate("e=>{var r=e.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+2)===e}"), 'P9 %d link não cobre o botão' % vp[0])
+        ev(pg, "S.settings.habitDefs.forEach(function(h){h.on=false});window.__forja.render()"); wait(pg)
+        chk(pg.locator('.hlink').count() == 0, 'P9 %d oculto sem hábitos' % vp[0])
+        ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

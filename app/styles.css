@@ -358,3 +358,6 @@ details.nums summary{min-height:44px;display:flex;align-items:center;font-family
 .datebar.past{background:var(--yellow-l);border:2px solid var(--ink);border-radius:4px;padding:var(--sp2)}
 .past-tag{font-size:15px;color:var(--red-d)}
 .datebar.past .btn{margin:var(--sp1) auto 0;padding:0 var(--sp2)}
+/* atalho para os hábitos: área de toque de 44 px sem alterar a linha */
+.hlink{color:var(--red-d);font-weight:700;white-space:nowrap;padding:27px 4px 3px}
+.datebar.past .btn{position:relative}

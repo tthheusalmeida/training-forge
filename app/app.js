@@ -257,7 +257,7 @@
       return '<div class="hrow' + (o.done ? ' done' : '') + '" data-k="' + o.k + '">' +
         (o.tap ? '<button class="hmain" data-a="sheet" data-t="' + o.tap + '" data-k="' + o.k + '" aria-label="Ajustar ' + o.name + '">' + main + '</button>' : '<div class="hmain">' + main + '</div>') + btn(o) + '</div>';
     }
-    var html = '<div class="card"><h2 class="h2" style="margin-bottom:4px">Hábitos do dia</h2>';
+    var html = '<div class="card" id="habitos"><h2 class="h2" style="margin-bottom:4px">Hábitos do dia</h2>';
     function num1(v, t) { return Math.min(100, v / t * 100); }
     var d = function (k) { return F.habitDone(S, date, k); };
     var keys = F.habitKeys(S);
@@ -291,10 +291,15 @@
       '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm grow" data-a="export">Exportar agora</button><button class="btn ghost sm grow" data-a="bkpSnooze">Lembrar em 7 dias</button></div></div>';
   }
 
+  function habitsLink() {
+    var bd = F.dayBreakdown(S, date);
+    return bd.habitTotal ? ' • <a href="#" class="hlink" data-a="goHabits">Hábitos ' + bd.habits.length + '/' + bd.habitTotal + '</a>' : '';
+  }
+
   function viewHoje() {
     var map = F.xpMap(S), isToday = date === today();
     var h = '<div class="screen">';
-    h += '<div class="datebar' + (isToday ? '' : ' past') + '"><button class="iconbtn" data-a="day" data-d="-1" aria-label="Dia anterior">' + ic('left', 22) + '</button><div class="d">' + (isToday ? 'Hoje • ' : '') + dayLabel(date) + '<div class="small" style="font-family:var(--body);text-transform:none;font-weight:400">+' + num(F.dayBreakdown(S, date).total, 0) + ' XP no dia</div>' + (isToday ? '' : '<div class="past-tag">Editando dia anterior</div><button class="btn sm" data-a="goToday">Voltar para hoje</button>') + '</div><button class="iconbtn" data-a="day" data-d="1" aria-label="Próximo dia"' + (date >= today() ? ' disabled' : '') + '>' + ic('right', 22) + '</button></div>';
+    h += '<div class="datebar' + (isToday ? '' : ' past') + '"><button class="iconbtn" data-a="day" data-d="-1" aria-label="Dia anterior">' + ic('left', 22) + '</button><div class="d">' + (isToday ? 'Hoje • ' : '') + dayLabel(date) + '<div class="small" style="font-family:var(--body);text-transform:none;font-weight:400">+' + num(F.dayBreakdown(S, date).total, 0) + ' XP no dia' + habitsLink() + '</div>' + (isToday ? '' : '<div class="past-tag">Editando dia anterior</div><button class="btn sm" data-a="goToday">Voltar para hoje</button>') + '</div><button class="iconbtn" data-a="day" data-d="1" aria-label="Próximo dia"' + (date >= today() ? ' disabled' : '') + '>' + ic('right', 22) + '</button></div>';
     if (S.settings.demo) h += '<div class="notebox demo">Dados de exemplo. O que você marcar aqui não é guardado.<button class="btn ghost sm" style="margin-top:8px;width:100%" data-a="demoExit">Voltar aos meus dados</button></div>';
     h += workoutCard() + backupNotice(map) + habitsCard();
     if (corrupt) h += '<div class="notebox" role="alert">Seus dados salvos não puderam ser lidos. Guardamos uma cópia do texto original neste aparelho (baixe em Ajustes, Seus dados). Você pode importar um backup ou começar do zero; nada é apagado até você registrar algo novo.</div>';
@@ -1003,6 +1008,10 @@
   var A = {
     nav: function (el) { if (view !== el.dataset.v) navFx = true; view = el.dataset.v; sheet = null; window.scrollTo(0, 0); render(); },
     day: function (el) { var d = F.addDays(date, +el.dataset.d); if (d > today()) return; date = d; navFx = true; render(); },
+    goHabits: function () {   // rola até o cartão, deixando o título abaixo do cabeçalho fixo
+      var c = $('#habitos'); if (!c) return;
+      window.scrollTo({ top: c.getBoundingClientRect().top + window.scrollY - ((mini && mini.offsetHeight) || 44) - 8, behavior: RM ? 'auto' : 'smooth' });
+    },
     goToday: function () { date = today(); navFx = true; render(); },
     pickDay: function (el) { if (el.dataset.d > today()) return; date = el.dataset.d; view = 'hoje'; navFx = true; sheet = null; window.scrollTo(0, 0); render(); },
     toggleEx: function (el) { var k = date + el.dataset.id; openOv[k] = !openOv[k]; if (openOv[k]) fx = [{ sel: '.ex[data-id="' + el.dataset.id + '"]', cls: 'opening' }]; render(); },
