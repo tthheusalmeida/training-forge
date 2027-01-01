@@ -38,6 +38,10 @@
     if (number == null || isNaN(number)) return '–';
     return Number(number).toLocaleString('pt-BR', { maximumFractionDigits: digits == null ? 1 : digits });
   }
+  /* "72,5 kg", ou um traço quando não há valor. */
+  function formatWithUnit(value, unit) {
+    return value == null ? '–' : formatNumber(value) + unit;
+  }
   function dayLabel(isoDate) {
     var date = Forja.parseIsoDate(isoDate);
     return WEEKDAY_NAMES[date.getDay()] + ', ' + date.getDate() + ' de ' + MONTH_NAMES[date.getMonth()];
@@ -63,6 +67,7 @@
   ForjaComponents.formatTime = formatTime;
   ForjaComponents.formatDecimal = formatDecimal;
   ForjaComponents.formatNumber = formatNumber;
+  ForjaComponents.formatWithUnit = formatWithUnit;
   ForjaComponents.dayLabel = dayLabel;
   ForjaComponents.shortDate = shortDate;
   ForjaComponents.INK_COLOR = INK_COLOR;

@@ -451,6 +451,31 @@
     };
   }
 
+  /* Começar do zero: nada cadastrado. Não é o preenchimento de dados antigos (esse é o defaultState). */
+  var NAME_MAX_LENGTH = 24;
+  var GOAL_KEYS = ['w0', 'wg', 'bf0', 'bfg'];
+  function createEmptyState(today) {
+    var state = defaultState(today),
+      settings = state.settings;
+    GOAL_KEYS.forEach(function (key) {
+      settings[key] = null;
+    });
+    Object.keys(settings.schedule).forEach(function (weekday) {
+      settings.schedule[weekday] = null;
+    });
+    settings.activities = [];
+    settings.habitDefs.forEach(function (definition) {
+      definition.on = false;
+    });
+    ['A', 'B', 'C'].forEach(function (key) {
+      state.plan[key] = { name: 'Treino ' + key, sub: 'Monte o seu treino', ex: [] };
+    });
+    return state;
+  }
+  function cleanName(value) {
+    return typeof value === 'string' ? value.trim().slice(0, NAME_MAX_LENGTH).trim() : '';
+  }
+
   /* ---- Números no formato brasileiro ----
      thousands !== false: "8.500" = 8500 e "8,5" = 8,5. Com thousands === false o ponto é sempre decimal. */
   function parseNumber(text, thousands) {
@@ -500,6 +525,10 @@
   }
   function ranged(value, fallback, key) {
     return numberWithin(value, fallback, RANGE[key][0], RANGE[key][1]);
+  }
+  /* Meta: null escolhido pela pessoa é mantido; ausente ou inválido vira o padrão. */
+  function goalValue(value, fallback, key) {
+    return value === null ? null : ranged(value, fallback, key);
   }
   function stringOr(value, fallback) {
     return typeof value === 'string' ? value : fallback;
@@ -833,10 +862,10 @@
           ? settings.start
           : defaultSettings.start,
       months: Math.round(ranged(settings.months, 6, 'months')),
-      w0: ranged(settings.w0, defaultSettings.w0, 'w0'),
-      wg: ranged(settings.wg, defaultSettings.wg, 'wg'),
-      bf0: ranged(settings.bf0, defaultSettings.bf0, 'bf0'),
-      bfg: ranged(settings.bfg, defaultSettings.bfg, 'bfg'),
+      w0: goalValue(settings.w0, defaultSettings.w0, 'w0'),
+      wg: goalValue(settings.wg, defaultSettings.wg, 'wg'),
+      bf0: goalValue(settings.bf0, defaultSettings.bf0, 'bf0'),
+      bfg: goalValue(settings.bfg, defaultSettings.bfg, 'bfg'),
       height: ranged(settings.height, defaultSettings.height, 'height'),
       habits: {
         water: ranged(habitGoals.water, defaultSettings.habits.water, 'water'),
@@ -851,6 +880,8 @@
       icsSeq: Math.round(numberWithin(settings.icsSeq, 0, 0, 1e6)),
       icsAt: typeof settings.icsAt === 'string' && DATE_PATTERN.test(settings.icsAt) ? settings.icsAt : null,
     };
+    var name = cleanName(settings.name);
+    if (name) result.settings.name = name;
     if (settings.demo === true) result.settings.demo = true; // dados de exemplo: nunca viram cópia de segurança
     /* v1 -> v2: a luta vira a primeira atividade (configuração e lembrete antigos são herdados) */
     if (Array.isArray(settings.activities)) result.settings.activities = normalizeActivities(settings.activities);
@@ -1067,6 +1098,25 @@
       var activity = findActivity(state, id);
       return activity && activity.streak;
     });
+  }
+
+  /* Há algum compromisso semanal na agenda vigente na data? Sem nenhum, não existe "dia de descanso". */
+  function hasWeeklyCommitment(state, date) {
+    var agenda = scheduleAt(state, date);
+    var hasWorkoutDay = Object.keys(agenda.schedule).some(function (weekday) {
+      return !!agenda.schedule[weekday];
+    });
+    if (hasWorkoutDay) return true;
+    var daysById = agenda.acts || currentActivityMap(state);
+    return Object.keys(daysById).some(function (id) {
+      var activity = findActivity(state, id);
+      return !!(activity && activity.streak && daysById[id].length);
+    });
+  }
+  function isRestDay(state, date) {
+    if (workoutFor(state, date) || streakActScheduled(state, date)) return false;
+    var log = state.logs[date];
+    return (!!log && log.wk === null) || hasWeeklyCommitment(state, date);
   }
 
   function habitValues(state, date) {
@@ -1320,11 +1370,7 @@
       if (hasXP) count++;
       else if (date === today) {
         /* hoje ainda não conta nem quebra */
-      } else {
-        var workoutKey = workoutFor(state, date),
-          rest = !workoutKey && !streakActScheduled(state, date);
-        if (!rest) break;
-      }
+      } else if (!isRestDay(state, date)) break;
       date = addDays(date, -1);
     }
     return count;
@@ -1373,6 +1419,7 @@
       });
     var settings = state.settings;
     if (
+      settings.w0 != null &&
       !series.some(function (entry) {
         return entry.d === settings.start;
       })
@@ -1432,6 +1479,7 @@
     return trend ? Math.round(trend.fit * 10) / 10 : null;
   }
   function weeksToGoal(current, goal, slope) {
+    if (goal == null) return null;
     if (current <= goal) return 0;
     if (slope === null || slope >= -0.02) return null;
     return Math.ceil((current - goal) / -slope);
@@ -2066,7 +2114,8 @@
   /* Veredito e destaques do Resumo: janelas fixas, independentes do período escolhido. */
   function summarize(state, today, evolution) {
     var settings = state.settings,
-      losing = settings.wg < settings.w0,
+      startWeight = settings.w0 != null ? settings.w0 : evolution.body.start.kg,
+      losing = settings.wg != null && startWeight != null && settings.wg < startWeight,
       highlights = [];
     function windowOf(all, days) {
       return all.filter(function (point) {
@@ -2234,6 +2283,10 @@
     videoSearchUrl: videoSearchUrl,
     defaultPlan: defaultPlan,
     defaultState: defaultState,
+    createEmptyState: createEmptyState,
+    cleanName: cleanName,
+    GOAL_KEYS: GOAL_KEYS,
+    NAME_MAX_LENGTH: NAME_MAX_LENGTH,
     defaultReminders: defaultReminders,
     migrate: migrate,
     RUN_STAGES: RUN_STAGES,

@@ -544,6 +544,13 @@
       window.scrollTo(0, 0);
       render();
     },
+    editWorkoutPlan: function (element) {
+      context.planTab = element.dataset.key;
+      context.view = 'plano';
+      navigationEffect = true;
+      window.scrollTo(0, 0);
+      render();
+    },
     changeDay: function (element) {
       var targetDate = Forja.addDays(context.date, +element.dataset.delta);
       if (targetDate > today()) return;
@@ -1548,6 +1555,14 @@
     }
     var path = field.split('.'),
       key = path[1];
+    if (field === 'settings.name') {
+      var name = Forja.cleanName(element.value);
+      if (name) context.appState.settings.name = name;
+      else delete context.appState.settings.name;
+      element.value = name;
+      save();
+      return;
+    }
     if (key === 'start') {
       if (/^\d{4}-\d\d-\d\d$/.test(element.value)) context.appState.settings.start = element.value;
       save();
@@ -1563,6 +1578,11 @@
     var card = element.closest('.card'),
       previousError = queryElement('.field-error', card);
     if (previousError) previousError.remove();
+    if (path[0] === 'settings' && Forja.GOAL_KEYS.indexOf(key) >= 0 && !element.value.trim()) {
+      target[key] = null;
+      save();
+      return;
+    }
     if (!Forja.inRange(key, value)) {
       // mesmo limite de migrate: senão o valor voltaria ao padrão na próxima abertura
       element.value = formatDecimal(target[key]);

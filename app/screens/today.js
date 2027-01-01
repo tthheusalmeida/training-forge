@@ -191,6 +191,28 @@
     var extra = key !== 'R' && extraRun() ? renderRunCard('') : '';
     var swapButton =
       '<button class="button ghost small-size" data-action="openSheet" data-sheet="workoutOfDay" style="margin-top:12px">Trocar treino do dia</button>';
+    var schedule = context.appState.settings.schedule;
+    var isWeekEmpty = Object.keys(schedule).every(function (weekday) {
+      return !schedule[weekday];
+    });
+    if (!key && isWeekEmpty)
+      return (
+        '<div class="card"><h2 class="heading-2">Nenhum treino planejado</h2><p class="small" style="margin:8px 0 12px">Escolha em que dias você treina e o que faz em cada um.</p><button class="button" data-action="nav" data-view="plano">Montar meu plano</button>' +
+        swapButton +
+        '</div>' +
+        extra
+      );
+    if (key && key !== 'R' && context.appState.plan[key] && !context.appState.plan[key].ex.length)
+      return (
+        '<div class="card"><h2 class="heading-2">' +
+        escapeHtml(context.appState.plan[key].name) +
+        '</h2><p class="small" style="margin:8px 0 12px">Este treino ainda não tem exercícios.</p><button class="button" data-action="editWorkoutPlan" data-key="' +
+        key +
+        '">Adicione exercícios</button>' +
+        swapButton +
+        '</div>' +
+        extra
+      );
     if (key && context.appState.plan[key] && key !== 'R') {
       var workout = context.appState.plan[key];
       var html =
@@ -421,6 +443,11 @@
       'data-action="openSheet" data-key="weight"',
       'data-action="openSheet" data-sheet="weight" data-key="weight"',
     );
+    if (!breakdown.habitTotal)
+      return (
+        html +
+        '<p class="small" style="margin:12px 0 8px">Nenhum hábito ligado.</p><button class="button ghost small-size" style="width:100%" data-action="nav" data-view="ajustes">Escolher hábitos em Ajustes</button></div>'
+      );
     html +=
       '<div class="small" style="margin-top:12px">Concluir marca a meta inteira. Toque no hábito para lançar um valor parcial. Completos: ' +
       breakdown.habits.length +

@@ -9,6 +9,7 @@
   var formatCompact = window.ForjaComponents.formatCompact;
   var formatDayMonth = window.ForjaComponents.formatDayMonth;
   var formatNumber = window.ForjaComponents.formatNumber;
+  var formatWithUnit = window.ForjaComponents.formatWithUnit;
   var INK_COLOR = window.ForjaComponents.INK_COLOR;
   var MONTH_NAMES = window.ForjaComponents.MONTH_NAMES;
   var today = window.ForjaComponents.today;
@@ -337,16 +338,16 @@
       var lastWeight = allWeights.length ? allWeights[allWeights.length - 1].v : null;
       renderRow(
         'Peso',
-        formatNumber(body.start.kg) + ' kg' + (body.start.kgSrc === 'metas' ? '*' : ''),
+        formatWithUnit(body.start.kg, ' kg') + (body.start.kg != null && body.start.kgSrc === 'metas' ? '*' : ''),
         lastWeight != null ? formatNumber(lastWeight) + ' kg' : '–',
-        formatNumber(settings.wg) + ' kg',
+        formatWithUnit(settings.wg, ' kg'),
       );
       var lastFat = body.bf.last ? body.bf.last.v : null;
       renderRow(
         'Gordura',
-        formatNumber(body.start.bf) + '%' + (body.start.bfSrc === 'metas' ? '*' : ''),
+        formatWithUnit(body.start.bf, '%') + (body.start.bf != null && body.start.bfSrc === 'metas' ? '*' : ''),
         lastFat != null ? formatNumber(lastFat) + '%' : '–',
-        formatNumber(settings.bfg) + '%',
+        formatWithUnit(settings.bfg, '%'),
       );
       renderRow(
         'Cintura',
@@ -524,11 +525,13 @@
         weeksRemaining = Forja.weeksToGoal(fittedValue, settings.wg, body.slope);
       html +=
         '<div class="small" style="margin-top:8px">Ritmo: ' +
-        (fittedValue <= settings.wg
-          ? 'meta atingida'
-          : weeksRemaining !== null
-            ? 'chegada em ' + weeksRemaining + (weeksRemaining === 1 ? ' semana' : ' semanas')
-            : 'registre mais pesos para estimar') +
+        (settings.wg == null
+          ? 'defina uma meta de peso em Ajustes'
+          : fittedValue <= settings.wg
+            ? 'meta atingida'
+            : weeksRemaining !== null
+              ? 'chegada em ' + weeksRemaining + (weeksRemaining === 1 ? ' semana' : ' semanas')
+              : 'registre mais pesos para estimar') +
         '.</div>';
     }
     if (points.length < 2)

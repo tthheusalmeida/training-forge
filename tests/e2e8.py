@@ -1,5 +1,5 @@
 """Rodada 2: patentes, aba Sobre, estado vazio, wizard e proteção dos dados. Servidor em 127.0.0.1:8140."""
-import os, sys
+import json, os, re, sys
 from playwright.sync_api import sync_playwright
 
 CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
@@ -19,7 +19,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
     ERRORS = []
 
-    def open_app(viewport=(390, 844), reduced_motion=None):
+    def open_app(viewport=(390, 844), reduced_motion=None, stored=None):
         options = dict(viewport={'width': viewport[0], 'height': viewport[1]}, locale='pt-BR',
                        timezone_id='America/Sao_Paulo', accept_downloads=True)
         if reduced_motion:
@@ -29,6 +29,9 @@ with sync_playwright() as playwright:
         page.on('pageerror', lambda error: ERRORS.append('pageerror: ' + str(error)))
         page.on('console', lambda message: ERRORS.append(message.text) if message.type == 'error' else None)
         page.clock.install(time=NOW)
+        if stored is not None:  # semeia uma vez: recarregar mantém o que o app gravou
+            page.add_init_script("if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');"
+                                 "localStorage.setItem('forja.v1', %s); }" % json.dumps(stored))
         page.goto(URL)
         page.wait_for_selector('.screen')
         page.wait_for_timeout(300)
@@ -143,6 +146,90 @@ with sync_playwright() as playwright:
             tab(page, index)
         chk(page.evaluate("localStorage.getItem('forja.v1')") == stored, 'S3 navegar não muda o que está salvo')
         context.close()
+
+    # ---- E4, E7, A1, A2: estado vazio (do zero), nome e metas ----
+    context, page = open_app()
+    empty_state = page.evaluate("JSON.stringify(window.Forja.createEmptyState('%s'))" % TODAY)
+    context.close()
+
+    def bad_texts(page, where):
+        text = page.inner_text('body')
+        found = re.findall(r'\bnull\b|\bNaN\b|\bundefined\b|\b0 de 0\b|– ?kg', text)
+        chk(not found, 'E4 %s sem textos quebrados %s' % (where, found))
+
+    context, page = open_app(stored=empty_state)
+    today_text = page.inner_text('#app')
+    chk('Nenhum treino planejado' in today_text.replace('NENHUM TREINO PLANEJADO', 'Nenhum treino planejado')
+        and page.locator('[data-action=nav][data-view=plano].button').count() == 1
+        and 'Nenhum hábito ligado' in today_text, 'E4 Hoje vazio com atalhos')
+    for index, name in enumerate(('hoje', 'progresso', 'plano', 'ajustes', 'sobre')):
+        tab(page, index)
+        bad_texts(page, name)
+        if name == 'progresso':
+            chk('Defina sua meta em Ajustes' in page.inner_text('#app').replace('DEFINA SUA META EM AJUSTES', 'Defina sua meta em Ajustes'),
+                'E4 sem meta: convite para definir')
+            for key in ('corpo', 'forca', 'rotina'):
+                page.click('[data-action=selectProgressTab][data-key=%s]' % key)
+                wait(page)
+                bad_texts(page, 'progresso ' + key)
+    for index, sheets in ((0, ('weight', 'workoutOfDay')), (2, ('weekday', 'exerciseNew')),
+                          (3, ('activity', 'habitDefinition', 'reminder', 'demo', 'wipe'))):
+        tab(page, index)
+        for sheet in sheets:
+            opener = '[data-action=openSheet][data-sheet=%s], [data-action=new%s]' % (sheet, sheet[0].upper() + sheet[1:])
+            if page.locator(opener).count():
+                page.locator(opener).first.click()
+                wait(page)
+                bad_texts(page, 'folha ' + sheet)
+                page.keyboard.press('Escape')
+                wait(page)
+    chk(run(page, 'return F.totalXP(S)') == 0, 'E3 estado vazio: XP 0')
+
+    # E7: treino A sem exercícios no dia
+    tab(page, 0)
+    run(page, "S.settings.schedule[5]='A';window.__forja.render();")
+    wait(page)
+    text = page.inner_text('#app').lower()
+    chk('adicione exercícios' in text and 'séries' not in text, 'E7 treino sem exercícios: atalho, sem contagem de séries')
+    chk(run(page, 'return F.totalXP(S)') == 0, 'E7 sem XP de treino')
+    page.click('[data-action=editWorkoutPlan]')
+    wait(page)
+    chk(page.get_attribute('[data-action=selectPlanTab][data-key=A]', 'aria-pressed') == 'true', 'E7 atalho abre o treino A no Plano')
+    run(page, "S.plan.A.ex=[{id:'e1',o:'1',n:'Flexão',sets:2,min:8,max:12,kind:'corpo',load:0,step:2.5,g:'',tip:'',q:''}];window.__forja.render();")
+    tab(page, 0)
+    for index in range(2):
+        page.click('[data-action=toggleSet][data-index="%d"]' % index)
+        wait(page)
+    chk(run(page, 'return F.totalXP(S)') == 2 * 50 + 150, 'E7 séries e bônus: %s' % run(page, 'return F.totalXP(S)'))
+
+    # A1: editar o nome muda só o nome
+    tab(page, 3)
+    before = run(page, 'return JSON.stringify(Object.assign({}, S.settings, {name: undefined}))')
+    page.fill('#profile-name', '  Ana <b>  ')
+    page.press('#profile-name', 'Tab')
+    wait(page)
+    chk(run(page, 'return S.settings.name') == 'Ana <b>'
+        and run(page, 'return JSON.stringify(Object.assign({}, S.settings, {name: undefined}))') == before, 'A1 só o nome muda')
+    tab(page, 4)
+    chk('Ana <b>' in page.inner_text('[data-about=rank]'), 'W11 nome aparece como texto em Sobre')
+    tab(page, 3)
+    page.fill('#profile-name', '')
+    page.press('#profile-name', 'Tab')
+    wait(page)
+    chk(run(page, "return 'name' in S.settings") is False, 'A1 apagar o nome remove o campo')
+
+    # A2: apagar a meta de peso grava null
+    page.fill('#goal-target-weight', '70')
+    page.press('#goal-target-weight', 'Tab')
+    wait(page)
+    page.fill('#goal-target-weight', '')
+    page.press('#goal-target-weight', 'Tab')
+    wait(page)
+    page.reload()
+    page.wait_for_selector('.screen')
+    wait(page)
+    chk(run(page, 'return S.settings.wg') is None, 'A2 meta apagada continua null após recarregar')
+    context.close()
 
     chk(not ERRORS, 'sem erros de console: %s' % ERRORS)
     browser.close()

@@ -1161,4 +1161,103 @@ test('próxima patente e XP que falta', () => {
   assert.strictEqual(core.nextRank(totalAtLevel(65) - 1).name, 'Rei Mago');
 });
 
+const dayState = (today, days) => {
+  const state = core.createEmptyState(core.addDays(today, -10));
+  for (const offset of days) state.logs[core.addDays(today, -offset)] = { acts: { x: { done: true, xp: 10, n: 'x' } } };
+  return state;
+};
+
+test('E5: estado vazio não muda ao passar duas vezes pelo migrate', () => {
+  const empty = core.createEmptyState('2027-01-01');
+  const once = core.migrate(JSON.parse(JSON.stringify(empty)), '2027-01-01');
+  assert.deepStrictEqual(core.migrate(JSON.parse(JSON.stringify(once)), '2027-01-01'), once);
+  assert.deepStrictEqual(
+    [once.settings.w0, once.settings.wg, once.settings.bf0, once.settings.bfg],
+    [null, null, null, null],
+  );
+  assert.deepStrictEqual(once.settings.activities, []);
+  assert.ok(once.settings.habitDefs.every((definition) => !definition.on));
+  assert.ok(Object.values(once.settings.schedule).every((workout) => workout === null));
+  assert.deepStrictEqual(
+    ['A', 'B', 'C'].map((key) => once.plan[key].ex.length),
+    [0, 0, 0],
+  );
+  assert.strictEqual(once.settings.notif.on, false);
+});
+
+test('E6: sem peso inicial, a tendência usa só as pesagens; sem meta, não há semanas', () => {
+  const state = core.createEmptyState('2026-12-01');
+  state.weights = [
+    { d: '2026-12-18', kg: 80 },
+    { d: '2026-12-25', kg: 79 },
+    { d: '2026-12-31', kg: 78 },
+  ];
+  assert.deepStrictEqual(
+    core.weightSeries(state).map((entry) => entry.d),
+    ['2026-12-18', '2026-12-25', '2026-12-31'],
+  );
+  assert.strictEqual(core.weeksToGoal(78, null, -0.5), null);
+});
+
+test('Q1: sem nenhum compromisso, um dia vazio encerra a sequência', () => {
+  assert.strictEqual(core.streak(dayState('2027-01-01', [0, 2]), '2027-01-01'), 1);
+});
+
+test('Q2: com treinos na semana, o dia de descanso não quebra', () => {
+  const state = dayState('2027-01-01', [0, 2]);
+  state.settings.schedule = { 0: null, 1: 'A', 2: null, 3: 'B', 4: null, 5: 'C', 6: null };
+  assert.strictEqual(core.streak(state, '2027-01-01'), 2); // 31/12 é quinta, descanso
+});
+
+test('Q3: só uma atividade que conta às terças já faz os outros dias serem descanso', () => {
+  const state = dayState('2027-01-01', [0, 2]);
+  state.settings.activities = core.defaultState('2027-01-01').settings.activities;
+  state.settings.activities[0].days = [2];
+  state.settings.activities[0].streak = true;
+  assert.strictEqual(core.streak(state, '2027-01-01'), 2);
+});
+
+test('Q3b: dia marcado como Descanso vale mesmo sem agenda', () => {
+  const state = dayState('2027-01-01', [0, 2]);
+  state.logs['2026-12-31'] = { wk: null };
+  assert.strictEqual(core.streak(state, '2027-01-01'), 2);
+});
+
+test('Q4: hoje vazio não quebra', () => {
+  assert.strictEqual(core.streak(dayState('2027-01-01', [1, 2]), '2027-01-01'), 2);
+});
+
+test('Q5: esvaziar a agenda hoje não muda os dias anteriores', () => {
+  const state = dayState('2027-01-01', [0, 2]);
+  state.settings.schedule = { 0: null, 1: 'A', 2: null, 3: 'B', 4: null, 5: 'C', 6: null };
+  core.editSchedule(state, '2027-01-01', () => {
+    for (let weekday = 0; weekday < 7; weekday++) state.settings.schedule[weekday] = null;
+  });
+  assert.strictEqual(core.streak(state, '2027-01-01'), 2);
+});
+
+test('M1 e M2: nome e metas nulas na migração', () => {
+  const saved = core.defaultState('2027-01-01');
+  const migrated = core.migrate(JSON.parse(JSON.stringify(saved)), '2027-01-01');
+  assert.ok(!('name' in migrated.settings));
+  assert.strictEqual(migrated.settings.w0, 72);
+  saved.settings.name = '  ' + 'a'.repeat(100);
+  assert.strictEqual(core.migrate(saved, '2027-01-01').settings.name, 'a'.repeat(24));
+  saved.settings.name = 42;
+  assert.ok(!('name' in core.migrate(saved, '2027-01-01').settings));
+  saved.settings.w0 = 'abc';
+  delete saved.settings.wg;
+  const repaired = core.migrate(saved, '2027-01-01').settings;
+  assert.deepStrictEqual([repaired.w0, repaired.wg], [72, 65]);
+});
+
+test('M3: exportar e importar preserva nome e metas nulas', () => {
+  const state = core.createEmptyState('2027-01-01');
+  state.settings.name = 'Ana';
+  const imported = JSON.parse(JSON.stringify(state));
+  assert.strictEqual(core.validate(imported), null);
+  const result = core.migrate(imported, '2027-01-01').settings;
+  assert.deepStrictEqual([result.name, result.w0, result.bfg], ['Ana', null, null]);
+});
+
 console.log('\n' + testCount + ' testes passaram');

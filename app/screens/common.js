@@ -24,21 +24,18 @@
       '</div>'
     );
   }
+  /* Só o que foi preenchido; sem meta nenhuma, diz onde definir. */
   function goalLine() {
     var settings = context.appState.settings;
-    return (
-      'META: ' +
-      formatNumber(settings.w0) +
-      ' kg → ' +
-      formatNumber(settings.wg) +
-      ' kg (' +
-      formatNumber(settings.bf0) +
-      '% → ' +
-      formatNumber(settings.bfg) +
-      '% BF) • ' +
-      settings.months +
-      ' MESES'
-    );
+    function goalPart(start, goal, unit, suffix) {
+      if (goal == null) return '';
+      return (start == null ? '' : formatNumber(start) + unit + ' → ') + formatNumber(goal) + unit + suffix;
+    }
+    var weight = goalPart(settings.w0, settings.wg, ' kg', ''),
+      fat = goalPart(settings.bf0, settings.bfg, '%', ' BF');
+    if (!weight && !fat) return 'Defina sua meta em Ajustes';
+    var goals = weight && fat ? weight + ' (' + fat + ')' : weight || fat;
+    return 'META: ' + goals + ' • ' + settings.months + ' MESES';
   }
   function itemOf(reminderId) {
     return (

@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var switchButton = window.ForjaComponents.switchButton;
+  var field = window.ForjaComponents.field;
   var cardOpening = window.ForjaComponents.cardOpening;
   var Forja = window.Forja;
   var context = window.ForjaContext;
@@ -24,7 +25,17 @@
   function viewSettings() {
     var settings = context.appState.settings,
       notifications = settings.notif,
-      html = '<div class="screen">' + smallHead('AJUSTES', 'Lembretes, metas e backup');
+      html =
+        '<div class="screen">' +
+        smallHead('AJUSTES', 'Lembretes, metas e backup') +
+        cardOpening('Perfil', 8) +
+        field(
+          'profile-name',
+          'Nome',
+          settings.name,
+          'data-field="settings.name" maxlength="' + Forja.NAME_MAX_LENGTH + '" autocomplete="off"',
+        ) +
+        '</div>';
     var granted = context.notificationPermission === 'granted',
       denied = context.notificationPermission === 'denied',
       isUnsupported = context.notificationPermission === 'unsupported';
