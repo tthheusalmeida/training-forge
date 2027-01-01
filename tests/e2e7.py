@@ -259,6 +259,15 @@ with sync_playwright() as p:
     seed(pg, 2); tab(pg, 1); bt = pg.locator('[data-a=sheet][data-t=hist]')
     chk(bt.count() == 1 and 'ghost' in bt.get_attribute('class') and bt.inner_text().upper() == 'VER HISTÓRICO COMPLETO', 'D9 com dados: botão ghost'); bt.click(); wait(pg); chk(pg.locator('.sheet').count() == 1, 'D9 abre o histórico'); ctx.close()
 
+    # ---- D10.2 e D10.3 ----
+    ctx, pg = mk(); tab(pg, 3); t = pg.inner_text('#app').lower()
+    chk('push' not in t and 'próxima etapa' not in t and t.count('com o app fechado') == 1 and 'tela de início' in t, 'D10.2 um só aviso, sem termos de desenvolvimento')
+    tab(pg, 0); h = pg.eval_on_selector('.screen .card .h2', 'e=>[e.textContent,e.getBoundingClientRect().height,parseFloat(getComputedStyle(e).lineHeight)]')
+    chk(h[0] == 'Treino C' and h[1] < h[2] * 1.5 and 'Misto: posterior e costas' in pg.inner_text('.screen .card >> nth=0'), 'D10.3 título em uma linha %s' % h)
+    ev(pg, "S.plan.C.name='<b>Novo</b>';S.plan.C.sub='<i>x</i>';window.__forja.render()"); wait(pg)
+    chk(pg.eval_on_selector('.screen .card .h2', 'e=>e.textContent') == '<b>Novo</b>' and '<i>x</i>' in pg.inner_text('.screen .card >> nth=0'), 'D10.3 treino renomeado aparece, com escape')
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

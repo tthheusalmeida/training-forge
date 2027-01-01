@@ -223,7 +223,7 @@
     var swap = '<button class="btn ghost sm" data-a="sheet" data-t="wk" style="margin-top:12px">Trocar treino do dia</button>';
     if (key && S.plan[key] && key !== 'R') {
       var w = S.plan[key];
-      var h = '<div class="card"><div class="row" style="gap:8px;align-items:flex-start">' + ic('swords', 22) + '<h2 class="h2 grow">Treino do dia: ' + esc(w.sub) + ' (' + key + ')</h2></div>' + timeLine('train');
+      var h = '<div class="card"><div class="row" style="gap:8px;align-items:flex-start">' + ic('swords', 22) + '<div class="grow"><h2 class="h2">' + esc(w.name) + '</h2><div class="small">' + esc(w.sub) + '</div></div></div>' + timeLine('train');
       var dn = F.doneSetsOfPlan(S, date, key), tot = F.plannedSets(S, key);
       h += '<div class="row between small" style="margin:8px 0 12px"><span>' + dn + ' de ' + tot + ' séries</span><span>' + (bd.complete ? 'Treino completo: +' + F.XP.workout + ' XP' : 'Completar: +' + F.XP.workout + ' XP') + '</span></div><div class="bar sm" style="margin-bottom:12px"><i data-bk="wk" class="' + (dn ? '' : 'z') + '" style="width:' + (tot ? dn / tot * 100 : 0).toFixed(0) + '%"></i></div>';
       var firstOpen = null;
@@ -678,8 +678,8 @@
       h += '<div class="set-row"><button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-a="sheet" data-t="rem" data-id="' + it.id + '"><div class="t">' + esc(it.label) + '</div><div class="small">' + days + ' • ' + it.time + (it.id === 'train' || it.id === 'run' ? ' • aviso ' + (it.lead || 0) + ' min antes' : '') + '</div></button><button class="switch ' + (it.on ? 'on' : '') + '" role="switch" aria-checked="' + it.on + '" aria-label="' + esc(it.label) + '" data-a="remOn" data-id="' + it.id + '"><i></i></button></div>';
     });
     h += '<div class="row" style="margin-top:12px"><button class="btn ghost sm grow" data-a="testNotif">Testar notificação</button></div>';
-    h += '<div class="row" style="margin-top:12px"><button class="btn ghost sm grow" data-a="exportIcs">Exportar lembretes (.ics)</button></div><div class="small" style="margin-top:8px">Com o app fechado, quem avisa é o calendário do celular: importe o arquivo .ics nele. Push de servidor continua sendo a próxima etapa.' + (st.icsAt ? ' Último arquivo gerado em ' + shortDate(st.icsAt) + '/' + st.icsAt.slice(0, 4) + '; exporte de novo se mudar a rotina.' : '') + '</div>';
-    h += '<div class="notebox" style="margin-top:12px">Os lembretes aparecem quando o app está aberto ou foi aberto há pouco. Para receber com o app totalmente fechado é preciso um servidor de push (próxima etapa). No iPhone, adicione o app à Tela de Início antes de ativar.</div></div>';
+    h += '<div class="row" style="margin-top:12px"><button class="btn ghost sm grow" data-a="exportIcs">Exportar lembretes (.ics)</button></div><div class="small" style="margin-top:8px">No iPhone, adicione o app à Tela de Início antes de ativar.' + (st.icsAt ? ' Último arquivo gerado em ' + shortDate(st.icsAt) + '/' + st.icsAt.slice(0, 4) + '; exporte de novo se mudar a rotina.' : '') + '</div>';
+    h += '<div class="notebox" style="margin-top:12px">Os lembretes aparecem só com o app aberto ou aberto há pouco. Para ser avisado com o app fechado, importe o arquivo de calendário (.ics) no celular.</div></div>';
     h += '<div class="card"><h2 class="h2" style="margin-bottom:8px">Atividades</h2><p class="small" style="margin:0 0 8px">Natação, futebol, yoga ou o que você fizer além do treino. Cada uma tem dias, horário, aviso e XP próprios.</p>';
     if (!st.activities.length) h += '<div class="empty">Nenhuma atividade cadastrada.</div>';
     st.activities.forEach(function (a) {
