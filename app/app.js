@@ -231,6 +231,13 @@
     if (element.classList.contains('is-active')) return;
     effects = [{ selector: selectorFor(element), className: 'is-chosen' }];
   }
+  function exerciseEffect(exerciseId, target, className) {
+    return { selector: '.exercise[data-id="' + exerciseId + '"]' + target, className: className };
+  }
+  /* A seta gira a partir de onde estava antes do redesenho. */
+  function chevronEffect(exerciseId, isOpening) {
+    return exerciseEffect(exerciseId, ' .chevron', isOpening ? 'is-turning-open' : 'is-turning-closed');
+  }
   function captureFocus() {
     var element = document.activeElement;
     if (
@@ -552,6 +559,11 @@
     render();
   }
   /* ---------- ações ---------- */
+  /* Chega antes de o cartão abrir: só a abertura anima (fechar é seco). */
+  document.addEventListener('click', function (event) {
+    var summary = event.target.closest('.about-card > summary');
+    if (summary && !summary.parentElement.open) restartAnimation(summary.parentElement, 'is-opening');
+  });
   document.addEventListener('change', function (event) {
     var target = event.target;
     if (!target || target.id !== 'activity-time' || !target.value || !context.layer || !context.layer.contains(target))
@@ -621,9 +633,10 @@
     },
     toggleExercise: function (element) {
       var key = context.date + element.dataset.id;
+      var id = element.dataset.id;
       context.openOverrides[key] = !context.openOverrides[key];
-      if (context.openOverrides[key])
-        effects = [{ selector: '.exercise[data-id="' + element.dataset.id + '"]', className: 'is-opening' }];
+      effects = [chevronEffect(id, context.openOverrides[key])];
+      if (context.openOverrides[key]) effects.push(exerciseEffect(id, '', 'is-opening'));
       render();
     },
     toggleSet: function (element) {
@@ -654,12 +667,17 @@
                 nextId = other.id;
             });
           context.openOverrides[context.date + id] = false;
+          /* último toque do exercício: carimbo no selo dele e entrada do próximo */
+          effects.push(exerciseEffect(id, ' .badge', 'stamp'), chevronEffect(id, false));
           var nextExercise = nextId && Forja.currentExercise(context.appState, nextId);
           if (
             nextExercise &&
             !(exercise.g && nextExercise.g === exercise.g && context.openOverrides[context.date + nextId] === false)
-          )
+          ) {
+            if (!context.openOverrides[context.date + nextId])
+              effects.push(exerciseEffect(nextId, '', 'is-opening'), chevronEffect(nextId, true));
             context.openOverrides[context.date + nextId] = true;
+          }
         }
       });
     },
