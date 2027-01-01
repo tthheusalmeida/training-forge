@@ -371,6 +371,12 @@ with sync_playwright() as p:
     tab(pg, 2); tab(pg, 0); chk(pg.locator('.notebox.bkp').count() == 0, 'R2 na entrada seguinte a condição é reavaliada')
     ctx.close()
 
+    # ---- R3: texto do restaurar no exemplo ----
+    ctx, pg = mk(); record(pg); demo(pg); tab(pg, 3); sheet(pg, 'restore'); t = pg.inner_text('.sheet')
+    chk('Os dados de exemplo são descartados. Os seus, de antes do exemplo, ficam guardados no lugar' in t and 'dados de agora' not in t, 'R3 no exemplo: diz o que é descartado')
+    pg.click('[data-a=restoreGo]'); wait(pg, 600); tab(pg, 3); sheet(pg, 'restore'); chk('Os dados de agora ficam guardados no lugar' in pg.inner_text('.sheet'), 'R3 fora do exemplo: texto de sempre')
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

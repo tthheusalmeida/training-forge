@@ -782,7 +782,9 @@
       h = '<h2 class="h2">Remover exercício?</h2><p class="small">' + esc(xe ? xe.n : '') + ' sai do treino. As séries que você já registrou continuam guardadas no histórico.</p><button class="btn danger" data-a="exDel" data-id="' + s.id + '">Remover</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'restore') {
       var pa = lsGet(KEY_PREV_AT);
-      h = '<h2 class="h2">Restaurar versão anterior?</h2><p class="small">Volta para a cópia guardada automaticamente' + (pa ? ' em ' + shortDate(pa) : '') + '. Os dados de agora ficam guardados no lugar, então dá para desfazer.</p><button class="btn" data-a="restoreGo">Restaurar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
+      var after = ' Os dados de agora ficam guardados no lugar, então dá para desfazer.';
+      if (S.settings.demo) after = ' Os dados de exemplo são descartados.' + (hasData(realState()) ? ' Os seus, de antes do exemplo, ficam guardados no lugar, então dá para desfazer.' : '');
+      h = '<h2 class="h2">Restaurar versão anterior?</h2><p class="small">Volta para a cópia guardada automaticamente' + (pa ? ' em ' + shortDate(pa) : '') + '.' + after + '</p><button class="btn" data-a="restoreGo">Restaurar</button><button class="btn ghost" data-a="closeSheet">Cancelar</button>';
     } else if (s.t === 'importErr') {
       h = '<h2 class="h2">' + esc(s.title || 'Não foi possível importar') + '</h2><p class="small">' + esc(s.msg) + (s.title ? '' : ' Seus dados atuais não foram alterados.') + '</p><button class="btn ghost" data-a="closeSheet">Fechar</button>';
     } else if (s.t === 'bkptext') {
