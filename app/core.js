@@ -348,6 +348,8 @@
       var kg = numIn(w.kg, undefined, 20, 400); if (kg === undefined) return;
       var x = { d: w.d, kg: kg }, bf = numIn(w.bf, undefined, 0.1, 80), wa = numIn(w.waist, undefined, 20, 300);
       if (bf !== undefined) x.bf = bf; if (wa !== undefined) x.waist = wa;
+      var old = byDay[w.d];   // pesagem repetida: vale a última, sem perder gordura/cintura já lidas
+      if (old) ['bf', 'waist'].forEach(function (k) { if (x[k] === undefined && old[k] !== undefined) x[k] = old[k]; });
       byDay[w.d] = x;
     });
     o.weights = Object.keys(byDay).sort().map(function (k) { return byDay[k]; });
@@ -725,7 +727,7 @@
     if (!isObj(a)) return o;
     Object.keys(a).forEach(function (id) {
       var v = a[id];
-      if (n >= LIMITS.archive || !id || id.length > 64 || !isObj(v) || typeof v.n !== 'string' || !v.n.trim() || EX_KINDS.indexOf(v.kind) < 0) return;
+      if (n >= LIMITS.archive || !id || id === '__proto__' || id.length > 64 || !isObj(v) || typeof v.n !== 'string' || !v.n.trim() || EX_KINDS.indexOf(v.kind) < 0) return;
       o[id] = { n: v.n.trim().slice(0, 60), kind: v.kind }; n++;
     });
     return o;
@@ -905,8 +907,9 @@
     }
     if (dKg !== null) {
       var okKg = dKg === 0 ? true : (lose ? dKg < 0 : dKg > 0);
-      hl.push({ k: 'peso', arrow: dKg < 0 ? '▼' : dKg > 0 ? '▲' : '•', big: (dKg < 0 ? '−' : dKg > 0 ? '+' : '') + String(Math.abs(dKg)).replace('.', ',') + ' kg', title: 'Peso', ctx: 'em ' + Math.max(1, Math.round(diffDays(kg28[kg28.length - 1].d, kg28[0].d) / 7)) + ' sem. • atual ' + String(kg28[kg28.length - 1].v).replace('.', ',') + ' kg', good: okKg || Math.abs(dKg) <= 0.3 });
-      verdict.unshift('peso ' + (dKg < 0 ? '−' : dKg > 0 ? '+' : '') + String(Math.abs(dKg)).replace('.', ',') + ' kg em 4 semanas');
+      var kgWeeks = Math.max(1, Math.round(diffDays(kg28[kg28.length - 1].d, kg28[0].d) / 7));
+      hl.push({ k: 'peso', arrow: dKg < 0 ? '▼' : dKg > 0 ? '▲' : '•', big: (dKg < 0 ? '−' : dKg > 0 ? '+' : '') + String(Math.abs(dKg)).replace('.', ',') + ' kg', title: 'Peso', ctx: 'em ' + kgWeeks + ' sem. • atual ' + String(kg28[kg28.length - 1].v).replace('.', ',') + ' kg', good: okKg || Math.abs(dKg) <= 0.3 });
+      verdict.unshift('peso ' + (dKg < 0 ? '−' : dKg > 0 ? '+' : '') + String(Math.abs(dKg)).replace('.', ',') + ' kg em ' + kgWeeks + (kgWeeks === 1 ? ' semana' : ' semanas'));
       tones.push(okKg || Math.abs(dKg) <= 0.3);
     }
     if (pl >= 2 && anyData) {
