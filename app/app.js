@@ -284,9 +284,12 @@
     return html;
   }
 
+  /* Decidido ao entrar em Hoje: aparecer ou sumir no redesenho de um toque moveria o alvo sob o dedo. */
+  var bkpShow = null;
   function backupNotice(map) {
     var last = lsGet(KEY_BKP);
-    if (!F.backupDue(S, today(), last, lsGet(KEY_SNOOZE), map)) return '';
+    if (bkpShow === null) bkpShow = F.backupDue(S, today(), last, lsGet(KEY_SNOOZE), map);
+    if (!bkpShow || S.settings.demo) return '';
     return '<div class="notebox bkp">Seus registros só existem neste aparelho. ' + (last ? 'Último backup em ' + shortDate(last) + '/' + last.slice(0, 4) + '.' : 'Você ainda não exportou um backup.') +
       '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm grow" data-a="export">Exportar agora</button><button class="btn ghost sm grow" data-a="bkpSnooze">Lembrar em 7 dias</button></div></div>';
   }
@@ -864,6 +867,7 @@
     restoreFocus(sel);
   }
   function render() {
+    if (view !== 'hoje') bkpShow = null;
     var y = window.scrollY, fsel = captureFocus(), hadSheet = !!$('.sheet', layer);
     prevBars = {};
     $$('[data-bk]', root).forEach(function (el) { prevBars[view + '|' + date + '|' + el.dataset.bk] = el.style.width; });
@@ -1002,7 +1006,7 @@
     lastToday = t; pendingRoll = false;
     F.freeze(S, t); save();
     if (was) date = t;
-    navFx = false;
+    bkpShow = null; navFx = false;
     render();
   }
 
@@ -1013,7 +1017,7 @@
     if (sw2 && !sw2.classList.contains('on') && !sw2.dataset.touched && !layer.querySelector('[data-a="actSave"]').dataset.id) { sw2.classList.add('on'); sw2.setAttribute('aria-checked', 'true'); }
   });
   var A = {
-    nav: function (el) { if (view !== el.dataset.v) navFx = true; view = el.dataset.v; sheet = null; window.scrollTo(0, 0); render(); },
+    nav: function (el) { if (view !== el.dataset.v) navFx = true; view = el.dataset.v; bkpShow = null; sheet = null; window.scrollTo(0, 0); render(); },
     day: function (el) { var d = F.addDays(date, +el.dataset.d); if (d > today()) return; date = d; navFx = true; render(); },
     goHabits: function () {   // rola até o cartão, deixando o título abaixo do cabeçalho fixo
       var c = $('#habitos'); if (!c) return;
@@ -1198,10 +1202,10 @@
     export: function () {
       flushSave();
       var text = JSON.stringify(S, null, 1);
-      if (download('forja-backup-' + today() + '.json', text, 'application/json')) { if (!S.settings.demo) lsSet(KEY_BKP, today()); announce('Backup exportado.'); render(); }
+      if (download('forja-backup-' + today() + '.json', text, 'application/json')) { if (!S.settings.demo) lsSet(KEY_BKP, today()); bkpShow = null; announce('Backup exportado.'); render(); }
       else { sheet = { t: 'bkptext', title: 'Backup como texto', text: text }; render(); }
     },
-    bkpSnooze: function () { lsSet(KEY_SNOOZE, today()); announce('Aviso de backup adiado por 7 dias.'); render(); },
+    bkpSnooze: function () { lsSet(KEY_SNOOZE, today()); bkpShow = null; announce('Aviso de backup adiado por 7 dias.'); render(); },
     exportIcs: function () {
       var txt = icsText();
       if (!txt) { popText('Ligue um lembrete'); return; }
@@ -1269,7 +1273,7 @@
     render();
   }
   function replaceState(ns) {
-    S = ns; dirty = true; corrupt = false; sheet = null; date = today(); lastToday = date; view = 'hoje'; openOv = {};
+    S = ns; dirty = true; corrupt = false; bkpShow = null; sheet = null; date = today(); lastToday = date; view = 'hoje'; openOv = {};
     var ok = flushSave(); seenTotal = null; seenLevel = null; render();
     return ok;
   }

@@ -358,6 +358,19 @@ with sync_playwright() as p:
         pg.screenshot(path=os.path.join(tempfile.gettempdir(), 'forja-r1-%d.png' % vp[0]))
         ctx.close()
 
+    # ---- R2: o aviso de backup não desloca o alvo tocado ----
+    ctx, pg = mk(vp=(320, 640)); seed(pg, 6); wa = '.hdone[data-k=water]'
+    pg.eval_on_selector(wa, "e=>e.scrollIntoView({block:'center'})"); wait(pg, 200)
+    y0 = pg.eval_on_selector(wa, 'e=>e.getBoundingClientRect().top'); pg.click(wa); wait(pg, 900); closeLevel(pg)
+    y1 = pg.eval_on_selector(wa, 'e=>e.getBoundingClientRect().top')
+    chk(abs(y1 - y0) < 1 and pg.locator('.notebox.bkp').count() == 0, 'R2 7º dia: botão não se move (%.0f)' % (y1 - y0))
+    tab(pg, 2); tab(pg, 0); wait(pg, 900); chk(pg.locator('.notebox.bkp').count() == 1, 'R2 aviso aparece na próxima entrada em Hoje')
+    pg.eval_on_selector(wa, "e=>e.scrollIntoView({block:'center'})"); wait(pg, 200)
+    y0 = pg.eval_on_selector(wa, 'e=>e.getBoundingClientRect().top'); pg.click(wa); wait(pg, 900)
+    chk(abs(pg.eval_on_selector(wa, 'e=>e.getBoundingClientRect().top') - y0) < 1 and pg.locator('.notebox.bkp').count() == 1, 'R2 desfazer o 7º dia também não move o alvo')
+    tab(pg, 2); tab(pg, 0); chk(pg.locator('.notebox.bkp').count() == 0, 'R2 na entrada seguinte a condição é reavaliada')
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
