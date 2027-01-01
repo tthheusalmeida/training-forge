@@ -400,7 +400,12 @@
       line += '<line x1="' + X(a.d).toFixed(1) + '" y1="' + Y(a.v).toFixed(1) + '" x2="' + X(p.d).toFixed(1) + '" y2="' + Y(p.v).toFixed(1) + '" stroke="' + sr.col + '" stroke-width="3" stroke-linecap="round"' + (p.gap ? ' stroke-dasharray="3 6" data-gap' : '') + '/>';
     });
     if (o.proj) line += '<line data-proj x1="' + X(o.proj.d0).toFixed(1) + '" y1="' + Y(o.proj.v0).toFixed(1) + '" x2="' + X(o.proj.d1).toFixed(1) + '" y2="' + Y(o.proj.v1).toFixed(1) + '" stroke="' + sr.col + '" stroke-width="2.5" stroke-dasharray="3 5"/>';
-    o.pts.forEach(function (p) { line += marker(sr.shape, X(p.d), Y(p.v), sr.col, 'data-pt data-series="' + o.key + '" data-d="' + p.d + '"', o.pts.length > 40 ? 2 : o.pts.length > 12 ? 3.5 : 5); });
+    o.pts.forEach(function (p, k) {
+      var r = o.pts.length > 40 ? 2 : o.pts.length > 12 ? 3.5 : 5;
+      /* peso com muitos pontos: só o primeiro e o último em destaque, para a linha aparecer */
+      if (o.thin && o.pts.length > 12) r = k === 0 || k === o.pts.length - 1 ? 5 : 2.5;
+      line += marker(sr.shape, X(p.d), Y(p.v), sr.col, 'data-pt data-series="' + o.key + '" data-d="' + p.d + '"', r);
+    });
     var lp = o.pts[o.pts.length - 1];
     if (lp) line += '<text x="' + Math.min(W - R - 2, Math.max(L + 2, X(lp.d))).toFixed(1) + '" y="' + (Y(lp.v) - 10).toFixed(1) + '" text-anchor="' + (X(lp.d) > W - 40 ? 'end' : 'middle') + '" font-size="14" font-weight="700">' + num(lp.v, o.dec == null ? 1 : o.dec) + '</text>';
     return svgHead('chart line', W + ' ' + H, o.title, o.desc) + g + line + '</svg>';
@@ -514,7 +519,7 @@
     var dl = pts.length >= 2 ? Math.round((last.v - first.v) * 10) / 10 : null;
     var title = 'Curva de ' + sr.name.toLowerCase() + ' de ' + fmtD(H.range.from) + ' a ' + fmtD(H.range.to);
     var desc = pts.length ? pts.length + (pts.length === 1 ? ' medição' : ' medições') + ', de ' + num(first.v) + ' a ' + num(last.v) + ' ' + sr.unit + (goal != null ? ', meta ' + num(goal) + ' ' + sr.unit : '') : 'Sem medições no período';
-    var chart = pts.length ? lineChart({ key: k, pts: pts, x0: x0, x1: x1, goal: goal, proj: proj, title: title, desc: desc, dec: 1 }) : '';
+    var chart = pts.length ? lineChart({ key: k, thin: k === 'kg', pts: pts, x0: x0, x1: x1, goal: goal, proj: proj, title: title, desc: desc, dec: 1 }) : '';
     var sum = !pts.length ? 'Nenhuma medição neste período. Escolha um período maior.' : dl === null ? 'Uma medição no período: ' + num(last.v) + ' ' + sr.unit + ' em ' + fmtD(last.d) + '. Registre em outro dia para ver a curva.' :
       trend(0, dl, sr.unit) + ' no período (' + fmtD(first.d) + ' a ' + fmtD(last.d) + ')' + (k === 'kg' && b.slope !== null ? '; tendência ' + trend(0, b.slope, 'kg/sem', 2) : '') + (goal != null && last.v > goal ? '; faltam ' + num(last.v - goal) + ' ' + sr.unit : '');
     if (pts.length) h += chartBox(chart, sum, ['Data', sr.name + ' (' + sr.unit + ')'], pts.map(function (p) { return [fmtD(p.d), num(p.v)]; }));

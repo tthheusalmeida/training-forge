@@ -246,6 +246,14 @@ with sync_playwright() as p:
         sheet(pg, 'wipe'); pg.mouse.click(10, 5); wait(pg); chk(pg.locator('.sheet').count() == 0, 'D2 fundo fecha')
         ctx.close()
 
+    # ---- D4: gráfico de peso denso ----
+    ctx, pg = mk(); demo(pg); tab(pg, 1); pg.click('[data-a=ptab2][data-k=corpo]'); wait(pg); pg.click('[data-a=pper][data-k=tudo]'); wait(pg, 900)
+    rs = pg.eval_on_selector_all('circle[data-series=kg]', 'l=>l.map(e=>+e.getAttribute("r"))')
+    n = ev(pg, "return F.history(S,{today:'%s',per:'tudo'}).body.kg.pts.length" % TODAY)
+    chk(n > 12 and len(rs) == n and rs[0] == 5 and rs[-1] == 5 and set(rs[1:-1]) == {2.5}, 'D4 %d pontos: extremos 5, meio 2,5' % len(rs))
+    pg.screenshot(path=os.path.join(tempfile.gettempdir(), 'forja-d4.png'), full_page=True)
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
