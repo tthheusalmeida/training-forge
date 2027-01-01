@@ -107,7 +107,8 @@ with sync_playwright() as p:
     chk(3, '+0 XP no dia' in pg.inner_text('.date-bar'), 'desmarcar devolve 200')
     # C4 grep
     bad = ['Treino de luta', '(terça/quinta)', 'FORÇA E LUTA', 'Luta: à noite', '3 FORÇA + 2 CORRIDA + LUTA']
-    src = ''.join(open(os.path.join(APP, f)).read() for f in ('app.js', 'core.js', 'index.html'))
+    app_files = [os.path.join(folder, name) for folder, _, names in os.walk(APP) for name in names if name.endswith(('.js', '.html'))]
+    src = ''.join(open(path, encoding='utf-8').read() for path in app_files)
     chk(4, not [x for x in bad if x in src], 'nenhum texto fixo de luta no código')
     edit_act(pg, 'fight'); pg.fill('#activity-name', 'Jiu-jitsu'); pg.click('[data-action=chooseActivityIcon][data-icon=swords]'); pg.click('[data-action=saveActivity]'); pg.wait_for_timeout(300)
     tab(pg, 0); t0 = txt(pg)

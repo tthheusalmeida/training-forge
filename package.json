@@ -8,7 +8,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint app tests",
-    "test": "node tests/core.test.js && node tests/golden.test.js && node tests/naming.test.js"
+    "test": "node tests/core.test.js && node tests/golden.test.js && node tests/naming.test.js && node tests/files.test.js"
   },
   "devDependencies": {
     "eslint": "10.17.0",
