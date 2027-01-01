@@ -1255,28 +1255,57 @@
     }
     return { level: level, cur: remaining, need: levelCost(level), pct: remaining / levelCost(level) };
   }
-  var RANKS = [
-    [1, 'NOVATO'],
-    [5, 'APRENDIZ'],
-    [10, 'GUERREIRO'],
-    [20, 'VETERANO'],
-    [30, 'MESTRE'],
-    [40, 'LENDA'],
+  /* Patentes: 17, uma a cada 4 níveis. Três famílias com classes da 5ª à 1ª, depois duas patentes únicas.
+     Dentro da patente, as 3 estrelas acendem uma por nível; no nível 69 o Rei Mago completa as 3. */
+  var RANK_COUNT = 17,
+    LEVELS_PER_RANK = 4,
+    STARS_PER_RANK = 3,
+    CLASSES_PER_FAMILY = 5,
+    FULL_STARS_LEVEL = 69;
+  var CLASS_FAMILIES = [
+    { family: 'junior', label: 'Júnior' },
+    { family: 'intermediate', label: 'Intermediário' },
+    { family: 'senior', label: 'Sênior' },
   ];
+  var UNIQUE_RANKS = [
+    { family: 'knight', label: 'Grande Cavaleiro Mágico' },
+    { family: 'wizardKing', label: 'Rei Mago' },
+  ];
+  function rankStartLevel(index) {
+    return index * LEVELS_PER_RANK + 1;
+  }
+  function rankByIndex(index) {
+    var classRanks = CLASS_FAMILIES.length * CLASSES_PER_FAMILY;
+    if (index >= classRanks) {
+      var unique = UNIQUE_RANKS[index - classRanks];
+      return { index: index, family: unique.family, classNumber: null, name: unique.label };
+    }
+    var group = CLASS_FAMILIES[Math.floor(index / CLASSES_PER_FAMILY)],
+      classNumber = CLASSES_PER_FAMILY - (index % CLASSES_PER_FAMILY);
+    return {
+      index: index,
+      family: group.family,
+      classNumber: classNumber,
+      name: group.label + ' ' + classNumber + 'ª classe',
+    };
+  }
+  function rankInfo(level) {
+    var info = rankByIndex(Math.min(RANK_COUNT - 1, Math.floor((level - 1) / LEVELS_PER_RANK)));
+    info.filledStars = level >= FULL_STARS_LEVEL ? STARS_PER_RANK : (level - 1) % LEVELS_PER_RANK;
+    return info;
+  }
   function rankOf(level) {
-    for (var index = RANKS.length - 1; index > 0; index--) if (level >= RANKS[index][0]) break;
-    return RANKS[index][1];
+    return rankInfo(level).name;
   }
   /* Próxima patente e o XP que falta para ela; null na última. */
   function nextRank(total) {
     var info = levelInfo(total),
-      next = RANKS.filter(function (rank) {
-        return rank[0] > info.level;
-      })[0];
-    if (!next) return null;
-    var xp = -info.cur;
-    for (var level = info.level; level < next[0]; level++) xp += levelCost(level);
-    return { level: next[0], name: next[1], xp: xp };
+      index = rankInfo(info.level).index;
+    if (index === RANK_COUNT - 1) return null;
+    var startLevel = rankStartLevel(index + 1),
+      xp = -info.cur;
+    for (var level = info.level; level < startLevel; level++) xp += levelCost(level);
+    return { level: startLevel, name: rankByIndex(index + 1).name, xp: xp };
   }
 
   /* Sequência: dias com atividade; descanso agendado e o dia de hoje ainda vazio não quebram. */
@@ -2226,6 +2255,11 @@
     xpByDate: xpByDate,
     totalXP: totalXP,
     levelInfo: levelInfo,
+    RANK_COUNT: RANK_COUNT,
+    STARS_PER_RANK: STARS_PER_RANK,
+    rankStartLevel: rankStartLevel,
+    rankByIndex: rankByIndex,
+    rankInfo: rankInfo,
     rankOf: rankOf,
     nextRank: nextRank,
     levelCost: levelCost,

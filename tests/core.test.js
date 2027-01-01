@@ -26,15 +26,15 @@ test('nível', () => {
   assert.strictEqual(levelProgress.level, 3);
   assert.strictEqual(levelProgress.cur, 100);
   assert.strictEqual(levelProgress.need, 950);
-  // LENDA (nível 40) só perto do fim dos 6 meses: custo acumulado ~136 mil XP (semana perfeita ~6,6 mil)
+  // nível 40 só perto do fim dos 6 meses: custo acumulado ~136 mil XP (semana perfeita ~6,6 mil)
   let cumulative = 0;
   for (let level = 1; level < 40; level++) cumulative += core.levelCost(level);
   assert.strictEqual(cumulative, 136500);
-  assert.ok(cumulative / 6590 > 20, 'LENDA antes da semana 20 de uma semana perfeita');
+  assert.ok(cumulative / 6590 > 20, 'nível 40 antes da semana 20 de uma semana perfeita');
   assert.ok(core.levelCost(1) <= 700, 'níveis iniciais continuam rápidos');
-  assert.strictEqual(core.rankOf(1), 'NOVATO');
-  assert.strictEqual(core.rankOf(10), 'GUERREIRO');
-  assert.strictEqual(core.rankOf(45), 'LENDA');
+  assert.strictEqual(core.rankOf(1), 'Júnior 5ª classe');
+  assert.strictEqual(core.rankOf(40), 'Intermediário 1ª classe');
+  assert.strictEqual(core.rankOf(69), 'Rei Mago');
 });
 
 test('XP de um dia de treino completo', () => {
@@ -1111,26 +1111,54 @@ test('resumo do backup: dias com XP, pesagens e último registro', () => {
   assert.ok(!core.backupLooksOlder(summaryOf(1, '2026-12-05'), summaryOf(0, null)));
 });
 
-test('próxima patente e XP que falta', () => {
-  assert.deepStrictEqual([1, 4, 5, 9, 10, 20, 30, 39, 40, 99].map(core.rankOf), [
-    'NOVATO',
-    'NOVATO',
-    'APRENDIZ',
-    'APRENDIZ',
-    'GUERREIRO',
-    'VETERANO',
-    'MESTRE',
-    'MESTRE',
-    'LENDA',
-    'LENDA',
+const totalAtLevel = (level) => {
+  let total = 0;
+  for (let previous = 1; previous < level; previous++) total += core.levelCost(previous);
+  return total;
+};
+const rankSummary = (level) => {
+  const info = core.rankInfo(level);
+  return [info.name, info.filledStars];
+};
+
+test('P1: estrelas acendem a cada nível dentro da patente', () => {
+  assert.deepStrictEqual([1, 2, 4, 5].map(rankSummary), [
+    ['Júnior 5ª classe', 0],
+    ['Júnior 5ª classe', 1],
+    ['Júnior 5ª classe', 3],
+    ['Júnior 4ª classe', 0],
   ]);
-  assert.deepStrictEqual(core.nextRank(0), { level: 5, name: 'APRENDIZ', xp: 650 + 800 + 950 + 1100 });
+});
+
+test('P2: a família muda nos níveis 21, 41, 61 e 65', () => {
+  assert.deepStrictEqual([20, 21, 40, 41, 60, 61, 64, 65].map(core.rankOf), [
+    'Júnior 1ª classe',
+    'Intermediário 5ª classe',
+    'Intermediário 1ª classe',
+    'Sênior 5ª classe',
+    'Sênior 1ª classe',
+    'Grande Cavaleiro Mágico',
+    'Grande Cavaleiro Mágico',
+    'Rei Mago',
+  ]);
+});
+
+test('P3: Rei Mago completa as 3 estrelas e não tem próxima', () => {
+  assert.deepStrictEqual([68, 69, 200].map(rankSummary), [
+    ['Rei Mago', 3],
+    ['Rei Mago', 3],
+    ['Rei Mago', 3],
+  ]);
+  for (const level of [65, 68, 69, 200]) assert.strictEqual(core.nextRank(totalAtLevel(level)), null);
+  assert.strictEqual(core.RANK_COUNT, 17);
+  assert.strictEqual(new Set(Array.from({ length: 17 }, (empty, index) => core.rankByIndex(index).name)).size, 17);
+});
+
+test('próxima patente e XP que falta', () => {
+  assert.deepStrictEqual(core.nextRank(0), { level: 5, name: 'Júnior 4ª classe', xp: 650 + 800 + 950 + 1100 });
   assert.strictEqual(core.nextRank(700).xp, 650 + 800 + 950 + 1100 - 700);
   assert.strictEqual(core.levelInfo(core.nextRank(700).xp + 700).level, 5);
-  let cumulative = 0;
-  for (let level = 1; level < 40; level++) cumulative += core.levelCost(level);
-  assert.strictEqual(core.nextRank(cumulative), null);
-  assert.strictEqual(core.nextRank(cumulative - 1).name, 'LENDA');
+  assert.strictEqual(core.nextRank(totalAtLevel(65) - 1).name, 'Rei Mago');
 });
 
 console.log('\n' + testCount + ' testes passaram');

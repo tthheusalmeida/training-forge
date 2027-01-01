@@ -19,6 +19,9 @@
   var STORAGE_KEY = window.ForjaStorage.STORAGE_KEY;
   var writeStorage = window.ForjaStorage.writeStorage;
   var renderIcon = window.ForjaComponents.renderIcon;
+  var rankBadge = window.ForjaComponents.rankBadge;
+  var rankLabel = window.ForjaComponents.rankLabel;
+  var escapeHtml = window.ForjaComponents.escapeHtml;
   var renderTabBar = window.ForjaComponents.renderTabBar;
   var HABIT_NAMES = window.ForjaScreens.HABIT_NAMES;
   var itemOf = window.ForjaScreens.itemOf;
@@ -304,6 +307,20 @@
     updateMini();
     onScroll();
   }
+  /* Só redesenha o selo quando a patente muda, para a animação da estrela não se repetir. */
+  var headerRank = null;
+  function updateHeaderBadge(rank) {
+    if (headerRank && headerRank.index === rank.index && headerRank.filledStars === rank.filledStars) return;
+    var isNewStar = !!headerRank && headerRank.index === rank.index && rank.filledStars > headerRank.filledStars;
+    headerRank = rank;
+    queryElement('.compact-header-rank', context.mini).innerHTML = rankBadge({
+      rankIndex: rank.index,
+      filledStars: rank.filledStars,
+      size: 'small',
+      decorative: true,
+      newStar: isNewStar ? rank.filledStars : null,
+    });
+  }
   function updateMini() {
     if (!context.mini) return;
     var xpMap = Forja.xpByDate(context.appState),
@@ -313,8 +330,9 @@
     });
     var info = Forja.levelInfo(total),
       streakDays = Forja.streak(context.appState, today(), xpMap);
-    queryElement('.compact-header-level', context.mini).textContent =
-      'NV ' + info.level + ' • ' + Forja.rankOf(info.level);
+    var rank = Forja.rankInfo(info.level);
+    queryElement('.compact-header-level', context.mini).textContent = 'NV ' + info.level;
+    updateHeaderBadge(rank);
     queryElement('.compact-header-xp', context.mini).textContent =
       formatNumber(info.cur, 0) + ' / ' + formatNumber(info.need, 0);
     queryElement('.compact-header-bar i', context.mini).style.width =
@@ -325,7 +343,7 @@
       'Nível ' +
         info.level +
         ', ' +
-        Forja.rankOf(info.level) +
+        rankLabel(rank.index, rank.filledStars) +
         ', ' +
         formatNumber(info.cur, 0) +
         ' de ' +
@@ -380,18 +398,38 @@
       element.remove();
     }, 1000);
   }
-  function showLevelUp(level) {
-    var overlay = document.createElement('div');
+  function showLevelUp(level, levelBefore) {
+    var rank = Forja.rankInfo(level),
+      isNewRank = rank.index > Forja.rankInfo(levelBefore).index,
+      userName = context.appState.settings.name,
+      overlay = document.createElement('div');
     overlay.className = 'level-up';
     overlay.innerHTML =
       '<div class="level-up-box" role="alertdialog" aria-label="Novo nível"><div class="caption" style="color:var(--ink)">SUBIU DE NÍVEL</div><div class="level-up-title">NÍVEL ' +
       level +
-      '</div><div class="heading-3" style="margin:8px 0 16px">' +
-      Forja.rankOf(level) +
-      '</div><button class="button" data-action="closeLevelUp">Continuar</button></div>';
+      '</div>' +
+      rankBadge({
+        rankIndex: rank.index,
+        filledStars: rank.filledStars,
+        size: 'large',
+        newStar: rank.filledStars || null,
+      }) +
+      (isNewRank ? '<div class="level-up-new-rank">Nova patente</div>' : '') +
+      '<div class="heading-3 level-up-rank">' +
+      escapeHtml(rank.name) +
+      '</div>' +
+      (userName ? '<p class="level-up-user">' + escapeHtml(userName) + '</p>' : '') +
+      '<button class="button" data-action="closeLevelUp">Continuar</button></div>';
     document.body.appendChild(overlay);
     confetti(30);
-    announce('Subiu de nível. Nível ' + level + ', ' + Forja.rankOf(level) + '.');
+    announce(
+      'Subiu de nível. Nível ' +
+        level +
+        ', ' +
+        (isNewRank ? 'nova patente: ' : '') +
+        rankLabel(rank.index, rank.filledStars) +
+        '.',
+    );
     levelUpOpenerSelector = captureFocus();
     lockBg(true);
     var button = queryElement('button', overlay);
@@ -439,7 +477,7 @@
       if (totalAfter > totalBefore) popText('+' + formatNumber(totalAfter - totalBefore, 0) + ' XP');
       if (levelAfter > levelBefore)
         setTimeout(function () {
-          showLevelUp(levelAfter);
+          showLevelUp(levelAfter, levelBefore);
         }, 350);
     }
   }
@@ -1779,7 +1817,7 @@
     context.mini = queryElement('#compact-header');
     if (context.mini) {
       context.mini.innerHTML =
-        '<button type="button" class="compact-header-content" data-action="openSheet" data-sheet="howItWorks" data-key="header"><span class="compact-header-level"></span><span class="bar small-size compact-header-bar"><i></i></span><span class="compact-header-xp"></span><span class="compact-header-streak">' +
+        '<button type="button" class="compact-header-content" data-action="openSheet" data-sheet="howItWorks" data-key="header"><span class="compact-header-level"></span><span class="compact-header-rank"></span><span class="bar small-size compact-header-bar"><i></i></span><span class="compact-header-xp"></span><span class="compact-header-streak">' +
         renderIcon('flame', 16, '#d03a20', 1.8, '#d03a20') +
         '<b></b></span></button>';
       window.addEventListener('scroll', onScroll, { passive: true });

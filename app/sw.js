@@ -12,6 +12,7 @@ var CORE = [
   'components/field.js',
   'components/stepper.js',
   'components/sheet.js',
+  'components/rank-badge.js',
   'components/card.js',
   'components/segmented-tabs.js',
   'components/switch-row.js',

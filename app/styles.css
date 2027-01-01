@@ -1846,3 +1846,144 @@ button.compact-header-content {
 button.compact-header-content:focus-visible {
   outline-offset: -4px;
 }
+
+/* ---------- selo de patente ---------- */
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.rank-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  overflow: visible;
+}
+.rank-shape {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.rank-shape.is-junior {
+  fill: var(--teal);
+}
+.rank-shape.is-intermediate {
+  fill: var(--violet);
+}
+.rank-shape.is-senior {
+  fill: var(--red);
+}
+.rank-shape.is-knight {
+  fill: var(--ink);
+}
+.rank-shape.is-wizard-king {
+  fill: var(--gold);
+}
+.rank-gem {
+  fill: var(--yellow);
+}
+.rank-number {
+  fill: #fff;
+  font-family: var(--title-font);
+  font-size: 12px;
+}
+.rank-stars {
+  display: inline-flex;
+  gap: 1px;
+}
+.rank-star {
+  width: 9px;
+  height: 9px;
+  overflow: visible;
+}
+.rank-star path {
+  fill: none;
+  stroke: #7d6a58;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  transform: scale(0.75);
+  transform-origin: 12px 12px;
+}
+.rank-star.is-lit path {
+  fill: var(--gold);
+  stroke: var(--ink);
+  transform: none;
+}
+.rank-star.is-new {
+  animation: star-light 0.7s ease-out;
+}
+@keyframes star-light {
+  0% {
+    transform: scale(0.2) rotate(-90deg);
+  }
+  60% {
+    transform: scale(1.6);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.rank-badge.is-medium .rank-icon {
+  width: 32px;
+  height: 32px;
+}
+.rank-badge.is-medium .rank-star {
+  width: 12px;
+  height: 12px;
+}
+.rank-badge.is-large .rank-icon {
+  width: 72px;
+  height: 72px;
+}
+.rank-badge.is-large .rank-star {
+  width: 22px;
+  height: 22px;
+}
+.rank-name {
+  font-family: var(--heading-font);
+  font-weight: 800;
+}
+.compact-header-rank {
+  display: inline-flex;
+  flex: none;
+}
+.compact-header-bar {
+  min-width: 32px;
+}
+.level-up .rank-badge {
+  margin-top: var(--space-3);
+  gap: var(--space-2);
+}
+.level-up-new-rank {
+  display: table;
+  margin: var(--space-2) auto 0;
+  padding: 2px var(--space-3);
+  border: 2px solid var(--ink);
+  background: var(--card);
+  font-family: var(--heading-font);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.level-up-rank {
+  margin: var(--space-2) 0 var(--space-4);
+}
+.level-up-user {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rank-star.is-new {
+    animation: none;
+  }
+}
+@media (max-width: 340px) {
+  .compact-header-content {
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+  }
+  .compact-header-xp {
+    display: none;
+  }
+}
