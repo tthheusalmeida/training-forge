@@ -2,7 +2,7 @@
 
 ## Lógica (Node, sem dependências)
 ```
-node tests/core.test.js        # 45 testes: XP, nível, sequência, progressão, corrida, migração v1→v2, .ics, validação, history
+node tests/core.test.js        # 47 testes: XP, nível, sequência, progressão, corrida, migração v1→v2, .ics, validação, history
 ```
 
 ## Ponta a ponta (Python + Playwright + Chrome)
