@@ -614,4 +614,20 @@ t('migrate: marca de exemplo é preservada e idempotente', () => {
   assert.strictEqual(F.migrate({ settings: { demo: 'sim' } }, '2026-12-31').settings.demo, undefined);
 });
 
+t('aviso de backup', () => {
+  const s = F.defaultState('2026-12-01'), T = '2026-12-31';
+  for (let i = 1; i <= 6; i++) s.logs['2026-12-0' + i] = { h: { ice: true } };
+  assert.strictEqual(F.backupDue(s, T, null, null), false, '6 dias');
+  s.logs['2026-12-07'] = {}; // log sem registro não conta
+  assert.strictEqual(F.backupDue(s, T, null, null), false);
+  s.logs['2026-12-07'] = { h: { ice: true } };
+  assert.strictEqual(F.backupDue(s, T, null, null), true, '7 dias sem backup');
+  assert.strictEqual(F.backupDue(s, T, '2026-12-17', null), false, 'backup há 14 dias');
+  assert.strictEqual(F.backupDue(s, T, '2026-12-16', null), true, 'backup há 15 dias');
+  assert.strictEqual(F.backupDue(s, T, null, '2026-12-25'), false, 'adiado há 6 dias');
+  assert.strictEqual(F.backupDue(s, T, null, '2026-12-24'), true, 'adiamento vencido');
+  s.settings.demo = true;
+  assert.strictEqual(F.backupDue(s, T, null, null), false, 'nunca no exemplo');
+});
+
 console.log('\n' + n + ' testes passaram');

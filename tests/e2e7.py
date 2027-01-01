@@ -83,6 +83,25 @@ with sync_playwright() as p:
     record(pg); orig = real(pg); demo(pg)
     chk(real(pg) == orig and ev(pg, "return !S.settings.demo") and 'Não há espaço' in pg.inner_text('.sheet'), 'P1 sem espaço para .real: exemplo não carrega'); ctx.close()
 
+    # ---- P2: aviso de backup ----
+    def seed(pg, n):
+        ev(pg, "for(var i=1;i<=%d;i++)S.logs[F.addDays('%s',-i)]={h:{ice:true}};window.__forja.render();" % (n, TODAY)); tab(pg, 0)
+    def persist(pg): pg.click('.hdone[data-k=ice]'); wait(pg); pg.click('.hdone[data-k=ice]'); wait(pg)
+    ctx, pg = mk()
+    seed(pg, 6); chk(pg.locator('.notebox.bkp').count() == 0, 'P2 6 dias: sem aviso')
+    seed(pg, 7); persist(pg); chk(pg.locator('.notebox.bkp').count() == 1, 'P2 7 dias sem backup: aviso')
+    chk(pg.evaluate("(function(){var n=document.querySelector('.notebox.bkp'),c=[].slice.call(document.querySelectorAll('.screen>.card'));return c.length===2&&n.previousElementSibling===c[0]&&n.nextElementSibling===c[1]})()"), 'P2 entre o treino e os hábitos')
+    pg.click('[data-a=bkpSnooze]'); wait(pg); chk(pg.locator('.notebox.bkp').count() == 0, 'P2 adiar esconde')
+    pg.reload(); pg.wait_for_selector('.screen'); wait(pg); chk(pg.locator('.notebox.bkp').count() == 0, 'P2 adiamento sobrevive a recarregar')
+    pg.evaluate("localStorage.setItem('forja.v1.bkpSnooze','2026-12-26')"); pg.reload(); pg.wait_for_selector('.screen'); wait(pg)
+    chk(pg.locator('.notebox.bkp').count() == 0, 'P2 6 dias depois: ainda escondido')
+    pg.evaluate("localStorage.setItem('forja.v1.bkpSnooze','2026-12-25')"); pg.reload(); pg.wait_for_selector('.screen'); wait(pg)
+    chk(pg.locator('.notebox.bkp').count() == 1, 'P2 7 dias depois: volta')
+    with pg.expect_download(): pg.click('.notebox.bkp [data-a=export]')
+    wait(pg); chk(pg.locator('.notebox.bkp').count() == 0 and ls(pg, 'forja.v1.lastBackup') == TODAY, 'P2 exportar remove')
+    ctx.close()
+    ctx, pg = mk(); demo(pg); tab(pg, 0); chk(pg.locator('.notebox.bkp').count() == 0, 'P2 nunca no exemplo'); ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

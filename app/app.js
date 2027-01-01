@@ -22,7 +22,7 @@
   function dayLabel(d) { var p = F.parse(d); return DOW[p.getDay()] + ', ' + p.getDate() + ' de ' + MON[p.getMonth()]; }
   function shortDate(d) { var p = F.parse(d); return p.getDate() + '/' + (p.getMonth() + 1); }
 
-  var KEY_CORRUPT = KEY + '.corrupt', KEY_PREV = KEY + '.prev', KEY_PREV_AT = KEY + '.prevAt', KEY_BKP = KEY + '.lastBackup', KEY_REAL = KEY + '.real';   // .real: dados de antes do exemplo
+  var KEY_CORRUPT = KEY + '.corrupt', KEY_PREV = KEY + '.prev', KEY_PREV_AT = KEY + '.prevAt', KEY_BKP = KEY + '.lastBackup', KEY_REAL = KEY + '.real', KEY_SNOOZE = KEY + '.bkpSnooze';   // .real: dados de antes do exemplo
   var memoryOnly = false, corrupt = false, dirty = false, persisted = null, S;
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -278,12 +278,19 @@
     return html;
   }
 
+  function backupNotice(map) {
+    var last = lsGet(KEY_BKP);
+    if (!F.backupDue(S, today(), last, lsGet(KEY_SNOOZE), map)) return '';
+    return '<div class="notebox bkp">Seus registros só existem neste aparelho. ' + (last ? 'Último backup em ' + shortDate(last) + '/' + last.slice(0, 4) + '.' : 'Você ainda não exportou um backup.') +
+      '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm grow" data-a="export">Exportar agora</button><button class="btn ghost sm grow" data-a="bkpSnooze">Lembrar em 7 dias</button></div></div>';
+  }
+
   function viewHoje() {
     var map = F.xpMap(S), isToday = date === today();
     var h = '<div class="screen">';
     h += '<div class="datebar"><button class="iconbtn" data-a="day" data-d="-1" aria-label="Dia anterior">' + ic('left', 22) + '</button><div class="d">' + (isToday ? 'Hoje • ' : '') + dayLabel(date) + '<div class="small" style="font-family:var(--body);text-transform:none;font-weight:400">+' + num(F.dayBreakdown(S, date).total, 0) + ' XP no dia' + (isToday ? '' : ' • <a href="#" data-a="goToday" style="color:var(--red-d);font-weight:700">voltar para hoje</a>') + '</div></div><button class="iconbtn" data-a="day" data-d="1" aria-label="Próximo dia"' + (date >= today() ? ' disabled' : '') + '>' + ic('right', 22) + '</button></div>';
     if (S.settings.demo) h += '<div class="notebox demo">Dados de exemplo. O que você marcar aqui não é guardado.<button class="btn ghost sm" style="margin-top:8px;width:100%" data-a="demoExit">Voltar aos meus dados</button></div>';
-    h += workoutCard() + habitsCard();
+    h += workoutCard() + backupNotice(map) + habitsCard();
     if (corrupt) h += '<div class="notebox" role="alert">Seus dados salvos não puderam ser lidos. Guardamos uma cópia do texto original neste aparelho (baixe em Ajustes, Seus dados). Você pode importar um backup ou começar do zero; nada é apagado até você registrar algo novo.</div>';
     if (memoryOnly) h += '<div class="notebox">Este navegador não permite guardar dados. O que você registrar vale só até fechar a página.</div>';
     return h + '</div>';
@@ -1154,6 +1161,7 @@
       if (download('forja-backup-' + today() + '.json', text, 'application/json')) { if (!S.settings.demo) lsSet(KEY_BKP, today()); announce('Backup exportado.'); render(); }
       else { sheet = { t: 'bkptext', title: 'Backup como texto', text: text }; render(); }
     },
+    bkpSnooze: function () { lsSet(KEY_SNOOZE, today()); announce('Aviso de backup adiado por 7 dias.'); render(); },
     exportIcs: function () {
       var txt = icsText();
       if (!txt) { popText('Ligue um lembrete'); return; }

@@ -557,6 +557,16 @@
     return s;
   }
 
+  /* Aviso de backup em Hoje: 7 dias com XP e último backup há mais de 14 dias (ou nenhum).
+     "Lembrar em 7 dias" guarda a data do adiamento. Nunca no exemplo. */
+  function backupDue(state, today, last, snoozed, map) {
+    if (state.settings.demo) return false;
+    if (snoozed) { var since = diffDays(today, snoozed); if (since >= 0 && since < 7) return false; }
+    if (last && diffDays(today, last) <= 14) return false;
+    map = map || xpMap(state);
+    return Object.keys(map).filter(function (d) { return map[d] > 0; }).length >= 7;
+  }
+
   /* Pesos: inclui o peso inicial no dia de início. */
   function weightSeries(state) {
     var arr = state.weights.filter(function (w) { return w.kg > 0; }).map(function (w) { return { d: w.d, kg: w.kg, bf: w.bf, waist: w.waist }; });
@@ -933,7 +943,7 @@
   }
 
   var api = {
-    history: history, periodRange: periodRange, defaultPeriod: defaultPeriod, archiveExercise: archiveExercise, normExArchive: normExArchive,
+    backupDue: backupDue, history: history, periodRange: periodRange, defaultPeriod: defaultPeriod, archiveExercise: archiveExercise, normExArchive: normExArchive,
     XP: XP, HABITS: HABITS, iso: iso, parse: parse, addDays: addDays, diffDays: diffDays, wday: wday, weekStart: weekStart, q: q,
     defaultPlan: defaultPlan, defaultState: defaultState, defaultReminders: defaultReminders, migrate: migrate, RUN: RUN,
     programWeek: programWeek, runText: runText, workoutFor: workoutFor, actIdsAt: actIdsAt, activityById: findAct, dayActivities: dayActivities, habitKeys: habitKeys, buildIcs: buildIcs, ACT_ICONS: ACT_ICONS, LIMITS: LIMITS, defaultActivity: defaultActivity, normActivities: normActivities, habitValues: habitValues, habitDone: habitDone,
