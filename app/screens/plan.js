@@ -47,7 +47,7 @@
         'SEMANA ' + week + ' DE ' + Math.round(totalWeeks),
       );
     html += cardOpening('Semana', 12) + '<div class="week">';
-    [1, 2, 3, 4, 5, 6, 0].forEach(function (weekday) {
+    window.ForjaComponents.WEEK_ORDER.forEach(function (weekday) {
       var workoutKey = settings.schedule[weekday],
         on = !!workoutKey,
         label = workoutKey === 'R' ? 'Co' : workoutKey || '–';

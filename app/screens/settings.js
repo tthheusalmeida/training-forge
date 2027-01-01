@@ -61,7 +61,7 @@
       if (item.id === 'run' && !runDays().length) return;
       var weekdayLabel =
         item.id === 'train'
-          ? [1, 2, 3, 4, 5, 6, 0].filter(function (weekday) {
+          ? window.ForjaComponents.WEEK_ORDER.filter(function (weekday) {
               return ['A', 'B', 'C'].indexOf(context.appState.settings.schedule[weekday]) >= 0;
             })
           : item.id === 'run'
@@ -114,10 +114,9 @@
         activity.days.length === 7
           ? 'Todo dia'
           : activity.days.length
-            ? [1, 2, 3, 4, 5, 6, 0]
-                .filter(function (weekday) {
-                  return activity.days.indexOf(weekday) >= 0;
-                })
+            ? window.ForjaComponents.WEEK_ORDER.filter(function (weekday) {
+                return activity.days.indexOf(weekday) >= 0;
+              })
                 .map(function (weekday) {
                   return WEEKDAY_SHORT_NAMES[weekday];
                 })

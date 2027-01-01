@@ -12,8 +12,8 @@ test('datas', () => {
   assert.strictEqual(core.addDays('2026-12-31', 1), '2027-01-01');
   assert.strictEqual(core.differenceInDays('2027-01-01', '2026-12-31'), 1);
   assert.strictEqual(core.weekdayOf('2026-12-31'), 4); // quinta
-  assert.strictEqual(core.weekStart('2026-12-31'), '2026-12-28'); // segunda
-  assert.strictEqual(core.weekStart('2026-12-27'), '2026-12-21'); // domingo -> segunda anterior
+  assert.strictEqual(core.weekStart('2026-12-31'), '2026-12-27'); // domingo
+  assert.strictEqual(core.weekStart('2026-12-27'), '2026-12-27'); // o próprio domingo
 });
 
 test('nível', () => {
@@ -742,15 +742,15 @@ function histState() {
 }
 const HISTORY_TODAY = '2026-12-31';
 
-test('periodRange: 4 semanas, 3 meses e tudo alinhados à segunda', () => {
+test('periodRange: 4 semanas, 3 meses e tudo alinhados ao domingo', () => {
   const state = histState();
   assert.deepStrictEqual(core.periodRange(state, HISTORY_TODAY, '4s'), {
     period: '4s',
-    from: '2026-12-07',
+    from: '2026-12-06',
     to: HISTORY_TODAY,
   });
-  assert.strictEqual(core.periodRange(state, HISTORY_TODAY, '3m').from, '2026-10-05');
-  assert.strictEqual(core.periodRange(state, HISTORY_TODAY, 'tudo').from, '2026-11-30');
+  assert.strictEqual(core.periodRange(state, HISTORY_TODAY, '3m').from, '2026-10-04');
+  assert.strictEqual(core.periodRange(state, HISTORY_TODAY, 'tudo').from, '2026-11-29');
   assert.strictEqual(core.defaultPeriod(state, HISTORY_TODAY), 'tudo');
 });
 
@@ -845,11 +845,11 @@ test('history.weeks: aderência pela agenda da época, parcial à parte, semana 
   assert.deepStrictEqual(
     weeks.map((week) => [week.start, week.planned, week.done, week.partial]),
     [
-      ['2026-11-30', 2, 0, 0],
-      ['2026-12-07', 3, 1, 1],
-      ['2026-12-14', 3, 0, 1],
-      ['2026-12-21', 3, 1, 0],
-      ['2026-12-28', 2, 1, 0],
+      ['2026-11-29', 2, 0, 0],
+      ['2026-12-06', 3, 1, 1],
+      ['2026-12-13', 3, 0, 1],
+      ['2026-12-20', 3, 1, 0],
+      ['2026-12-27', 2, 1, 0],
     ],
   );
   assert.deepStrictEqual(
@@ -883,9 +883,9 @@ test('history.weeks: aderência pela agenda da época, parcial à parte, semana 
   empty.logs['2026-12-28'] = { sets: {} };
   const emptyWeeks = core.history(empty, { today: HISTORY_TODAY, period: 'tudo' }).weeks;
   assert.strictEqual(emptyWeeks.filter((week) => !week.hasData).length, 4);
-  assert.ok(emptyWeeks.every((week) => week.start >= '2026-11-30'));
+  assert.ok(emptyWeeks.every((week) => week.start >= '2026-11-29'));
   const startWeeks = core.history(core.defaultState('2026-12-15'), { today: HISTORY_TODAY, period: 'tudo' }).weeks;
-  assert.strictEqual(startWeeks[0].start, '2026-12-14');
+  assert.strictEqual(startWeeks[0].start, '2026-12-13');
 });
 
 test('history.run: maior corrida e melhor ritmo só com minutos e km', () => {

@@ -1,5 +1,5 @@
 /* Forja: funciona sem internet depois da primeira visita. */
-var CACHE = 'forja-v13';
+var CACHE = 'forja-v14';
 var CORE = [
   './',
   'index.html',

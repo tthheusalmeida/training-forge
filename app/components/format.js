@@ -5,6 +5,8 @@
 
   var WEEKDAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   var WEEKDAY_SHORT_NAMES = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+  /* A semana aparece de domingo (0) a sábado (6). */
+  var WEEK_ORDER = [0, 1, 2, 3, 4, 5, 6];
   var MONTH_NAMES = [
     'janeiro',
     'fevereiro',
@@ -61,6 +63,7 @@
   var ForjaComponents = (window.ForjaComponents = window.ForjaComponents || {});
   ForjaComponents.WEEKDAY_NAMES = WEEKDAY_NAMES;
   ForjaComponents.WEEKDAY_SHORT_NAMES = WEEKDAY_SHORT_NAMES;
+  ForjaComponents.WEEK_ORDER = WEEK_ORDER;
   ForjaComponents.MONTH_NAMES = MONTH_NAMES;
   ForjaComponents.today = today;
   ForjaComponents.escapeHtml = escapeHtml;
