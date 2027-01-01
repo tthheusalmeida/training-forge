@@ -1246,7 +1246,8 @@
     demoGo: function () {
       /* já no exemplo: .real e prev continuam com os dados de antes */
       if (!S.settings.demo && !(lsSet(KEY_REAL, JSON.stringify(S)) && snapshotPrev())) { sheet = { t: 'importErr', title: 'Não foi possível carregar o exemplo', msg: 'Não há espaço para guardar uma cópia de segurança antes de carregar o exemplo.' }; render(); return; }
-      var ns = F.seedDemo(today()); ns.settings.notif.on = false; ns.settings.demo = true; replaceState(ns);
+      var ns = F.seedDemo(today()); ns.settings.notif.on = false; ns.settings.demo = true;
+      window.scrollTo(0, 0); replaceState(ns);   // o aviso do exemplo fica no topo de Hoje
     },
     demoExit: function () {
       var raw = lsGet(KEY_REAL), ns;

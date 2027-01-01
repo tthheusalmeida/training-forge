@@ -377,6 +377,14 @@ with sync_playwright() as p:
     pg.click('[data-a=restoreGo]'); wait(pg, 600); tab(pg, 3); sheet(pg, 'restore'); chk('Os dados de agora ficam guardados no lugar' in pg.inner_text('.sheet'), 'R3 fora do exemplo: texto de sempre')
     ctx.close()
 
+    # ---- R4: carregar exemplo vai ao topo ----
+    for vp in ((390, 844), (320, 640)):
+        ctx, pg = mk(vp=vp); tab(pg, 3); pg.eval_on_selector('[data-a=sheet][data-t=demo]', "e=>e.scrollIntoView({block:'center'})"); wait(pg, 200)
+        y = pg.evaluate('scrollY'); sheet(pg, 'demo'); pg.click('[data-a=demoGo]'); wait(pg, 900)
+        b_ = pg.locator('[data-a=demoExit]').bounding_box()
+        chk(y > 500 and pg.evaluate('scrollY') == 0 and 0 < b_['y'] < vp[1] - 80, 'R4 %d rola ao topo e o aviso fica visível (antes %d)' % (vp[0], y))
+        ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()
