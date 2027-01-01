@@ -271,6 +271,10 @@ with sync_playwright() as playwright:
     press(page, 'next')
     press(page, 'next')
     page.screenshot(path='shots/wizard-semana.png', full_page=True)
+    marker = "getComputedStyle(document.querySelector('.onboarding-times summary'), '::after').content"
+    closed = page.evaluate(marker)
+    page.click('.onboarding-times summary')
+    chk(closed == '"+"' and page.evaluate(marker) == '"\u2212"', 'D3 "Horários" mostra + fechado e − aberto')
     page.evaluate("window.dispatchEvent(new Event('pagehide'))")
     chk(page.evaluate(KEY) is None, 'W2 pagehide no passo 3 não grava')
     page.reload()
