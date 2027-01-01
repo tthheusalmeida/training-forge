@@ -165,6 +165,20 @@ with sync_playwright() as p:
         chk(val(pg, k) == float(v.replace(',', '.')) and pg.locator('.sheet').count() == 0, 'P4 digitar e salvar: ' + k)
     ctx.close()
 
+    # ---- P3: par do superset abre junto ----
+    MON = '2027-01-04T10:00:00-03:00'   # treino A
+    def opened(pg): return pg.eval_on_selector_all('.ex.open', 'l=>l.map(e=>e.dataset.id)')
+    def mark(pg, i, n):
+        for k in range(n): pg.click('[data-a=set][data-id=%s][data-i="%d"]' % (i, k)); wait(pg); closeLevel(pg)
+    ctx, pg = mk(clock=MON); tab(pg, 0)
+    chk(opened(pg) == ['a1'], 'P3 exercício sem par abre sozinho'); mark(pg, 'a1', 4)
+    chk(opened(pg) == ['a2', 'a3'], 'P3 concluído o 1, abrem 2A e 2B %s' % opened(pg))
+    pg.click('[data-a=toggleEx][data-id=a3]'); wait(pg); mark(pg, 'a2', 1); chk(opened(pg) == ['a2'], 'P3 2B fechado à mão não reabre')
+    for k in (1, 2, 3): pg.click('[data-a=set][data-id=a2][data-i="%d"]' % k); wait(pg); closeLevel(pg)
+    chk(opened(pg) == [], 'P3 nem ao concluir o 2A %s' % opened(pg))
+    pg.reload(); pg.wait_for_selector('.screen'); wait(pg); chk(opened(pg) == ['a3'], 'P3 inicial com 2A completo: só o 2B')
+    ctx.close()
+
     # @@FIM@@
     chk(not ERRS, 'sem erros no console ' + str(ERRS))
     b.close()

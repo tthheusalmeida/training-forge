@@ -228,7 +228,13 @@
       h += '<div class="row between small" style="margin:8px 0 12px"><span>' + dn + ' de ' + tot + ' séries</span><span>' + (bd.complete ? 'Treino completo: +' + F.XP.workout + ' XP' : 'Completar: +' + F.XP.workout + ' XP') + '</span></div><div class="bar sm" style="margin-bottom:12px"><i data-bk="wk" class="' + (dn ? '' : 'z') + '" style="width:' + (tot ? dn / tot * 100 : 0).toFixed(0) + '%"></i></div>';
       var firstOpen = null;
       w.ex.forEach(function (e) { if (firstOpen === null && F.exerciseToday(S, e, date).done < e.sets) firstOpen = e.id; });
-      w.ex.forEach(function (e) { if (openOv[date + e.id] === undefined && e.id === firstOpen) openOv[date + e.id] = true; h += exBlock(e, key); });
+      var first = w.ex.filter(function (e) { return e.id === firstOpen; })[0];
+      w.ex.forEach(function (e) {
+        /* o próximo exercício abre junto com o par do superset; o que foi fechado à mão fica fechado */
+        var pair = first && first.g && e.g === first.g && F.exerciseToday(S, e, date).done < e.sets;
+        if (openOv[date + e.id] === undefined && (e.id === firstOpen || pair)) openOv[date + e.id] = true;
+        h += exBlock(e, key);
+      });
       h += '<div class="small" style="margin-top:8px">Toque numa série para marcar. Toque numa série feita para ajustar repetições e carga.</div>' + swap + '</div>';
       return h + extra;
     }
@@ -1003,7 +1009,7 @@
         var l = logFor(date); l.sets = l.sets || {}; var arr = l.sets[id] || []; while (arr.length < e.sets) arr.push(null);
         arr[i] = { r: x.targets[i], l: e.kind === 'tempo' ? 0 : x.load }; l.sets[id] = arr;
         var xx = F.exerciseToday(S, e, date);
-        if (xx.done === e.sets) { var key = F.workoutFor(S, date), nxt = null; if (S.plan[key]) S.plan[key].ex.forEach(function (o) { if (nxt === null && F.exerciseToday(S, o, date).done < o.sets) nxt = o.id; }); openOv[date + id] = false; if (nxt) openOv[date + nxt] = true; }
+        if (xx.done === e.sets) { var key = F.workoutFor(S, date), nxt = null; if (S.plan[key]) S.plan[key].ex.forEach(function (o) { if (nxt === null && F.exerciseToday(S, o, date).done < o.sets) nxt = o.id; }); openOv[date + id] = false; var ne = nxt && F.currentExercise(S, nxt); if (ne && !(e.g && ne.g === e.g && openOv[date + nxt] === false)) openOv[date + nxt] = true; }
       });
     },
     setSave: function () {
