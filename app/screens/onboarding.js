@@ -8,6 +8,9 @@
   var formatDecimal = window.ForjaComponents.formatDecimal;
   var field = window.ForjaComponents.field;
   var switchRow = window.ForjaComponents.switchRow;
+  var switchButton = window.ForjaComponents.switchButton;
+  var segmentedTabs = window.ForjaComponents.segmentedTabs;
+  var GENDER_OPTIONS = window.ForjaComponents.GENDER_OPTIONS;
   var rankBadge = window.ForjaComponents.rankBadge;
   var today = window.ForjaComponents.today;
   var renderIcon = window.ForjaComponents.renderIcon;
@@ -66,7 +69,7 @@
   function createDraft(mode) {
     var template = templateFor(mode),
       settings = template.settings,
-      values = { name: '', weight: '', fat: '', goalWeight: '', goalFat: '', months: '6' };
+      values = { gender: settings.gender, name: '', weight: '', fat: '', goalWeight: '', goalFat: '', months: '6' };
     WEEK_ORDER.forEach(function (weekday) {
       values['day-' + weekday] = settings.schedule[weekday] || '';
     });
@@ -141,6 +144,7 @@
       var number = parseDraftNumber(key, String(values[name]).trim());
       return Forja.inRange(key, number) ? number : null;
     }
+    settings.gender = values.gender;
     var name = Forja.cleanName(values.name);
     if (name) settings.name = name;
     settings.w0 = optionalNumber('weight', 'w0');
@@ -179,20 +183,49 @@
     );
   }
 
+  function twoColumns(first, second) {
+    return '<div class="two-columns"><div>' + first + '</div><div>' + second + '</div></div>';
+  }
+
+  /* Ilustração de fundo inteiro (forja). Decorativa: a escolha é dita pelo controle Homem | Mulher. */
+  function mascot(gender, className) {
+    return (
+      '<img class="mascot ' +
+      className +
+      '" src="images/mascote-' +
+      (gender === 'female' ? 'mulher' : 'homem') +
+      '.webp" alt="" width="984" height="554" decoding="sync">'
+    );
+  }
+
   function personStep(draft, errors) {
     return (
+      mascot(draft.values.gender, 'onboarding-mascot') +
+      segmentedTabs(GENDER_OPTIONS, {
+        current: draft.values.gender,
+        action: 'selectOnboardingGender',
+        className: 'gender-choice',
+        groupLabel: 'Você é',
+      }) +
+      '<div>' +
       draftField(draft, errors, 'name', 'Nome', 'maxlength="' + Forja.NAME_MAX_LENGTH + '"') +
-      draftField(draft, errors, 'weight', 'Peso atual (kg)', 'inputmode="decimal"') +
-      draftField(draft, errors, 'fat', 'Gordura atual (%)', 'inputmode="decimal"')
+      '</div>' +
+      twoColumns(
+        draftField(draft, errors, 'weight', 'Peso atual (kg)', 'inputmode="decimal"'),
+        draftField(draft, errors, 'fat', 'Gordura atual (%)', 'inputmode="decimal"'),
+      )
     );
   }
 
   function goalStep(draft, errors) {
     return (
-      draftField(draft, errors, 'goalWeight', 'Peso meta (kg)', 'inputmode="decimal"') +
-      draftField(draft, errors, 'goalFat', 'Gordura meta (%)', 'inputmode="decimal"') +
+      twoColumns(
+        draftField(draft, errors, 'goalWeight', 'Peso meta (kg)', 'inputmode="decimal"'),
+        draftField(draft, errors, 'goalFat', 'Gordura meta (%)', 'inputmode="decimal"'),
+      ) +
+      '<div>' +
       draftField(draft, errors, 'months', 'Duração (meses)', 'inputmode="numeric"') +
-      '<div class="onboarding-summary" data-preview="goal">' +
+      '</div><div class="onboarding-summary" data-preview="goal">' +
       goalSummary(draft) +
       '</div>'
     );
@@ -284,51 +317,78 @@
     return (
       '<div class="week-map" data-preview="week" aria-hidden="true">' +
       weekMap(draft) +
-      '</div>' +
+      '</div><div class="onboarding-days">' +
       days +
-      '<details class="onboarding-times"' +
+      (draft.mode === 'example'
+        ? '<div class="onboarding-fight">' +
+          switchRow('onboarding-fight-title', 'Luta (atividade extra)', draft.fight, {
+            'data-action': 'toggleOnboardingFight',
+          }) +
+          '</div>'
+        : '') +
+      '</div><details class="onboarding-times"' +
       (draft.isTimesOpen ? ' open' : '') +
-      '><summary>Horários</summary>' +
+      '><summary>Horários</summary><div class="two-columns">' +
       timeField('train', 'Treino') +
       timeField('run', 'Corrida') +
-      '</details>' +
-      (draft.mode === 'example'
-        ? switchRow('onboarding-fight-title', 'Luta (atividade extra)', draft.fight, {
-            'data-action': 'toggleOnboardingFight',
-          })
-        : '')
+      '</div></details>'
+    );
+  }
+
+  /* Uma linha por hábito: ícone, nome e unidade, campo da meta e interruptor. */
+  function habitLine(draft, errors, habitId) {
+    var isOn = !!draft.habitsOn[habitId],
+      unit = HABIT_UNITS[habitId],
+      name = 'habit-' + habitId,
+      titleId = 'onboarding-habit-title-' + habitId,
+      error = errors[name],
+      input = '';
+    if (isOn && unit)
+      input =
+        '<input id="onboarding-' +
+        name +
+        '" data-draft="' +
+        name +
+        '" value="' +
+        escapeHtml(draft.values[name]) +
+        '" inputmode="decimal" autocomplete="off" aria-label="' +
+        HABIT_NAMES[habitId] +
+        ', ' +
+        unit +
+        '"' +
+        (error ? ' aria-invalid="true"' : '') +
+        '>';
+    return (
+      '<div class="onboarding-habit' +
+      (isOn ? ' is-on' : '') +
+      '"><span class="onboarding-habit-icon">' +
+      habitIcon(habitId) +
+      '</span><div class="onboarding-habit-text"><div class="setting-title" id="' +
+      titleId +
+      '">' +
+      HABIT_NAMES[habitId] +
+      '</div>' +
+      (isOn && unit ? '<span class="small">' + unit + '</span>' : '') +
+      '</div><div class="onboarding-habit-target field">' +
+      input +
+      '</div>' +
+      switchButton(isOn, { 'aria-labelledby': titleId, 'data-action': 'toggleOnboardingHabit', 'data-key': habitId }) +
+      (error && input ? '<div class="small onboarding-error" role="alert">' + escapeHtml(error) + '</div>' : '') +
+      '</div>'
     );
   }
 
   function habitStep(draft, errors) {
-    var cards = Object.keys(HABIT_NAMES)
+    var lines = Object.keys(HABIT_NAMES)
       .map(function (habitId) {
-        var isOn = !!draft.habitsOn[habitId];
-        var card =
-          '<div class="onboarding-habit' +
-          (isOn ? ' is-on' : '') +
-          '"><span class="onboarding-habit-icon">' +
-          habitIcon(habitId) +
-          '</span><div class="grow">' +
-          switchRow('onboarding-habit-title-' + habitId, HABIT_NAMES[habitId], isOn, {
-            'data-action': 'toggleOnboardingHabit',
-            'data-key': habitId,
-          });
-        if (isOn && HABIT_UNITS[habitId])
-          card += draftField(
-            draft,
-            errors,
-            'habit-' + habitId,
-            HABIT_UNITS[habitId],
-            'inputmode="decimal" aria-label="' + HABIT_NAMES[habitId] + ', ' + HABIT_UNITS[habitId] + '"',
-          );
-        return card + '</div></div>';
+        return habitLine(draft, errors, habitId);
       })
       .join('');
     return (
-      cards +
-      '<div class="onboarding-rank"><span class="small">Você começa como</span>' +
-      rankBadge({ rankIndex: 0, filledStars: 0, size: 'large' }) +
+      '<div class="onboarding-habits">' +
+      lines +
+      '</div><div class="onboarding-rank"><span class="small">Você começa como</span>' +
+      rankBadge({ rankIndex: 0, filledStars: 0, size: 'medium' }) +
       '<b>' +
       escapeHtml(Forja.rankByIndex(0).name) +
       '</b></div>'
@@ -384,29 +444,31 @@
     for (var number = 1; number <= STEP_COUNT; number++)
       segments +=
         '<span class="step-segment' + (number < step ? ' is-done' : number === step ? ' is-current' : '') + '"></span>';
-    return (
-      '<div class="caption">Passo ' +
-      step +
-      ' de ' +
-      STEP_COUNT +
-      '<div class="step-progress" aria-hidden="true">' +
-      segments +
-      '</div></div>'
-    );
+    return '<div class="step-progress" aria-hidden="true">' + segments + '</div>';
   }
 
-  function stepPanel(step) {
+  function stepHeader(step) {
     return (
-      '<div class="card onboarding-panel is-step-' +
+      '<div class="onboarding-header"><div class="onboarding-panel is-step-' +
       step +
-      '"><div class="grow"><h1 id="onboarding-title" class="onboarding-title" tabindex="-1">' +
+      '"><span class="onboarding-panel-art">' +
+      renderIcon(STEP_ICONS[step - 1], 24, 'currentColor', 2) +
+      '</span><div class="grow"><h1 id="onboarding-title" class="onboarding-title" tabindex="-1">' +
       STEP_TITLES[step - 1] +
       '</h1><p class="small">' +
       STEP_SUBTITLES[step - 1] +
-      '</p></div><span class="onboarding-panel-art">' +
-      renderIcon(STEP_ICONS[step - 1], 40, 'currentColor', 2) +
-      '</span></div>'
+      '</p></div><span class="caption"><span class="screen-reader-only">Passo </span>' +
+      step +
+      ' de ' +
+      STEP_COUNT +
+      '</span></div>' +
+      stepProgress(step) +
+      '</div>'
     );
+  }
+
+  function footerButton(action, label, className) {
+    return '<button type="button" class="button' + className + '" data-action="' + action + '">' + label + '</button>';
   }
 
   function viewOnboarding() {
@@ -417,14 +479,15 @@
       errors = onboarding.errors || {},
       render = [personStep, goalStep, weekStep, habitStep][step - 1];
     return (
-      '<div class="screen onboarding">' +
-      stepProgress(step) +
-      stepPanel(step) +
-      '<div class="card stack-12">' +
+      '<div class="screen onboarding is-step">' +
+      stepHeader(step) +
+      '<div class="card onboarding-card">' +
       render(draft, errors) +
-      '</div><div class="onboarding-actions"><button type="button" class="button" data-action="nextOnboardingStep">' +
-      (step === STEP_COUNT ? 'Concluir' : 'Continuar') +
-      '</button><div class="two-columns"><button type="button" class="button ghost" data-action="previousOnboardingStep">Voltar</button><button type="button" class="button ghost" data-action="skipOnboardingStep">Pular</button></div></div></div>'
+      '</div><div class="onboarding-actions">' +
+      footerButton('previousOnboardingStep', 'Voltar', ' ghost') +
+      footerButton('skipOnboardingStep', 'Pular', ' ghost') +
+      footerButton('nextOnboardingStep', step === STEP_COUNT ? 'Concluir' : 'Continuar', '') +
+      '</div></div>'
     );
   }
 

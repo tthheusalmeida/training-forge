@@ -150,6 +150,10 @@
   context.progressMonth = null;
   context.planTab = 'A';
   context.openOverrides = {};
+  /* Blocos recolhíveis que a pessoa deixou abertos (Ajustes e dicas), para sobreviver ao redesenho. */
+  context.openSections = { appearance: true };
+  /* Seção de Hoje escolhida à mão: 'workout', 'habits' ou null (segue o dia). Não é gravada. */
+  context.todaySection = null;
   context.deferredPrompt = null;
   context.notificationPermission = 'default';
   var lastToday = today(),
@@ -600,12 +604,22 @@
         refreshOnboardingPreview(context.onboarding.draft, context.root);
     });
   });
+  /* Ilustração que não carregou sai da tela, em vez de deixar o ícone de imagem quebrada.
+     O evento error de imagem não sobe na árvore: por isso a escuta é na captura. */
+  document.addEventListener(
+    'error',
+    function (event) {
+      if (event.target.tagName === 'IMG') event.target.hidden = true;
+    },
+    true,
+  );
   /* Blocos recolhíveis (<details>) abrem e fecham animando a altura. */
   document.addEventListener('click', function (event) {
     var summary = event.target.closest('summary');
     if (!summary) return;
     var details = summary.parentElement;
     var isOpening = !details.open || details.classList.contains('is-closing');
+    if (details.dataset.remember) context.openSections[details.dataset.remember] = isOpening;
     if (isOpening && details.classList.contains('about-card')) restartAnimation(details, 'is-opening');
     if (toggleDetails(details)) event.preventDefault();
   });
@@ -652,15 +666,15 @@
       navigationKind = +element.dataset.delta < 0 ? 'day-back' : 'day-forward';
       render();
     },
-    goHabits: function () {
-      // rola até o cartão, deixando o título abaixo do cabeçalho fixo
-      var card = queryElement('#day-habits');
-      if (!card) return;
-      window.scrollTo({
-        top:
-          card.getBoundingClientRect().top + window.scrollY - ((context.mini && context.mini.offsetHeight) || 44) - 8,
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      });
+    selectTodaySection: function (element) {
+      animateSection(element);
+      context.todaySection = element.dataset.key;
+      render();
+    },
+    chooseTheme: function (element) {
+      animateChosenSegment(element);
+      window.ForjaTheme.choose(element.dataset.key);
+      render();
     },
     goToday: function () {
       context.date = today();
@@ -679,7 +693,7 @@
     toggleExercise: function (element) {
       var key = context.date + element.dataset.id;
       var id = element.dataset.id;
-      context.openOverrides[key] = !context.openOverrides[key];
+      context.openOverrides[key] = element.getAttribute('aria-expanded') !== 'true';
       effects = [chevronEffect(id, context.openOverrides[key])];
       if (context.openOverrides[key]) effects.push(exerciseEffect(id, '', 'is-opening'));
       render();
@@ -696,46 +710,27 @@
       }
       effects = [{ selector: '.set[data-id="' + id + '"][data-index="' + index + '"]', className: 'stamp' }];
       commit(function () {
+        var workoutKey = Forja.workoutFor(context.appState, context.date),
+          turnBefore = Forja.exerciseOfTurn(context.appState, workoutKey, context.date);
         var log = logFor(context.date);
         log.sets = log.sets || {};
         var sets = log.sets[id] || [];
         while (sets.length < exercise.sets) sets.push(null);
         sets[index] = { r: today.targets[index], l: exercise.kind === 'tempo' ? 0 : today.load };
         log.sets[id] = sets;
-        var updated = Forja.exerciseToday(context.appState, exercise, context.date);
-        if (updated.done === exercise.sets) {
-          var workoutKey = Forja.workoutFor(context.appState, context.date),
-            nextId = null;
-          if (context.appState.plan[workoutKey])
-            context.appState.plan[workoutKey].ex.forEach(function (other) {
-              if (nextId === null && Forja.exerciseToday(context.appState, other, context.date).done < other.sets)
-                nextId = other.id;
-            });
+        var isComplete = Forja.exerciseToday(context.appState, exercise, context.date).done === exercise.sets,
+          turnAfter = Forja.exerciseOfTurn(context.appState, workoutKey, context.date);
+        if (isComplete) {
           context.openOverrides[context.date + id] = false;
-          /* último toque do exercício: carimbo no selo dele e entrada do próximo */
+          /* último toque do exercício: carimbo no selo dele */
           effects.push(exerciseEffect(id, ' .badge', 'stamp'), chevronEffect(id, false));
-          var nextExercise = nextId && Forja.currentExercise(context.appState, nextId);
-          if (
-            nextExercise &&
-            !(exercise.g && nextExercise.g === exercise.g && context.openOverrides[context.date + nextId] === false)
-          ) {
-            if (!context.openOverrides[context.date + nextId])
-              effects.push(exerciseEffect(nextId, '', 'is-opening'), chevronEffect(nextId, true));
-            context.openOverrides[context.date + nextId] = true;
-          }
-          /* o par do superset é aberto pela própria tela de Hoje: anima junto */
-          context.appState.plan[workoutKey].ex.forEach(function (other) {
-            if (
-              nextExercise &&
-              nextExercise.g &&
-              other.g === nextExercise.g &&
-              other.id !== nextId &&
-              context.openOverrides[context.date + other.id] === undefined &&
-              Forja.exerciseToday(context.appState, other, context.date).done < other.sets
-            )
-              effects.push(exerciseEffect(other.id, '', 'is-opening'), chevronEffect(other.id, true));
-          });
         }
+        if (turnBefore === turnAfter) return;
+        /* a vez passou: quem não foi mexido à mão abre e fecha sozinho */
+        if (!isComplete && turnBefore === id && context.openOverrides[context.date + id] === undefined)
+          effects.push(chevronEffect(id, false));
+        if (turnAfter && context.openOverrides[context.date + turnAfter] === undefined)
+          effects.push(exerciseEffect(turnAfter, '', 'is-opening'), chevronEffect(turnAfter, true));
       });
     },
     saveSet: function () {
@@ -1069,7 +1064,6 @@
     toggleActivityDay: function (element) {
       var on = element.getAttribute('aria-pressed') !== 'true';
       element.setAttribute('aria-pressed', on);
-      element.style.background = on ? 'var(--yellow)' : '';
     },
     toggleActivityFlag: function (element) {
       element.dataset.touched = '1';
@@ -1526,7 +1520,9 @@
     chooseStart: function (element) {
       var mode = element.dataset.mode,
         previous = context.onboarding.draft;
-      context.onboarding = { step: 1, draft: previous && previous.mode === mode ? previous : createDraft(mode) };
+      var draft = previous && previous.mode === mode ? previous : createDraft(mode);
+      if (previous) draft.values.gender = previous.values.gender; // trocar de modo não muda quem a pessoa é
+      context.onboarding = { step: 1, draft: draft };
       showOnboardingStep('step-forward');
     },
     nextOnboardingStep: function () {
@@ -1551,6 +1547,19 @@
       context.onboarding.errors = {};
       context.onboarding.step--;
       showOnboardingStep('step-back');
+    },
+    selectOnboardingGender: function (element) {
+      var draft = context.onboarding.draft;
+      collectDraft(draft, context.root);
+      draft.values.gender = element.dataset.key;
+      animateChosenSegment(element);
+      render();
+    },
+    chooseGender: function (element) {
+      animateChosenSegment(element);
+      context.appState.settings.gender = element.dataset.key;
+      save();
+      render();
     },
     toggleOnboardingFight: function (element) {
       collectDraft(context.onboarding.draft, context.root);
@@ -1616,6 +1625,7 @@
     context.date = today();
     lastToday = context.date;
     context.openOverrides = {};
+    context.todaySection = null;
     showOnboardingStep('choice');
   }
   function setHabit(key, value) {
@@ -1650,6 +1660,7 @@
     lastToday = context.date;
     context.view = 'hoje';
     context.openOverrides = {};
+    context.todaySection = null;
     var ok = flushSave();
     navigationKind = 'arrival';
     headerRank = null; // dados trocados: a estrela do cabeçalho não é uma conquista nova

@@ -434,6 +434,7 @@
         bf0: 15,
         bfg: 8,
         height: 172,
+        gender: 'male',
         habits: { water: 3, protein: 140, sleep: 7, steps: 8000 },
         schedule: { 0: null, 1: 'A', 2: 'R', 3: 'B', 4: 'R', 5: 'C', 6: null },
         activities: [defaultActivity()],
@@ -452,6 +453,10 @@
 
   /* Começar do zero: nada cadastrado. Não é o preenchimento de dados antigos (esse é o defaultState). */
   var NAME_MAX_LENGTH = 24;
+  /* só muda o mascote; dado antigo ou inválido vira 'male' */
+  function normalizeGender(value) {
+    return value === 'female' ? 'female' : 'male';
+  }
   var GOAL_KEYS = ['w0', 'wg', 'bf0', 'bfg'];
   function createEmptyState(today) {
     var state = defaultState(today),
@@ -866,6 +871,7 @@
       bf0: goalValue(settings.bf0, defaultSettings.bf0, 'bf0'),
       bfg: goalValue(settings.bfg, defaultSettings.bfg, 'bfg'),
       height: ranged(settings.height, defaultSettings.height, 'height'),
+      gender: normalizeGender(settings.gender),
       habits: {
         water: ranged(habitGoals.water, defaultSettings.habits.water, 'water'),
         protein: ranged(habitGoals.protein, defaultSettings.habits.protein, 'protein'),
@@ -1593,6 +1599,25 @@
       active: firstPending,
       done: sets.filter(Boolean).length,
     };
+  }
+
+  /* Exercício da vez: o primeiro pendente. No superset, o do par com menos séries feitas (2A, 2B, 2A...). */
+  function exerciseOfTurn(state, planKey, date) {
+    var workout = state.plan[planKey];
+    if (!workout) return null;
+    var pending = workout.ex
+      .map(function (exercise) {
+        return { exercise: exercise, done: exerciseToday(state, exercise, date).done };
+      })
+      .filter(function (entry) {
+        return entry.done < entry.exercise.sets;
+      });
+    if (!pending.length) return null;
+    var turn = pending[0];
+    pending.forEach(function (entry) {
+      if (turn.exercise.g && entry.exercise.g === turn.exercise.g && entry.done < turn.done) turn = entry;
+    });
+    return turn.exercise.id;
   }
 
   function setLabel(exercise, set) {
@@ -2325,6 +2350,7 @@
     lastSession: lastSession,
     currentExercise: currentExercise,
     exerciseToday: exerciseToday,
+    exerciseOfTurn: exerciseOfTurn,
     setLabel: setLabel,
     plannedSets: plannedSets,
     parseNumber: parseNumber,

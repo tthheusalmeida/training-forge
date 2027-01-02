@@ -259,7 +259,7 @@
         (WIDTH - PADDING_RIGHT - 2) +
         '" y="' +
         (scaleY(options.goal) - 4).toFixed(1) +
-        '" text-anchor="end" font-size="12" fill="#a82a14" style="fill:#a82a14">Meta ' +
+        '" text-anchor="end" font-size="12" fill="#a82a14" style="fill:var(--red-dark)">Meta ' +
         formatNumber(options.goal, options.decimals == null ? 1 : options.decimals) +
         '</text>';
     var line = '';
@@ -482,7 +482,7 @@
         (6 + index * cellSize + cellSize * 0.72).toFixed(1) +
         '" text-anchor="middle" font-size="' +
         Math.min(11, cellSize) +
-        '" fill="#6b5546" style="fill:#6b5546">' +
+        '" fill="#6b5546" style="fill:var(--muted)">' +
         initial +
         '</text>';
     });

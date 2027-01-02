@@ -3,7 +3,9 @@
   'use strict';
   var switchButton = window.ForjaComponents.switchButton;
   var field = window.ForjaComponents.field;
-  var cardOpening = window.ForjaComponents.cardOpening;
+  var collapsibleCard = window.ForjaComponents.collapsibleCard;
+  var segmentedTabs = window.ForjaComponents.segmentedTabs;
+  var GENDER_OPTIONS = window.ForjaComponents.GENDER_OPTIONS;
   var Forja = window.Forja;
   var context = window.ForjaContext;
   var escapeHtml = window.ForjaComponents.escapeHtml;
@@ -22,27 +24,60 @@
   var smallHead = window.ForjaScreens.smallHead;
 
   /* ---------- AJUSTES ---------- */
+  var THEME_OPTIONS = [
+    ['system', 'Sistema'],
+    ['light', 'Claro'],
+    ['dark', 'Escuro'],
+  ];
+  function settingsCard(key, title, content, note) {
+    return collapsibleCard(title, content, {
+      attribute: 'data-remember',
+      key: key,
+      className: 'settings-card',
+      isOpen: !!context.openSections[key],
+      note: note,
+    });
+  }
+  function appearanceCard() {
+    return settingsCard(
+      'appearance',
+      'Aparência',
+      segmentedTabs(THEME_OPTIONS, {
+        current: window.ForjaTheme.choice(),
+        action: 'chooseTheme',
+        groupLabel: 'Tema: Sistema acompanha o aparelho',
+      }),
+    );
+  }
   function viewSettings() {
     var settings = context.appState.settings,
       notifications = settings.notif,
       html =
         '<div class="screen">' +
         smallHead('AJUSTES', 'Lembretes, metas e backup') +
-        cardOpening('Perfil', 8) +
-        field(
-          'profile-name',
-          'Nome',
-          settings.name,
-          'data-field="settings.name" maxlength="' + Forja.NAME_MAX_LENGTH + '" autocomplete="off"',
-        ) +
-        '</div>';
+        appearanceCard() +
+        settingsCard(
+          'profile',
+          'Perfil',
+          field(
+            'profile-name',
+            'Nome',
+            settings.name,
+            'data-field="settings.name" maxlength="' + Forja.NAME_MAX_LENGTH + '" autocomplete="off"',
+          ) +
+            segmentedTabs(GENDER_OPTIONS, {
+              current: settings.gender,
+              action: 'chooseGender',
+              className: 'gender-choice',
+              groupLabel: 'Você é',
+            }),
+        );
     var granted = context.notificationPermission === 'granted',
       denied = context.notificationPermission === 'denied',
       isUnsupported = context.notificationPermission === 'unsupported';
-    html += cardOpening('Notificações', 8);
-    html +=
+    var content =
       '<div class="setting-row"><div class="grow"><div class="setting-title">Receber lembretes</div><div class="small" style="color:' +
-      (granted ? '#3f8f4f' : denied ? '#a82a14' : 'var(--muted)') +
+      (granted ? 'var(--green)' : denied ? 'var(--red-dark)' : 'var(--muted)') +
       '">' +
       (isUnsupported
         ? 'Este navegador não suporta notificações'
@@ -77,7 +112,7 @@
                 })
                 .join(', ')
             : 'Nenhum dia';
-      html +=
+      content +=
         '<div class="setting-row"><button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-action="openSheet" data-sheet="reminder" data-id="' +
         item.id +
         '"><div class="setting-title">' +
@@ -91,9 +126,9 @@
         switchButton(item.on, { 'aria-label': item.label, 'data-action': 'toggleReminder', 'data-id': item.id }) +
         '</div>';
     });
-    html +=
+    content +=
       '<div class="row" style="margin-top:12px"><button class="button ghost small-size grow" data-action="testNotification">Testar notificação</button></div>';
-    html +=
+    content +=
       '<div class="row" style="margin-top:12px"><button class="button ghost small-size grow" data-action="exportCalendar">Exportar lembretes (.ics)</button></div><div class="small" style="margin-top:8px">No iPhone, adicione o app à Tela de Início antes de ativar.' +
       (settings.icsAt
         ? ' Último arquivo gerado em ' +
@@ -103,12 +138,12 @@
           '; exporte de novo se mudar a rotina.'
         : '') +
       '</div>';
-    html +=
-      '<div class="note-box" style="margin-top:12px">Os lembretes aparecem só com o app aberto ou aberto há pouco. Para ser avisado com o app fechado, importe o arquivo de calendário (.ics) no celular.</div></div>';
-    html +=
-      cardOpening('Atividades', 8) +
+    content +=
+      '<div class="note-box" style="margin-top:12px">Os lembretes aparecem só com o app aberto ou aberto há pouco. Para ser avisado com o app fechado, importe o arquivo de calendário (.ics) no celular.</div>';
+    html += settingsCard('notifications', 'Notificações', content);
+    content =
       '<p class="small" style="margin:0 0 8px">Natação, futebol, yoga ou o que você fizer além do treino. Cada uma tem dias, horário, aviso e XP próprios.</p>';
-    if (!settings.activities.length) html += '<div class="empty">Nenhuma atividade cadastrada.</div>';
+    if (!settings.activities.length) content += '<div class="empty">Nenhuma atividade cadastrada.</div>';
     settings.activities.forEach(function (activity) {
       var weekdayLabel =
         activity.days.length === 7
@@ -122,7 +157,7 @@
                 })
                 .join(', ')
             : 'Sem dias fixos';
-      html +=
+      content +=
         '<div class="setting-row"><button class="grow" style="text-align:left;background:none;border:0;padding:0;min-height:44px" data-action="openSheet" data-sheet="activity" data-id="' +
         activity.id +
         '"><div class="setting-title">' +
@@ -141,17 +176,17 @@
         }) +
         '</div>';
     });
-    html +=
+    content +=
       '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="newActivity">' +
       renderIcon('plus', 18) +
-      ' Adicionar atividade</button></div>';
-    html +=
-      cardOpening('Hábitos', 8) +
+      ' Adicionar atividade</button>';
+    html += settingsCard('activities', 'Atividades', content);
+    content =
       '<p class="small" style="margin:0 0 8px">Ligue só o que faz sentido para você. Você também pode criar hábitos de sim ou não.</p>';
     settings.habitDefs.forEach(function (definition) {
       var rawName = definition.type === 'builtin' ? HABIT_NAMES[definition.id] : definition.name;
       var habitName = escapeHtml(rawName);
-      html +=
+      content +=
         '<div class="setting-row">' +
         (definition.type === 'builtin'
           ? '<div class="grow"><div class="setting-title">' + habitName + '</div></div>'
@@ -167,36 +202,41 @@
         }) +
         '</div>';
     });
-    html +=
+    content +=
       '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="newHabitDefinition">' +
       renderIcon('plus', 18) +
-      ' Adicionar hábito</button></div>';
-    html +=
-      cardOpening('Metas', 12) +
+      ' Adicionar hábito</button>';
+    html += settingsCard('habits', 'Hábitos', content);
+    html += settingsCard(
+      'goals',
+      'Metas',
       '<div class="stack-12"><div class="two-columns"><div class="field"><label for="goal-start-weight">Peso inicial (kg)</label><input id="goal-start-weight" data-field="settings.w0" inputmode="decimal" value="' +
-      formatDecimal(settings.w0) +
-      '"></div><div class="field"><label for="goal-target-weight">Peso meta (kg)</label><input id="goal-target-weight" data-field="settings.wg" inputmode="decimal" value="' +
-      formatDecimal(settings.wg) +
-      '"></div></div><div class="two-columns"><div class="field"><label for="goal-start-fat">Gordura inicial (%)</label><input id="goal-start-fat" data-field="settings.bf0" inputmode="decimal" value="' +
-      formatDecimal(settings.bf0) +
-      '"></div><div class="field"><label for="goal-target-fat">Gordura meta (%)</label><input id="goal-target-fat" data-field="settings.bfg" inputmode="decimal" value="' +
-      formatDecimal(settings.bfg) +
-      '"></div></div><div class="two-columns"><div class="field"><label for="goal-start-date">Início</label><input id="goal-start-date" type="date" data-field="settings.start" value="' +
-      settings.start +
-      '"></div><div class="field"><label for="goal-months">Duração (meses)</label><input id="goal-months" data-field="settings.months" inputmode="numeric" value="' +
-      settings.months +
-      '"></div></div></div></div>';
-    html +=
-      cardOpening('Metas de hábitos por dia', 12) +
+        formatDecimal(settings.w0) +
+        '"></div><div class="field"><label for="goal-target-weight">Peso meta (kg)</label><input id="goal-target-weight" data-field="settings.wg" inputmode="decimal" value="' +
+        formatDecimal(settings.wg) +
+        '"></div></div><div class="two-columns"><div class="field"><label for="goal-start-fat">Gordura inicial (%)</label><input id="goal-start-fat" data-field="settings.bf0" inputmode="decimal" value="' +
+        formatDecimal(settings.bf0) +
+        '"></div><div class="field"><label for="goal-target-fat">Gordura meta (%)</label><input id="goal-target-fat" data-field="settings.bfg" inputmode="decimal" value="' +
+        formatDecimal(settings.bfg) +
+        '"></div></div><div class="two-columns"><div class="field"><label for="goal-start-date">Início</label><input id="goal-start-date" type="date" data-field="settings.start" value="' +
+        settings.start +
+        '"></div><div class="field"><label for="goal-months">Duração (meses)</label><input id="goal-months" data-field="settings.months" inputmode="numeric" value="' +
+        settings.months +
+        '"></div></div></div>',
+    );
+    html += settingsCard(
+      'habitGoals',
+      'Metas de hábitos por dia',
       '<div class="stack-12"><div class="two-columns"><div class="field"><label for="goal-water">Água (litros)</label><input id="goal-water" data-field="habits.water" inputmode="decimal" value="' +
-      formatDecimal(settings.habits.water) +
-      '"></div><div class="field"><label for="goal-protein">Proteína (g)</label><input id="goal-protein" data-field="habits.protein" inputmode="numeric" value="' +
-      settings.habits.protein +
-      '"></div></div><div class="two-columns"><div class="field"><label for="goal-sleep">Sono (horas)</label><input id="goal-sleep" data-field="habits.sleep" inputmode="decimal" value="' +
-      formatDecimal(settings.habits.sleep) +
-      '"></div><div class="field"><label for="goal-steps">Passos</label><input id="goal-steps" data-field="habits.steps" inputmode="numeric" value="' +
-      settings.habits.steps +
-      '"></div></div></div></div>';
+        formatDecimal(settings.habits.water) +
+        '"></div><div class="field"><label for="goal-protein">Proteína (g)</label><input id="goal-protein" data-field="habits.protein" inputmode="numeric" value="' +
+        settings.habits.protein +
+        '"></div></div><div class="two-columns"><div class="field"><label for="goal-sleep">Sono (horas)</label><input id="goal-sleep" data-field="habits.sleep" inputmode="decimal" value="' +
+        formatDecimal(settings.habits.sleep) +
+        '"></div><div class="field"><label for="goal-steps">Passos</label><input id="goal-steps" data-field="habits.steps" inputmode="numeric" value="' +
+        settings.habits.steps +
+        '"></div></div></div>',
+    );
     var lastBackup = readStorage(KEY_LAST_BACKUP),
       previousAt = readStorage(KEY_PREVIOUS_AT),
       hasPrev = !!readStorage(KEY_PREVIOUS),
@@ -208,8 +248,7 @@
         lastBackup.slice(0, 4) +
         (Forja.differenceInDays(today(), lastBackup) > 14 ? '. Faz mais de 14 dias, exporte de novo.' : '.')
       : 'Você ainda não exportou nenhum backup.';
-    html +=
-      cardOpening('Seus dados', 8) +
+    content =
       '<p class="small" style="margin:0 0 8px">Tudo fica só neste aparelho. Exporte um backup de vez em quando, principalmente antes de trocar de celular.</p><p class="small" style="margin:0 0 12px">' +
       lastBackupText +
       (context.persisted === true ? ' Armazenamento protegido pelo navegador.' : '') +
@@ -222,8 +261,13 @@
         : '') +
       (hasCorrupt
         ? '<button class="button ghost small-size" style="margin-top:12px;width:100%" data-action="downloadCorruptData">Baixar cópia dos dados ilegíveis</button>'
-        : '') +
-      '</div>';
+        : '');
+    html += settingsCard(
+      'data',
+      'Seus dados',
+      content,
+      lastBackup ? 'Último backup: ' + shortDate(lastBackup) + '/' + lastBackup.slice(0, 4) : 'Nenhum backup ainda',
+    );
     if (context.deferredPrompt)
       html += '<button class="button yellow" data-action="installApp">Instalar o app</button>';
     html += '<div class="small" style="text-align:center">Forja 1.0 • dados guardados no aparelho</div></div>';

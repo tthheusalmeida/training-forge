@@ -33,4 +33,12 @@ Formato: decisão → motivo. Só mude com um bom motivo e atualize aqui.
 27. **"Apagar tudo" volta ao primeiro uso, mantendo `forja.v1.prev`** → permite escolher de novo sem perder a cópia.
 28. **Peso do primeiro uso vira peso inicial, sem criar pesagem** → uma pesagem daria XP sem ação.
 
+### Rodada 5 (uma tela, botões, tema escuro)
+29. **Cada passo do primeiro uso cabe em 360×640; Hoje cabe em 360×740** → pedido do dono. Rolar continua aceitável com aviso, muitos itens, teclado aberto ou recolhível aberto; nada é escondido para caber.
+30. **Hoje em duas seções (Treino | Hábitos)**, escolha não salva → treino e hábitos juntos não cabem em uma tela.
+31. **Só o exercício da vez abre; no superset alterna a cada série** → abrir o par não cabe, e alternar sozinho não pede toque a mais.
+32. **Ajustes e Sobre em cartões recolhíveis** → menos rolagem sem tirar função.
+33. **Tema Sistema/Claro/Escuro, padrão Sistema, em chave própria** (`forja.v1.theme`) → é preferência do aparelho, não dado: sem migração e fora do backup. Quem usa o celular no escuro passa a ver o app escuro.
+34. **Homem/Mulher escolhe o mascote** (`settings.gender`, padrão `male`) → pedido do dono; não altera treino, XP nem metas.
+
 O processo por trás (crítico × implementador, rodadas, critérios de aceitação) está em `historico/` e só deve ser lido se alguém pedir.

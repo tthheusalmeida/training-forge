@@ -1260,4 +1260,36 @@ test('M3: exportar e importar preserva nome e metas nulas', () => {
   assert.deepStrictEqual([result.name, result.w0, result.bfg], ['Ana', null, null]);
 });
 
+test('exercício da vez: primeiro pendente e alternância do superset', () => {
+  const state = core.createEmptyState('2027-01-01');
+  const exercise = (id, group) => ({ id, n: id, o: id, sets: 2, min: 8, max: 10, kind: 'kg', load: 10, g: group });
+  state.plan.A.ex = [exercise('first', ''), exercise('left', '2'), exercise('right', '2')];
+  const log = (state.logs['2027-01-01'] = { sets: {} });
+  const turn = () => core.exerciseOfTurn(state, 'A', '2027-01-01');
+  const mark = (id) => (log.sets[id] = [...(log.sets[id] || []), { r: 8, l: 10 }]);
+  const order = [];
+  while (turn()) {
+    order.push(turn());
+    mark(turn());
+  }
+  assert.deepStrictEqual(order, ['first', 'first', 'left', 'right', 'left', 'right']);
+  assert.strictEqual(core.exerciseOfTurn(state, 'inexistente', '2027-01-01'), null);
+});
+
+test('gênero do mascote: padrão, dado antigo, inválido, idempotência e backup', () => {
+  assert.strictEqual(core.createEmptyState('2027-01-01').settings.gender, 'male');
+  const old = core.defaultState('2027-01-01');
+  delete old.settings.gender;
+  const xp = core.totalXP(core.migrate(old, '2027-01-01'));
+  assert.strictEqual(core.migrate(old, '2027-01-01').settings.gender, 'male');
+  old.settings.gender = 'outro';
+  assert.strictEqual(core.migrate(old, '2027-01-01').settings.gender, 'male');
+  old.settings.gender = 'female';
+  const migrated = core.migrate(old, '2027-01-01');
+  const imported = core.migrate(JSON.parse(JSON.stringify(migrated)), '2027-01-01');
+  assert.strictEqual(imported.settings.gender, 'female');
+  assert.deepStrictEqual(core.migrate(migrated, '2027-01-01'), migrated);
+  assert.strictEqual(core.totalXP(migrated), xp);
+});
+
 console.log('\n' + testCount + ' testes passaram');

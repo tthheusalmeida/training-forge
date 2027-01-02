@@ -1,7 +1,7 @@
 """Rodada 2: patentes, aba Sobre, estado vazio, wizard e proteção dos dados. Servidor em 127.0.0.1:8140."""
 import functools, http.server, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile, threading
 from playwright.sync_api import sync_playwright
-from seed import skip_onboarding
+from seed import skip_onboarding, open_settings_cards, show_section, HABITS_SECTION, WORKOUT_SECTION
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
@@ -36,6 +36,7 @@ with sync_playwright() as playwright:
                                  "localStorage.setItem('forja.v1', %s); }" % json.dumps(stored))
         if not first_use:
             skip_onboarding(page)
+        open_settings_cards(page)
         page.goto(URL)
         page.wait_for_selector('.screen')
         page.wait_for_timeout(300)
@@ -133,7 +134,7 @@ with sync_playwright() as playwright:
         chk(page.locator('[data-about=rank]').count() == 1, 'S1 %d px: tocar no cabeçalho abre a aba Sobre' % width)
         names = page.eval_on_selector_all('[data-about=ranks] .setting-title', 'els => els.map(e => e.textContent)')
         chk(len(names) == 17 and len(set(names)) == 17 and names[-1] == 'Rei Mago', 'S2 17 patentes: %d' % len(names))
-        chk('foguinho' in page.inner_text('[data-about=streak]'), 'S2 explicação do foguinho')
+        chk('foguinho' in page.text_content('[data-about=streak]'), 'S2 explicação do foguinho')
         table = page.eval_on_selector('[data-about=xp]', 'e => e.textContent')
         chk(all(str(value) in table for value in run(page, 'return Object.keys(F.XP).map(function(k){return F.XP[k]})')),
             'S2 XP igual às constantes')
@@ -164,10 +165,14 @@ with sync_playwright() as playwright:
         chk(not found, 'E4 %s sem textos quebrados %s' % (where, found))
 
     context, page = open_app(stored=empty_state)
+    habits_text = page.inner_text('#app')  # sem plano, Hoje abre em Hábitos
+    chk(page.locator('#day-habits').count() == 1, 'E4 sem plano abre em Hábitos')
+    show_section(page, WORKOUT_SECTION)
+    wait(page)
     today_text = page.inner_text('#app')
     chk('Nenhum treino planejado' in today_text.replace('NENHUM TREINO PLANEJADO', 'Nenhum treino planejado')
         and page.locator('[data-action=nav][data-view=plano].button').count() == 1
-        and 'Nenhum hábito ligado' in today_text, 'E4 Hoje vazio com atalhos')
+        and 'Nenhum hábito ligado' in habits_text, 'E4 Hoje vazio com atalhos')
     for index, name in enumerate(('hoje', 'progresso', 'plano', 'ajustes', 'sobre')):
         tab(page, index)
         bad_texts(page, name)
@@ -182,7 +187,11 @@ with sync_playwright() as playwright:
                           (3, ('activity', 'habitDefinition', 'reminder', 'demo', 'wipe'))):
         tab(page, index)
         for sheet in sheets:
+            if index == 0:
+                show_section(page, HABITS_SECTION if sheet == 'weight' else WORKOUT_SECTION)
+                wait(page)
             opener = '[data-action=openSheet][data-sheet=%s], [data-action=new%s]' % (sheet, sheet[0].upper() + sheet[1:])
+            chk(sheet != 'workoutOfDay' or page.locator(opener).count() == 1, 'E4 %s tem de onde abrir' % sheet)
             if page.locator(opener).count():
                 page.locator(opener).first.click()
                 wait(page)
@@ -193,6 +202,7 @@ with sync_playwright() as playwright:
 
     # E7: treino A sem exercícios no dia
     tab(page, 0)
+    show_section(page, WORKOUT_SECTION)
     run(page, "S.settings.schedule[5]='A';window.__forja.render();")
     wait(page)
     text = page.inner_text('#app').lower()
@@ -258,7 +268,7 @@ with sync_playwright() as playwright:
     chk(page.locator('[data-sheet=restore]').count() == 0, 'W1 sem cópia anterior, sem "Restaurar"')
     page.screenshot(path='shots/wizard-escolha.png')
     choose(page, 'empty')
-    chk('passo 1 de 4' in page.inner_text('#app').lower()
+    chk(page.text_content('.onboarding-header .caption') == 'Passo 1 de 4'
         and page.evaluate('document.activeElement.id') == 'onboarding-title', 'W passo 1 de 4 com foco no título')
     for text in ('abc', '5'):
         page.fill('#onboarding-weight', text)
@@ -267,7 +277,7 @@ with sync_playwright() as playwright:
             'W9 peso "%s": erro e não avança' % text)
     page.fill('#onboarding-weight', '72,5')
     press(page, 'next')
-    chk('passo 2 de 4' in page.inner_text('#app').lower(), 'W9 "72,5" é aceito')
+    chk(page.text_content('.onboarding-header .caption') == 'Passo 2 de 4', 'W9 "72,5" é aceito')
     press(page, 'previous')
     chk(page.input_value('#onboarding-weight') == '72,5', 'W8 voltar preserva o que foi digitado')
     press(page, 'next')
@@ -304,6 +314,7 @@ with sync_playwright() as playwright:
     set_total_xp(page, total_at_level(page, 2) - 5)
     run(page, "S.settings.habitDefs[4].on=true;window.__forja.render();")
     tab(page, 0)
+    show_section(page, HABITS_SECTION)
     page.click('.habit-done[data-key=ice]')
     page.wait_for_selector('.level-up')
     chk('<b>Ana</b>' in page.inner_text('.level-up'), 'W11 nome como texto no aviso de nível')

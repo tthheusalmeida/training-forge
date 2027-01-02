@@ -5,7 +5,7 @@ Estado único (`context.appState`) salvo como JSON em `localStorage['forja.v1']`
 ## Forma do estado
 ```
 { v: 2,
-  settings: { name?, start, months, w0, wg, bf0, bfg, height,
+  settings: { name?, start, months, w0, wg, bf0, bfg, height, gender,
               habits: {water, protein, sleep, steps},     // metas diárias (água em litros)
               schedule: {0..6: 'A'|'B'|'C'|'R'|null},     // dia da semana -> treino (0 = domingo)
               activities: [ {id, name, icon, days[], time, end, remind:{on, lead}, xp, streak, on} ],  // até 8
@@ -20,6 +20,8 @@ Estado único (`context.appState`) salvo como JSON em `localStorage['forja.v1']`
 ```
 
 `name` é opcional (sem espaços nas pontas, até 24 caracteres). `w0`, `wg`, `bf0` e `bfg` podem ser `null` (meta em branco): `migrate` preserva o `null` escolhido; campo ausente ou inválido vira o padrão. Nada disso subiu o `v`.
+
+`gender` é `'male'` (padrão) ou `'female'` e só escolhe o mascote. `migrate` transforma dado antigo (sem o campo) ou valor inválido em `'male'`. É um campo a mais, sem mudar nenhum outro: por isso não pede cópia `forja.v1.prev` própria.
 
 ## Log do dia
 `sets{exId:[{r,l}|null]}` séries por posição; `h{water,protein,sleep,steps,ice,h_<id>}` hábitos; `hp` valor parcial antes de "concluir" (para desfazer); `loads{exId}` carga escolhida; `run{min,km,done}`; `acts{id:{done,xp,n}}` atividades feitas com **XP e nome congelados**; `actOn[]` atividades extras do dia; `runOn`; `wk` treino trocado no dia; `snap{hd,v,k,act}` retrato das metas/cronograma da época (para XP não mudar retroativamente).

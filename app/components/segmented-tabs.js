@@ -38,5 +38,9 @@
   }
 
   var ForjaComponents = (window.ForjaComponents = window.ForjaComponents || {});
+  ForjaComponents.GENDER_OPTIONS = [
+    ['male', 'Homem'],
+    ['female', 'Mulher'],
+  ];
   ForjaComponents.segmentedTabs = segmentedTabs;
 })();

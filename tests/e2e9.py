@@ -2,7 +2,7 @@
 O relógio não é simulado: as animações são lidas com document.getAnimations() logo depois de cada ação."""
 import functools, http.server, json, os, shutil, tempfile, threading
 from playwright.sync_api import sync_playwright
-from seed import skip_onboarding
+from seed import skip_onboarding, open_settings_cards, show_section, HABITS_SECTION
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
@@ -102,6 +102,7 @@ with sync_playwright() as playwright:
                                  "localStorage.setItem('forja.v1', %s); }" % json.dumps(state))
         if not first_use:
             skip_onboarding(page)
+        open_settings_cards(page)
         page.goto(url)
         page.wait_for_selector('.screen')
         wait(page)
@@ -126,8 +127,9 @@ with sync_playwright() as playwright:
     chk(page.locator('.pop').count() <= 1, 'M1 no máximo um "+XP"')
     chk(not found & {'rise-soft', 'enter-from-left', 'enter-from-right'}, 'M1 a tela não reentra')
     badge = page.eval_on_selector('.exercise[data-id="%s"] .badge' % exercise, 'badge => badge.className')
-    chk('stamp' in badge and 'chevron-close' in found and 'chevron-open' in found and 'rise' in found,
-        'M1 exercício concluído: selo carimbado, setas giram e o próximo entra (%s)' % sorted(found))
+    # o concluído vira botão compacto, sem seta: só a do próximo gira
+    chk('stamp' in badge and 'chevron-open' in found and 'rise' in found,
+        'M1 exercício concluído: selo carimbado e o próximo entra (%s)' % sorted(found))
     page.reload()
     page.wait_for_selector('.screen')
     chk(sets_done(page) == total, 'M1 as séries continuam após recarregar')
@@ -172,6 +174,8 @@ with sync_playwright() as playwright:
     # ---- M5, M6 e M7: saída de folha ----
     context, page = open_app()
     opener = '.habit-row[data-key="weight"] .habit-done'
+    show_section(page, HABITS_SECTION)
+    wait(page)
     page.click(opener)
     chk('fade' in names(page) and 'sheet-enter' in names(page), 'M5 folha entra com o fundo em fade')
     page.fill('#weigh-weight', '72,5')
@@ -221,7 +225,7 @@ with sync_playwright() as playwright:
     chk(page.get_attribute('#app', 'class') == 'is-navigating-choice ', 'E10 abertura da tela de escolha')
     page.click('[data-mode="empty"]')
     forward = animation(page, 'step-from-right')
-    chk(len(forward) == 3 and all(item['duration'] == 320 for item in forward)
+    chk(len(forward) == 2 and all(item['duration'] == 320 for item in forward)  # cabeçalho (com a barra) e cartão
         and not any('onboarding-actions' in item['target'] for item in forward),
         'M8 avançar vem da direita, botões parados (%s)' % forward)
     page.fill('#onboarding-name', 'Ana')
@@ -250,6 +254,8 @@ with sync_playwright() as playwright:
     # ---- M9, M19 e M20: interruptores, desfazer e campo salvo ----
     context, page = open_app()
     ice = '.habit-done[data-key="ice"]'
+    show_section(page, HABITS_SECTION)
+    wait(page)
     page.click(ice)
     chk({'stamp', 'flash'} <= names(page), 'M19 concluir comemora')
     wait(page, 900)
@@ -343,6 +349,8 @@ with sync_playwright() as playwright:
     no_side_scroll(page, 'dia anterior')
     page.click('[data-action="changeDay"][data-delta="1"]')
     no_side_scroll(page, 'dia seguinte')
+    show_section(page, HABITS_SECTION)
+    no_side_scroll(page, 'troca de seção')
     page.click('.habit-row[data-key="water"] .habit-main')
     no_side_scroll(page, 'folha entrando')
     page.keyboard.press('Escape')
@@ -448,6 +456,7 @@ with sync_playwright() as playwright:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     context, page = open_app(fixed_time=False, url='http://127.0.0.1:%d/' % server.server_address[1])
     page.wait_for_function('!!navigator.serviceWorker.controller', timeout=20000)
+    show_section(page, HABITS_SECTION)
     page.click('.habit-row[data-key="water"] .habit-main')
     page.evaluate('window.__marker = 1')
     service_worker = os.path.join(application, 'sw.js')
@@ -538,16 +547,22 @@ with sync_playwright() as playwright:
             'M22 %d px: título inteiro na tela durante o carimbo (esquerda, direita, rolagem: %s)' % (width, edges))
         context.close()
 
-    # ---- M23: o par do superset abre animado junto com o primeiro ----
+    # ---- M23: a vez passa animada, também dentro do superset ----
     context, page = open_app()
     exercise = first_exercise(page)
     for index in range(page.locator('.exercise[data-id="%s"] .set' % exercise).count()):
         page.click('.set[data-id="%s"][data-index="%d"]' % (exercise, index))
-    opened = page.evaluate("""done => [...document.querySelectorAll('.exercise.is-open')]
+    entering = """done => [...document.querySelectorAll('.exercise.is-open')]
         .filter(element => element.dataset.id !== done)
-        .map(element => [element.classList.contains('is-opening'),
-                         element.querySelector('.chevron').classList.contains('is-turning-open')])""", exercise)
-    chk(opened == [[True, True], [True, True]], 'M23 os dois do superset entram e giram a seta (%s)' % opened)
+        .map(element => [element.dataset.id, element.classList.contains('is-opening'),
+                         element.querySelector('.chevron').classList.contains('is-turning-open')])"""
+    opened = page.evaluate(entering, exercise)
+    chk(len(opened) == 1 and opened[0][1:] == [True, True], 'M23 o 2A entra e gira a seta (%s)' % opened)
+    wait(page, 900)
+    page.click('.set[data-id="%s"][data-index="0"]' % opened[0][0])
+    turn = page.evaluate(entering, opened[0][0])
+    chk(len(turn) == 1 and turn[0][0] != opened[0][0] and turn[0][1:] == [True, True],
+        'M23 uma série depois, o 2B entra no lugar (%s)' % turn)
     context.close()
 
     # ---- M24 a M26: recolhíveis animam abrindo e fechando ----
