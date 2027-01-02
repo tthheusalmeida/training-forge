@@ -51,7 +51,8 @@ O Forja acompanha séries, cargas, corridas, atividades (luta, natação, o que 
 
 - **Hoje:** duas seções, **Treino** e **Hábitos N/M** (hábitos, atividades, peso e bônus). Abre em Treino, ou em Hábitos nos dias sem treino. As séries são marcadas com um toque; só o exercício da vez fica aberto (no superset ele alterna a cada série) e os demais viram botões compactos. Dica e vídeo abrem a um toque.
 - **Sugestão de subir carga** quando você completa as repetições, e programa progressivo de corrida.
-- **Plano:** semana e treinos editáveis, de domingo a sábado.
+- **Plano:** semana e treinos editáveis, de domingo a sábado. Mudar o A, B ou C vale **de hoje em diante**: os dias já feitos continuam mostrando o treino da época.
+- **Treino avulso** (L-sit, front lever, outra modalidade): em "Trocar treino do dia", entra no lugar do treino do dia, com aviso na tela e a mesma pontuação. Dá para salvar em **Meus treinos** e repetir quando quiser.
 - **Hábitos e atividades** configuráveis, cada um com sua meta.
 
 ### Jogo
