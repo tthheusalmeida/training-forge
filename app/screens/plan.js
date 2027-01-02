@@ -32,6 +32,27 @@
     });
     return parts.length ? parts.join(' + ') + ' • ' : '';
   }
+  /* Treinos avulsos guardados para repetir; são usados em Hoje > Trocar treino do dia. */
+  function savedWorkoutsCard() {
+    var saved = context.appState.settings.savedWorkouts || [];
+    if (!saved.length) return '';
+    return (
+      cardOpening('Meus treinos') +
+      '<p class="small">Para usar: em Hoje, "Trocar treino do dia" e "Treino avulso".</p>' +
+      saved
+        .map(function (workout) {
+          return (
+            '<div class="row space-between saved-workout"><span class="grow">' +
+            escapeHtml(workout.name) +
+            '</span><button class="button ghost small-size" data-action="openSheet" data-sheet="removeSavedWorkout" data-id="' +
+            workout.id +
+            '">Remover</button></div>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
   function viewPlan() {
     var settings = context.appState.settings,
       week = Forja.programWeek(context.appState, today()),
@@ -172,6 +193,7 @@
         renderIcon('plus', 20) +
         ' Adicionar exercício</button><div class="small" style="margin-top:12px">Exercícios com o mesmo número de superset (2A e 2B) são feitos em sequência: um, depois o outro, descanso de 1:30 a 2 min.</div></div>';
     }
+    html += savedWorkoutsCard();
     return html + '</div>';
   }
 

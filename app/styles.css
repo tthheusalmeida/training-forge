@@ -3730,3 +3730,25 @@ img[hidden] {
     height: 30px;
   }
 }
+
+/* treino avulso */
+.ad-hoc-notice {
+  margin: var(--space-2) 0;
+}
+.ad-hoc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.ad-hoc-saved {
+  margin: 0;
+  text-align: center;
+}
+.ad-hoc-edit {
+  margin-top: var(--space-2);
+}
+.saved-workout {
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}

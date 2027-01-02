@@ -123,11 +123,30 @@
       '<button class="button ghost" data-action="closeSheet">Cancelar</button>'
     );
   }
+  /* Entrada para o treino avulso, dentro de "Trocar treino do dia". */
+  function adHocEntry() {
+    var state = context.appState,
+      key = Forja.workoutFor(state, context.date);
+    if (!Forja.canStartAdHoc(state, context.date))
+      return (
+        '<p class="small">' +
+        (key === 'X'
+          ? 'O treino avulso de hoje já começou.'
+          : 'O treino deste dia já foi completado: o avulso não entra no lugar dele.') +
+        '</p>'
+      );
+    var replaced = key === 'X' ? state.logs[context.date].custom.replaces : key;
+    return (
+      '<button class="button ghost" data-action="openSheet" data-sheet="adHoc">Treino avulso, no lugar ' +
+      window.ForjaScreens.replacedLabel(replaced) +
+      '</button>'
+    );
+  }
   function sheetHtml() {
     var current = context.sheet,
       html = '';
     if (current.name === 'series') {
-      var setExercise = Forja.currentExercise(context.appState, current.id),
+      var setExercise = Forja.exerciseOn(context.appState, context.date, current.id),
         today = Forja.exerciseToday(context.appState, setExercise, context.date),
         currentSet = today.sets[current.index];
       var kind = setExercise.kind;
@@ -287,6 +306,7 @@
         option('C', 'C • ' + escapeHtml(context.appState.plan.C.sub)) +
         option('R', 'Corrida') +
         option(null, 'Descanso') +
+        adHocEntry() +
         (todayWorkoutKey !== 'R' &&
         !(
           context.appState.logs[context.date] &&
@@ -330,14 +350,63 @@
         '</div>' +
         weekdayActivities(pickedWeekday) +
         '<button class="button ghost" data-action="closeSheet">Fechar</button>';
-    } else if (current.name === 'exercise' || current.name === 'exerciseNew') {
-      var editedExercise =
-        current.name === 'exercise'
-          ? Forja.currentExercise(context.appState, current.id)
-          : { n: '', o: '', sets: 3, min: 8, max: 12, kind: 'kg', load: 0, g: '', tip: '', q: '' };
+    } else if (current.name === 'adHoc') {
+      var savedWorkouts = context.appState.settings.savedWorkouts || [];
+      var todayKey = Forja.workoutFor(context.appState, context.date);
+      html =
+        '<h2 class="heading-2">Treino avulso</h2><p class="note-box">Entra <b>no lugar ' +
+        window.ForjaScreens.replacedLabel(
+          todayKey === 'X' ? context.appState.logs[context.date].custom.replaces : todayKey,
+        ) +
+        '</b> neste dia. A pontuação é a mesma.</p>' +
+        (savedWorkouts.length
+          ? '<p class="caption">Meus treinos</p>' +
+            savedWorkouts
+              .map(function (saved) {
+                return (
+                  '<button class="button ghost" data-action="startAdHoc" data-id="' +
+                  saved.id +
+                  '">' +
+                  escapeHtml(saved.name) +
+                  '</button>'
+                );
+              })
+              .join('')
+          : '') +
+        field('ad-hoc-name', 'Nome do treino novo', '', 'maxlength="40" autocomplete="off" placeholder="L-sit"') +
+        '<button class="button" data-action="startAdHoc">Começar</button>';
+    } else if (current.name === 'removeSavedWorkout') {
+      var removed = (context.appState.settings.savedWorkouts || []).filter(function (saved) {
+        return saved.id === current.id;
+      })[0];
+      html =
+        '<h2 class="heading-2">Remover de Meus treinos?</h2><p class="small">' +
+        escapeHtml(removed ? removed.name : '') +
+        '. Os dias em que você fez esse treino não mudam.</p><button class="button danger" data-action="confirmRemoveSavedWorkout" data-id="' +
+        current.id +
+        '">Remover</button><button class="button ghost" data-action="closeSheet">Cancelar</button>';
+    } else if (current.name === 'exerciseRename') {
+      html =
+        '<h2 class="heading-2">Mudou o nome</h2><p class="small">Esse exercício já tem séries registradas. O que é <b>' +
+        escapeHtml(current.values.n) +
+        '</b>?</p><button class="button" data-action="confirmExerciseName" data-key="same">O mesmo exercício, só corrigi o nome</button>' +
+        '<button class="button ghost" data-action="confirmExerciseName" data-key="new">Outro exercício (começa histórico novo)</button>';
+    } else if (
+      current.name === 'exercise' ||
+      current.name === 'exerciseNew' ||
+      current.name === 'adHocExercise' ||
+      current.name === 'adHocExerciseNew'
+    ) {
+      var isAdHocForm = current.name.indexOf('adHoc') === 0,
+        isEditing = current.name === 'exercise' || current.name === 'adHocExercise';
+      var editedExercise = isEditing
+        ? isAdHocForm
+          ? Forja.exerciseOn(context.appState, context.date, current.id)
+          : Forja.currentExercise(context.appState, current.id)
+        : { n: '', o: '', sets: 3, min: 8, max: 12, kind: 'kg', load: 0, g: '', tip: '', q: '' };
       html =
         '<h2 class="heading-2">' +
-        (current.name === 'exercise' ? 'Editar exercício' : 'Novo exercício') +
+        (isEditing ? 'Editar exercício' : 'Novo exercício') +
         '</h2>' +
         field('exercise-name', 'Nome', editedExercise.n, 'maxlength="60"') +
         '<div class="three-columns">' +
@@ -360,6 +429,12 @@
         '</textarea></div><button class="button" data-action="saveExercise" data-id="' +
         (current.id || '') +
         '">Salvar</button>' +
+        (current.name === 'adHocExercise' &&
+        !((context.appState.logs[context.date].sets || {})[current.id] || []).some(Boolean)
+          ? '<button class="button danger" data-action="removeAdHocExercise" data-id="' +
+            current.id +
+            '">Remover exercício</button>'
+          : '') +
         (current.name === 'exercise'
           ? '<div class="two-columns"><button class="button ghost small-size" data-action="moveExercise" data-id="' +
             current.id +
