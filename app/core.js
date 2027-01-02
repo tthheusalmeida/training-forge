@@ -439,6 +439,7 @@
         schedule: { 0: null, 1: 'A', 2: 'R', 3: 'B', 4: 'R', 5: 'C', 6: null },
         activities: [defaultActivity()],
         exArchive: {},
+        savedWorkouts: [],
         habitDefs: defaultHabitDefs(),
         icsSeq: 0,
         icsAt: null,
@@ -499,6 +500,8 @@
   var DATE_PATTERN = /^\d{4}-\d\d-\d\d$/,
     TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/,
     WORKOUT_KEYS = ['A', 'B', 'C', 'R'],
+    /* um dia registrado também pode ser um treino avulso; a semana não */
+    LOG_WORKOUT_KEYS = ['A', 'B', 'C', 'R', 'X'],
     ID_PATTERN = /^[A-Za-z0-9_-]{1,24}$/;
   function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -757,8 +760,50 @@
       ex: exercises,
     };
   }
+  function normalizeExerciseList(list) {
+    var seen = {},
+      result = [];
+    (Array.isArray(list) ? list : []).forEach(function (exercise) {
+      var normalized = normalizeExercise(exercise);
+      if (normalized && !seen[normalized.id]) {
+        seen[normalized.id] = 1;
+        result.push(normalized);
+      }
+    });
+    return result;
+  }
+  function normalizeSavedWorkouts(list) {
+    return (Array.isArray(list) ? list : [])
+      .filter(function (saved) {
+        return isObject(saved) && typeof saved.id === 'string' && ID_PATTERN.test(saved.id);
+      })
+      .slice(0, SAVED_WORKOUTS_LIMIT)
+      .map(function (saved) {
+        return {
+          id: saved.id,
+          name: stringOr(saved.name, '').trim().slice(0, 40) || 'Treino avulso',
+          ex: normalizeExerciseList(saved.ex),
+        };
+      });
+  }
   function normalizeLog(log) {
     var normalized = {};
+    if (isObject(log.custom)) {
+      normalized.custom = {
+        name: stringOr(log.custom.name, '').trim().slice(0, 40) || 'Treino avulso',
+        ex: normalizeExerciseList(log.custom.ex),
+        replaces: WORKOUT_KEYS.indexOf(log.custom.replaces) >= 0 ? log.custom.replaces : null,
+      };
+      if (typeof log.custom.savedId === 'string' && ID_PATTERN.test(log.custom.savedId))
+        normalized.custom.savedId = log.custom.savedId;
+    }
+    if (isObject(log.done) && ['A', 'B', 'C'].indexOf(log.done.k) >= 0)
+      normalized.done = {
+        k: log.done.k,
+        name: stringOr(log.done.name, '') || 'Treino ' + log.done.k,
+        sub: stringOr(log.done.sub, ''),
+        ex: normalizeExerciseList(log.done.ex),
+      };
     if (isObject(log.sets)) {
       normalized.sets = {};
       Object.keys(log.sets).forEach(function (id) {
@@ -828,7 +873,7 @@
         return list.indexOf(activityId) === index;
       });
     if (log.runOn) normalized.runOn = true;
-    if (log.wk !== undefined && (log.wk === null || WORKOUT_KEYS.indexOf(log.wk) >= 0)) normalized.wk = log.wk;
+    if (log.wk !== undefined && (log.wk === null || LOG_WORKOUT_KEYS.indexOf(log.wk) >= 0)) normalized.wk = log.wk;
     if (isObject(log.snap) && Array.isArray(log.snap.hd)) {
       normalized.snap = {
         hd: log.snap.hd.filter(function (habitId) {
@@ -836,7 +881,7 @@
         }),
         v: isObject(log.snap.v) ? log.snap.v : {},
         k:
-          log.snap.k === undefined || log.snap.k === null || WORKOUT_KEYS.indexOf(log.snap.k) >= 0
+          log.snap.k === undefined || log.snap.k === null || LOG_WORKOUT_KEYS.indexOf(log.snap.k) >= 0
             ? log.snap.k === undefined
               ? null
               : log.snap.k
@@ -882,6 +927,7 @@
       notif: { on: !!notifications.on, items: normalizeReminders(notifications.items) },
       habitDefs: normalizeHabitDefinitions(settings.habitDefs),
       exArchive: normalizeExerciseArchive(settings.exArchive),
+      savedWorkouts: normalizeSavedWorkouts(settings.savedWorkouts),
       icsSeq: Math.round(numberWithin(settings.icsSeq, 0, 0, 1e6)),
       icsAt: typeof settings.icsAt === 'string' && DATE_PATTERN.test(settings.icsAt) ? settings.icsAt : null,
     };
@@ -1155,15 +1201,23 @@
     });
     return total;
   }
-  function plannedSets(state, key) {
-    var workout = state.plan[key];
+  /* ---- Qual treino vale numa data ----
+     X = treino avulso, guardado no próprio dia. Dia passado com retrato (done) mostra o treino da época. */
+  function workoutOn(state, date, key) {
+    var log = (date && state.logs[date]) || {};
+    if (key === 'X') return log.custom || null;
+    if (log.done && log.done.k === key) return log.done;
+    return state.plan[key] || null;
+  }
+  function plannedSets(state, key, date) {
+    var workout = workoutOn(state, date, key);
     if (!workout) return 0;
     return workout.ex.reduce(function (total, exercise) {
       return total + exercise.sets;
     }, 0);
   }
   function doneSetsOfPlan(state, date, key) {
-    var workout = state.plan[key],
+    var workout = workoutOn(state, date, key),
       log = state.logs[date],
       total = 0;
     if (!workout || !log || !log.sets) return 0;
@@ -1176,8 +1230,8 @@
   }
 
   function liveComplete(state, date, key) {
-    var total = key && state.plan[key] ? plannedSets(state, key) : 0;
-    return !!(key && state.plan[key] && total > 0 && doneSetsOfPlan(state, date, key) >= total);
+    var total = key ? plannedSets(state, key, date) : 0;
+    return total > 0 && doneSetsOfPlan(state, date, key) >= total;
   }
   /* Grava o retrato do dia (hábitos cumpridos e treino completo) com as metas da época.
      Ao reeditar um dia, só reavalia o que mudou; o resto continua como estava. */
@@ -1223,7 +1277,7 @@
     var log = state.logs[date] || {};
     var sets = countSets(log),
       key = workoutFor(state, date);
-    var complete = log.snap ? !!(key && state.plan[key] && log.snap.cmp) : liveComplete(state, date, key);
+    var complete = log.snap ? !!(key && workoutOn(state, date, key) && log.snap.cmp) : liveComplete(state, date, key);
     var keys = log.snap ? (Array.isArray(log.snap.act) ? log.snap.act : HABITS) : habitKeys(state);
     var habits = keys.filter(function (habitId) {
       return habitDone(state, date, habitId);
@@ -1523,14 +1577,118 @@
     });
     return sessions.length ? sessions[sessions.length - 1] : null;
   }
+  function findExercise(workout, id) {
+    return (
+      ((workout && workout.ex) || []).filter(function (exercise) {
+        return exercise.id === id;
+      })[0] || null
+    );
+  }
+  /* O exercício como existe hoje: nos treinos padrão, nos salvos ou em um avulso já registrado. */
   function currentExercise(state, id) {
-    var found = null;
-    ['A', 'B', 'C'].forEach(function (planKey) {
-      state.plan[planKey].ex.forEach(function (exercise) {
-        if (exercise.id === id) found = exercise;
-      });
+    var workouts = [state.plan.A, state.plan.B, state.plan.C].concat(state.settings.savedWorkouts || []);
+    for (var index = 0; index < workouts.length; index++) {
+      var found = findExercise(workouts[index], id);
+      if (found) return found;
+    }
+    var dates = Object.keys(state.logs).sort().reverse();
+    for (var position = 0; position < dates.length; position++) {
+      var adHoc = findExercise(state.logs[dates[position]].custom, id);
+      if (adHoc) return adHoc;
+    }
+    return null;
+  }
+  /* O exercício como vale naquela data (é o que as telas do dia usam). */
+  function exerciseOn(state, date, id) {
+    return findExercise(workoutOn(state, date, workoutFor(state, date)), id) || currentExercise(state, id);
+  }
+
+  /* ---- Nada retroativo: antes de mudar um treino padrão, os dias passados guardam o que ele era ---- */
+  function freezeWorkouts(state, today) {
+    freezePastDays(state, today);
+    Object.keys(state.logs).forEach(function (date) {
+      var log = state.logs[date],
+        key = workoutFor(state, date);
+      if (date > today || log.done || !countSets(log) || ['A', 'B', 'C'].indexOf(key) < 0) return;
+      /* hoje só entra se o treino já foi completado: senão, a mudança vale para ele */
+      var isToday = date === today;
+      if (isToday && !liveComplete(state, date, key)) return;
+      if (isToday) stampDay(state, date);
+      var workout = state.plan[key];
+      log.done = { k: key, name: workout.name, sub: workout.sub, ex: copyExercises(workout.ex) };
     });
-    return found;
+  }
+  function copyExercises(list) {
+    return list.map(function (exercise) {
+      return Object.assign({}, exercise);
+    });
+  }
+
+  /* ---- Treino avulso: entra no lugar do treino do dia, com a mesma pontuação ---- */
+  var SAVED_WORKOUTS_LIMIT = 20;
+  function hasAdHocSets(state, date) {
+    return doneSetsOfPlan(state, date, 'X') > 0;
+  }
+  /* Não dá para trocar um treino já completado (o XP dele sairia) nem um avulso já começado. */
+  function canStartAdHoc(state, date) {
+    var key = workoutFor(state, date);
+    if (key === 'X') return !hasAdHocSets(state, date);
+    return !dayBreakdown(state, date).complete;
+  }
+  function startAdHoc(state, date, name, savedId) {
+    if (!canStartAdHoc(state, date)) return false;
+    var saved = (state.settings.savedWorkouts || []).filter(function (workout) {
+      return workout.id === savedId;
+    })[0];
+    var log = (state.logs[date] = state.logs[date] || {});
+    var previousKey = workoutFor(state, date);
+    log.custom = {
+      name:
+        (saved
+          ? saved.name
+          : String(name || '')
+              .trim()
+              .slice(0, 40)) || 'Treino avulso',
+      ex: saved ? copyExercises(saved.ex) : [],
+      replaces: previousKey === 'X' ? log.custom.replaces : previousKey,
+    };
+    if (saved) log.custom.savedId = saved.id;
+    log.wk = 'X';
+    return true;
+  }
+  /* Volta ao treino que o avulso substituiu, enquanto nenhuma série dele foi marcada. */
+  function cancelAdHoc(state, date) {
+    var log = state.logs[date];
+    if (!log || !log.custom || workoutFor(state, date) !== 'X' || hasAdHocSets(state, date)) return false;
+    var replaced = log.custom.replaces;
+    delete log.custom;
+    delete log.wk;
+    if (workoutFor(state, date) !== replaced) log.wk = replaced;
+    return true;
+  }
+  /* Guarda o avulso do dia em "Meus treinos" (ou atualiza o que já estava salvo). */
+  function saveAdHoc(state, date, id) {
+    var log = state.logs[date];
+    if (!log || !log.custom || !log.custom.ex.length) return false;
+    var list = (state.settings.savedWorkouts = state.settings.savedWorkouts || []);
+    var saved = list.filter(function (workout) {
+      return workout.id === log.custom.savedId;
+    })[0];
+    if (!saved) {
+      if (list.length >= SAVED_WORKOUTS_LIMIT) return false;
+      saved = { id: id };
+      list.push(saved);
+      log.custom.savedId = id;
+    }
+    saved.name = log.custom.name;
+    saved.ex = copyExercises(log.custom.ex);
+    return true;
+  }
+  /* Os dias em que ele foi feito têm a própria cópia: remover daqui não muda nenhum. */
+  function removeSavedWorkout(state, id) {
+    state.settings.savedWorkouts = (state.settings.savedWorkouts || []).filter(function (workout) {
+      return workout.id !== id;
+    });
   }
 
   /* Estado do exercício na data: carga de hoje, meta por série, séries registradas e sugestão. */
@@ -1603,7 +1761,7 @@
 
   /* Exercício da vez: o primeiro pendente. No superset, o do par com menos séries feitas (2A, 2B, 2A...). */
   function exerciseOfTurn(state, planKey, date) {
-    var workout = state.plan[planKey];
+    var workout = workoutOn(state, date, planKey);
     if (!workout) return null;
     var pending = workout.ex
       .map(function (exercise) {
@@ -2061,7 +2219,7 @@
         }
         if (currentDate < settings.start) continue;
         var workoutKey = workoutFor(state, currentDate);
-        if (workoutKey === 'A' || workoutKey === 'B' || workoutKey === 'C') {
+        if (['A', 'B', 'C', 'X'].indexOf(workoutKey) >= 0) {
           if (weekBreakdown.complete) {
             week.planned++;
             week.done++;
@@ -2295,6 +2453,15 @@
     periodRange: periodRange,
     defaultPeriod: defaultPeriod,
     archiveExercise: archiveExercise,
+    workoutOn: workoutOn,
+    exerciseOn: exerciseOn,
+    freezeWorkouts: freezeWorkouts,
+    canStartAdHoc: canStartAdHoc,
+    startAdHoc: startAdHoc,
+    cancelAdHoc: cancelAdHoc,
+    saveAdHoc: saveAdHoc,
+    removeSavedWorkout: removeSavedWorkout,
+    SAVED_WORKOUTS_LIMIT: SAVED_WORKOUTS_LIMIT,
     normalizeExerciseArchive: normalizeExerciseArchive,
     XP: XP,
     HABITS: HABITS,
