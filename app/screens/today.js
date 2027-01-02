@@ -18,6 +18,7 @@
   var renderIcon = window.ForjaComponents.renderIcon;
   var segmentedTabs = window.ForjaComponents.segmentedTabs;
   var timeLine = window.ForjaScreens.timeLine;
+  var replacedLabel = window.ForjaScreens.replacedLabel;
 
   /* ---------- HOJE ---------- */
   function renderExerciseBlock(exercise, planKey, turnId) {
@@ -25,7 +26,7 @@
     var isOpen = context.openOverrides[context.date + exercise.id];
     if (isOpen === undefined) isOpen = exercise.id === turnId;
     var group =
-      context.appState.plan[planKey].ex.filter(function (other) {
+      Forja.workoutOn(context.appState, context.date, planKey).ex.filter(function (other) {
         return other.g && other.g === exercise.g;
       }).length > 1;
     var repsRange = exercise.min === exercise.max ? exercise.min : exercise.min + '-' + exercise.max;
@@ -155,6 +156,11 @@
         ' <a href="' +
         Forja.videoSearchUrl(exercise.q || exercise.n + ' execução') +
         '" target="_blank" rel="noopener">Ver vídeo</a></div></details>';
+      if (planKey === 'X')
+        html +=
+          '<button class="button ghost small-size ad-hoc-edit" data-action="openSheet" data-sheet="adHocExercise" data-id="' +
+          exercise.id +
+          '">Editar exercício</button>';
     }
     return html + '</div>';
   }
@@ -191,6 +197,29 @@
     var log = context.appState.logs[context.date];
     return !!(log && (log.runOn || (log.run && (log.run.done || log.run.min || log.run.km))));
   }
+  /* Botões do treino avulso: incluir exercício, guardar para repetir e voltar ao treino do dia. */
+  function adHocActions(custom) {
+    var saved = (context.appState.settings.savedWorkouts || []).filter(function (workout) {
+        return workout.id === custom.savedId;
+      })[0],
+      isUpToDate = !!saved && JSON.stringify(saved.ex) === JSON.stringify(custom.ex);
+    var html =
+      '<div class="stack-8 ad-hoc-actions"><button class="button ghost" data-action="openSheet" data-sheet="adHocExerciseNew">' +
+      renderIcon('plus', 20) +
+      ' Adicionar exercício</button>';
+    if (custom.ex.length)
+      html += isUpToDate
+        ? '<p class="small ad-hoc-saved">Salvo em Meus treinos.</p>'
+        : '<button class="button ghost" data-action="saveAdHoc">' +
+          (saved ? 'Atualizar em Meus treinos' : 'Salvar em Meus treinos') +
+          '</button>';
+    if (!Forja.doneSetsOfPlan(context.appState, context.date, 'X'))
+      html +=
+        '<button class="button ghost" data-action="cancelAdHoc">Voltar ao treino ' +
+        replacedLabel(custom.replaces).replace(/^d[ao] /, '') +
+        '</button>';
+    return html + '</div>';
+  }
   function workoutCard() {
     var key = Forja.workoutFor(context.appState, context.date),
       breakdown = Forja.dayBreakdown(context.appState, context.date);
@@ -208,10 +237,15 @@
         '</div>' +
         extra
       );
-    if (key && key !== 'R' && context.appState.plan[key] && !context.appState.plan[key].ex.length)
+    var workout = key && key !== 'R' ? Forja.workoutOn(context.appState, context.date, key) : null;
+    var isAdHoc = key === 'X' && !!workout;
+    var adHocNotice = isAdHoc
+      ? '<p class="note-box ad-hoc-notice"><b>Treino avulso</b> no lugar ' + replacedLabel(workout.replaces) + '</p>'
+      : '';
+    if (workout && !isAdHoc && !workout.ex.length)
       return (
         '<div class="card"><h2 class="heading-2">' +
-        escapeHtml(context.appState.plan[key].name) +
+        escapeHtml(workout.name) +
         '</h2><p class="small" style="margin:8px 0 12px">Este treino ainda não tem exercícios.</p><button class="button" data-action="editWorkoutPlan" data-key="' +
         key +
         '">Adicione exercícios</button>' +
@@ -219,22 +253,23 @@
         '</div>' +
         extra
       );
-    if (key && context.appState.plan[key] && key !== 'R') {
-      var workout = context.appState.plan[key],
-        doneSets = Forja.doneSetsOfPlan(context.appState, context.date, key),
-        totalSets = Forja.plannedSets(context.appState, key);
+    if (workout) {
+      var doneSets = Forja.doneSetsOfPlan(context.appState, context.date, key),
+        totalSets = Forja.plannedSets(context.appState, key, context.date);
       var html =
         '<div class="card today-card workout-card"><div class="row workout-head">' +
         renderIcon('swords', 22) +
         '<div class="grow"><h2 class="heading-2">' +
         escapeHtml(workout.name) +
         '</h2><div class="small">' +
-        escapeHtml(workout.sub) +
+        (isAdHoc ? 'Mesma pontuação dos outros treinos' : escapeHtml(workout.sub)) +
         '</div>' +
-        timeLine('train') +
+        (isAdHoc ? '' : timeLine('train')) +
         '</div><button class="icon-button" data-action="openSheet" data-sheet="workoutOfDay" aria-label="Trocar treino do dia" title="Trocar treino do dia">' +
         renderIcon('swap', 22) +
-        '</button></div><div class="row space-between small workout-progress"><span>' +
+        '</button></div>' +
+        adHocNotice +
+        '<div class="row space-between small workout-progress"><span>' +
         doneSets +
         ' de ' +
         totalSets +
@@ -251,7 +286,7 @@
       workout.ex.forEach(function (exercise) {
         html += renderExerciseBlock(exercise, key, turnId);
       });
-      return html + '</div></div>' + extra;
+      return html + '</div>' + (isAdHoc ? adHocActions(workout) : '') + '</div>' + extra;
     }
     if (key === 'R') return renderRunCard(swapButton);
     return (

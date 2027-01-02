@@ -701,7 +701,7 @@
     toggleSet: function (element) {
       var id = element.dataset.id,
         index = +element.dataset.index,
-        exercise = Forja.currentExercise(context.appState, id),
+        exercise = Forja.exerciseOn(context.appState, context.date, id),
         today = Forja.exerciseToday(context.appState, exercise, context.date);
       if (today.sets[index]) {
         context.sheet = { name: 'series', id: id, index: index };
@@ -735,7 +735,7 @@
     },
     saveSet: function () {
       var current = context.sheet,
-        exercise = Forja.currentExercise(context.appState, current.id),
+        exercise = Forja.exerciseOn(context.appState, context.date, current.id),
         reps = readNumber('set-reps', false),
         load = exercise.kind === 'tempo' ? 0 : readNumber('set-load', false);
       if (!(reps > 0)) return;
@@ -762,7 +762,7 @@
     },
     changeLoad: function (element) {
       var id = element.dataset.id,
-        exercise = Forja.currentExercise(context.appState, id),
+        exercise = Forja.exerciseOn(context.appState, context.date, id),
         today = Forja.exerciseToday(context.appState, exercise, context.date),
         newLoad = Math.max(0, Math.round((today.load + +element.dataset.delta) * 10) / 10);
       commit(
@@ -781,7 +781,7 @@
     },
     applySuggestion: function (element) {
       var id = element.dataset.id,
-        exercise = Forja.currentExercise(context.appState, id),
+        exercise = Forja.exerciseOn(context.appState, context.date, id),
         today = Forja.exerciseToday(context.appState, exercise, context.date);
       commit(
         function () {
@@ -1239,10 +1239,20 @@
         tip: queryElement('#exercise-tip').value || '',
       };
       if (values.max < values.min) values.max = values.min;
-      var workout = context.appState.plan[context.planTab],
+      var isAdHoc = context.sheet.name.indexOf('adHoc') === 0;
+      /* treino padrão: os dias passados guardam como ele era antes da mudança */
+      if (!isAdHoc) Forja.freezeWorkouts(context.appState, today());
+      var workout = isAdHoc ? context.appState.logs[context.date].custom : context.appState.plan[context.planTab],
         id = element.dataset.id;
       if (id) {
-        var exercise = Forja.currentExercise(context.appState, id);
+        var exercise = workout.ex.filter(function (other) {
+          return other.id === id;
+        })[0];
+        if (!isAdHoc && exercise.n !== name && Forja.sessionsOf(context.appState, id).length) {
+          context.sheet = { name: 'exerciseRename', id: id, values: values };
+          render();
+          return;
+        }
         Object.assign(exercise, values, { q: exercise.n === name ? exercise.q : '' });
       } else {
         values.id = 'x' + Date.now().toString(36);
@@ -1255,7 +1265,71 @@
       save();
       render();
     },
+    confirmExerciseName: function (element) {
+      var current = context.sheet,
+        workout = context.appState.plan[context.planTab];
+      var index = workout.ex.findIndex(function (exercise) {
+        return exercise.id === current.id;
+      });
+      var exercise = workout.ex[index];
+      if (element.dataset.key === 'new') {
+        Forja.archiveExercise(context.appState, exercise);
+        workout.ex[index] = Object.assign({}, exercise, current.values, { id: 'x' + Date.now().toString(36), q: '' });
+      } else Object.assign(exercise, current.values, { q: '' });
+      context.sheet = null;
+      save();
+      render();
+    },
+    startAdHoc: function (element) {
+      var id = element.dataset.id,
+        name = id ? '' : queryElement('#ad-hoc-name').value.trim();
+      if (!id && !name) {
+        queryElement('#ad-hoc-name').focus();
+        return;
+      }
+      context.sheet = null;
+      context.todaySection = 'workout';
+      commit(
+        function () {
+          Forja.startAdHoc(context.appState, context.date, name, id);
+        },
+        { quiet: true },
+      );
+    },
+    cancelAdHoc: function () {
+      commit(
+        function () {
+          Forja.cancelAdHoc(context.appState, context.date);
+        },
+        { quiet: true },
+      );
+    },
+    saveAdHoc: function () {
+      Forja.saveAdHoc(context.appState, context.date, 's' + Date.now().toString(36));
+      save();
+      render();
+    },
+    removeAdHocExercise: function (element) {
+      var id = element.dataset.id;
+      context.sheet = null;
+      commit(
+        function () {
+          var custom = context.appState.logs[context.date].custom;
+          custom.ex = custom.ex.filter(function (exercise) {
+            return exercise.id !== id;
+          });
+        },
+        { quiet: true },
+      );
+    },
+    confirmRemoveSavedWorkout: function (element) {
+      Forja.removeSavedWorkout(context.appState, element.dataset.id);
+      context.sheet = null;
+      save();
+      render();
+    },
     moveExercise: function (element) {
+      Forja.freezeWorkouts(context.appState, today());
       var workout = context.appState.plan[context.planTab],
         index = workout.ex.findIndex(function (exercise) {
           return exercise.id === element.dataset.id;
@@ -1270,6 +1344,7 @@
       render();
     },
     confirmDeleteExercise: function (element) {
+      Forja.freezeWorkouts(context.appState, today());
       var workout = context.appState.plan[context.planTab];
       var gone = workout.ex.filter(function (exercise) {
         return exercise.id === element.dataset.id;
@@ -1283,6 +1358,7 @@
       render();
     },
     saveWorkoutName: function () {
+      Forja.freezeWorkouts(context.appState, today());
       var workout = context.appState.plan[context.planTab];
       workout.name = (queryElement('#workout-name').value || '').trim() || workout.name;
       workout.sub = (queryElement('#workout-subtitle').value || '').trim() || workout.sub;
@@ -1914,15 +1990,17 @@
     var workoutKey = Forja.workoutFor(context.appState, isoDate),
       goals = context.appState.settings.habits,
       values = Forja.habitValues(context.appState, isoDate);
-    if (reminder.id === 'train')
-      return workoutKey && context.appState.plan[workoutKey] && workoutKey !== 'R'
-        ? context.appState.plan[workoutKey].name +
+    if (reminder.id === 'train') {
+      var workout = workoutKey && workoutKey !== 'R' && Forja.workoutOn(context.appState, isoDate, workoutKey);
+      return workout
+        ? workout.name +
             ': ' +
-            context.appState.plan[workoutKey].sub +
+            workout.sub +
             '. ' +
-            Forja.plannedSets(context.appState, workoutKey) +
+            Forja.plannedSets(context.appState, workoutKey, isoDate) +
             ' séries, cerca de 50 min.'
         : 'Hoje não tem treino de força agendado.';
+    }
     if (reminder.id === 'run')
       return (
         'Corrida da semana ' +

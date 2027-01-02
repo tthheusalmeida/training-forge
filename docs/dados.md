@@ -40,3 +40,9 @@ Em `migrate` (idempotente). Campos antigos `fightDone`, `fightOn`, `settings.fig
 - Se o JSON salvo estiver ilegível: copiado para `forja.v1.corrupt`, aviso próprio, e nada é sobrescrito sem ação do usuário.
 - Mudar campo/forma de dado: novo código em `migrate`, teste de idempotência, e manter leitura do formato anterior.
 - Backup: Ajustes → Exportar (arquivo), Copiar como texto, e "Último backup" visível. `navigator.storage.persist()` é pedido na abertura.
+
+## Treino avulso e retratos
+
+- `logs[data].wk = 'X'`: o dia usa o treino avulso guardado em `logs[data].custom` (`name`, `ex`, `replaces`, `savedId`). A semana nunca recebe `X`.
+- `settings.savedWorkouts` (`id`, `name`, `ex`, até 20): "Meus treinos". Os dias têm cópia própria, então remover um salvo não muda o passado.
+- `logs[data].done` (`k`, `name`, `sub`, `ex`): retrato do A, B ou C de um dia passado, gravado **antes** de o treino ser alterado (`freezeWorkouts`). Dias anteriores a esta versão só passam a ter retrato na primeira alteração.

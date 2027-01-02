@@ -40,5 +40,7 @@ Formato: decisão → motivo. Só mude com um bom motivo e atualize aqui.
 32. **Ajustes e Sobre em cartões recolhíveis** → menos rolagem sem tirar função.
 33. **Tema Sistema/Claro/Escuro, padrão Sistema, em chave própria** (`forja.v1.theme`) → é preferência do aparelho, não dado: sem migração e fora do backup. Quem usa o celular no escuro passa a ver o app escuro.
 34. **Homem/Mulher escolhe o mascote** (`settings.gender`, padrão `male`) → pedido do dono; não altera treino, XP nem metas.
+35. **Treino avulso no lugar do treino do dia** (`wk = X`, mesma pontuação, salvar é opcional) → pedido do dono; não há letras extras. Não entra no lugar de um treino já completado, para o XP não sair.
+36. **Mudar A, B ou C não é retroativo** (retrato por dia; ao renomear exercício com histórico o app pergunta se é outro) → pedido do dono.
 
 O processo por trás (crítico × implementador, rodadas, critérios de aceitação) está em `historico/` e só deve ser lido se alguém pedir.

@@ -54,6 +54,11 @@
       '</div>'
     );
   }
+  /* O que o treino avulso substituiu, para ler em "no lugar ...". */
+  function replacedLabel(key) {
+    if (key === 'R') return 'da corrida';
+    return key ? 'do Treino ' + key : 'do descanso';
+  }
   /* ---------- PLANO ---------- */
   function currentActivities() {
     return context.appState.settings.activities.filter(function (activity) {
@@ -73,6 +78,7 @@
   ForjaScreens.goalLine = goalLine;
   ForjaScreens.itemOf = itemOf;
   ForjaScreens.timeLine = timeLine;
+  ForjaScreens.replacedLabel = replacedLabel;
   ForjaScreens.currentActivities = currentActivities;
   ForjaScreens.runDays = runDays;
 })();

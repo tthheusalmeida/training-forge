@@ -1292,4 +1292,84 @@ test('gênero do mascote: padrão, dado antigo, inválido, idempotência e backu
   assert.strictEqual(core.totalXP(migrated), xp);
 });
 
+const day = '2027-01-01';
+const holdExercise = { id: 'lsit', o: '1', n: 'L-sit', sets: 2, min: 10, max: 20, kind: 'tempo', load: 0, g: '' };
+
+test('avulso entra no lugar do treino do dia, com a mesma pontuação', () => {
+  const state = core.defaultState(day);
+  state.settings.schedule[core.weekdayOf(day)] = 'A';
+  assert.strictEqual(core.startAdHoc(state, day, 'Front lever'), true);
+  assert.strictEqual(core.workoutFor(state, day), 'X');
+  assert.strictEqual(state.logs[day].custom.replaces, 'A');
+  state.logs[day].custom.ex = [holdExercise];
+  state.logs[day].sets = {
+    lsit: [
+      { r: 10, l: 0 },
+      { r: 10, l: 0 },
+    ],
+  };
+  core.stampDay(state, day);
+  const breakdown = core.dayBreakdown(state, day);
+  assert.strictEqual(breakdown.setsXP, 2 * core.XP.set);
+  assert.strictEqual(breakdown.workoutXP, core.XP.workout);
+  assert.strictEqual(core.canStartAdHoc(state, day), false);
+  assert.strictEqual(core.cancelAdHoc(state, day), false);
+});
+
+test('avulso sem série marcada pode ser desfeito; treino completo não é trocado', () => {
+  const state = core.defaultState(day);
+  state.settings.schedule[core.weekdayOf(day)] = 'A';
+  core.startAdHoc(state, day, 'L-sit');
+  assert.strictEqual(core.cancelAdHoc(state, day), true);
+  assert.strictEqual(core.workoutFor(state, day), 'A');
+  state.plan.A.ex = [{ ...holdExercise, id: 'only', sets: 1 }];
+  state.logs[day].sets = { only: [{ r: 10, l: 0 }] };
+  assert.strictEqual(core.startAdHoc(state, day, 'Outro'), false);
+});
+
+test('meus treinos: salvar, repetir, remover, backup; dias feitos não mudam', () => {
+  const state = core.defaultState(day);
+  core.startAdHoc(state, day, 'L-sit');
+  state.logs[day].custom.ex = [holdExercise];
+  assert.strictEqual(core.saveAdHoc(state, day, 'saved1'), true);
+  const migrated = core.migrate(JSON.parse(JSON.stringify(state)), day);
+  assert.strictEqual(migrated.settings.savedWorkouts[0].name, 'L-sit');
+  assert.strictEqual(core.startAdHoc(migrated, '2027-01-02', '', 'saved1'), true);
+  assert.strictEqual(migrated.logs['2027-01-02'].custom.ex[0].id, 'lsit');
+  core.removeSavedWorkout(migrated, 'saved1');
+  assert.strictEqual(migrated.logs[day].custom.ex[0].n, 'L-sit');
+  assert.strictEqual(core.currentExercise(migrated, 'lsit').n, 'L-sit');
+});
+
+test('mudar A, B ou C não é retroativo', () => {
+  const state = core.defaultState(day);
+  const past = '2026-12-30';
+  state.settings.schedule[core.weekdayOf(past)] = 'A';
+  const first = state.plan.A.ex[0];
+  const before = { id: first.id, name: first.n, count: state.plan.A.ex.length };
+  state.logs[past] = { sets: { [first.id]: [{ r: 8, l: 20 }] } };
+  core.stampDay(state, past);
+  const xp = core.totalXP(state);
+  core.freezeWorkouts(state, day);
+  state.plan.A.ex = [{ ...holdExercise }];
+  const migrated = core.migrate(JSON.parse(JSON.stringify(state)), day);
+  const then = core.workoutOn(migrated, past, 'A');
+  assert.strictEqual(then.ex.length, before.count);
+  assert.strictEqual(core.exerciseOn(migrated, past, before.id).n, before.name);
+  assert.strictEqual(core.workoutOn(migrated, day, 'A').ex.length, 1);
+  assert.strictEqual(core.totalXP(migrated), xp);
+});
+
+test('treino completado hoje não perde o bônus se o plano mudar depois', () => {
+  const state = core.defaultState(day);
+  state.settings.schedule[core.weekdayOf(day)] = 'A';
+  state.plan.A.ex = [{ ...holdExercise, id: 'only', sets: 1 }];
+  state.logs[day] = { sets: { only: [{ r: 10, l: 0 }] } };
+  const xp = core.totalXP(state);
+  core.freezeWorkouts(state, day);
+  state.plan.A.ex.push({ ...holdExercise, id: 'extra' });
+  core.freezePastDays(state, '2027-01-02');
+  assert.strictEqual(core.totalXP(state), xp);
+});
+
 console.log('\n' + testCount + ' testes passaram');
