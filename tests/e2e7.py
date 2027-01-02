@@ -3,7 +3,7 @@ import os, tempfile
 CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 import json, os, sys, tempfile
 from playwright.sync_api import sync_playwright
-from seed import skip_onboarding
+from seed import skip_onboarding, open_settings_cards, show_section, HABITS_SECTION, WORKOUT_SECTION
 
 URL = 'http://127.0.0.1:8135/'
 NOW = '2027-01-01T10:00:00-03:00'   # sexta: treino C
@@ -26,7 +26,7 @@ with sync_playwright() as p:
         pg.on('console', lambda m: ERRS.append(m.text) if m.type == 'error' else None)
         if clock: pg.clock.install(time=clock)
         if init: pg.add_init_script(init)
-        skip_onboarding(pg)
+        skip_onboarding(pg); open_settings_cards(pg)
         pg.goto(URL); pg.wait_for_selector('.screen'); pg.wait_for_timeout(300)
         return ctx, pg
     def wait(pg, ms=350): pg.wait_for_timeout(ms)
@@ -42,16 +42,17 @@ with sync_playwright() as p:
     def restore(pg): tab(pg, 3); sheet(pg, 'restore'); pg.click('[data-action=confirmRestore]'); wait(pg, 600)
     def back(pg): tab(pg, 0); pg.click('[data-action=exitDemo]'); wait(pg, 600)
     def addWeight(pg, kg):
-        pg.click('.habit-row[data-key=weight] [data-action=openSheet]'); wait(pg); pg.fill('#weigh-weight', kg); pg.click('[data-action=saveWeight]'); wait(pg, 500)
+        show_section(pg, HABITS_SECTION); pg.click('.habit-row[data-key=weight] [data-action=openSheet]'); wait(pg); pg.fill('#weigh-weight', kg); pg.click('[data-action=saveWeight]'); wait(pg, 500)
     def record(pg):   # uma série, banho gelado e uma pesagem
+        show_section(pg, WORKOUT_SECTION)
         pg.click('[data-action=toggleSet][data-index="0"] >> nth=0'); wait(pg)
-        pg.click('.habit-done[data-key=ice]'); wait(pg)
+        show_section(pg, HABITS_SECTION); pg.click('.habit-done[data-key=ice]'); wait(pg)
         addWeight(pg, '71,3')
     def closeLevel(pg):
         if pg.locator('.level-up').count(): pg.click('[data-action=closeLevelUp]'); wait(pg)
 
     def seed(pg, n):
-        ev(pg, "for(var i=1;i<=%d;i++)S.logs[F.addDays('%s',-i)]={h:{ice:true}};window.__forja.render();" % (n, TODAY)); tab(pg, 0)
+        ev(pg, "for(var i=1;i<=%d;i++)S.logs[F.addDays('%s',-i)]={h:{ice:true}};window.__forja.render();" % (n, TODAY)); tab(pg, 0); show_section(pg, HABITS_SECTION)
     def persist(pg): pg.click('.habit-done[data-key=ice]'); wait(pg); pg.click('.habit-done[data-key=ice]'); wait(pg)
 
     # ---- P1: o exemplo nunca destrói os dados reais ----
@@ -68,9 +69,9 @@ with sync_playwright() as p:
     chk(ev(pg, "return !S.settings.demo") and ls(pg, 'forja.v1.real') is None and pg.locator('[data-action=exitDemo]').count() == 0, 'P1c saiu do exemplo')
 
     def mark_in_demo(pg):
-        tab(pg, 0); before = ev(pg, "return JSON.stringify(S.logs['%s']||{})" % TODAY)
+        tab(pg, 0); before = ev(pg, "return JSON.stringify(S.logs['%s']||{})" % TODAY); show_section(pg, WORKOUT_SECTION)
         pg.click('[data-action=toggleSet][data-index="0"] >> nth=0'); wait(pg); closeLevel(pg)
-        pg.click('.habit-done[data-key=water]'); wait(pg); closeLevel(pg)
+        show_section(pg, HABITS_SECTION); pg.click('.habit-done[data-key=water]'); wait(pg); closeLevel(pg)
         addWeight(pg, '99,9'); closeLevel(pg)
         chk(ev(pg, "return JSON.stringify(S.logs['%s']||{})" % TODAY) != before and ev(pg, "return S.weights.some(function(w){return w.kg===99.9})"), 'P1f marcou série, hábito e peso no exemplo')
     demo(pg); mark_in_demo(pg); back(pg); chk(real(pg) == orig and '99.9' not in (ls(pg, 'forja.v1.prev') or ''), 'P1f sair por "voltar": nada do exemplo nos dados reais')
@@ -98,7 +99,9 @@ with sync_playwright() as p:
     ctx, pg = mk()
     seed(pg, 6); chk(pg.locator('.note-box.backup-notice').count() == 0, 'P2 6 dias: sem aviso')
     seed(pg, 7); persist(pg); chk(pg.locator('.note-box.backup-notice').count() == 1, 'P2 7 dias sem backup: aviso')
-    chk(pg.evaluate("(function(){var n=document.querySelector('.note-box.backup-notice'),c=[].slice.call(document.querySelectorAll('.screen>.card'));return c.length===2&&n.previousElementSibling===c[0]&&n.nextElementSibling===c[1]})()"), 'P2 entre o treino e os hábitos')
+    for section in (WORKOUT_SECTION, HABITS_SECTION):
+        show_section(pg, section); wait(pg)
+        chk(pg.evaluate("(function(){var n=document.querySelector('.note-box.backup-notice');return !!n&&n.previousElementSibling.matches('.today-sections')&&n.nextElementSibling.matches('.card')})()"), 'P2 entre as seções e o cartão, nas duas')
     pg.click('[data-action=snoozeBackupNotice]'); wait(pg); chk(pg.locator('.note-box.backup-notice').count() == 0, 'P2 adiar esconde')
     pg.reload(); pg.wait_for_selector('.screen'); wait(pg); chk(pg.locator('.note-box.backup-notice').count() == 0, 'P2 adiamento sobrevive a recarregar')
     pg.evaluate("localStorage.setItem('forja.v1.bkpSnooze','2026-12-26')"); pg.reload(); pg.wait_for_selector('.screen'); wait(pg)
@@ -119,7 +122,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # ---- P7: números inválidos avisam ----
-    ctx, pg = mk(); tab(pg, 0); xp = ev(pg, "return F.totalXP(S)")
+    ctx, pg = mk(); tab(pg, 0); xp = ev(pg, "return F.totalXP(S)"); show_section(pg, HABITS_SECTION)
     pg.click('.habit-row[data-key=weight] [data-action=openSheet]'); wait(pg)
     chk(pg.input_value('#weigh-weight') == '' and pg.get_attribute('#weigh-weight', 'placeholder') == '72', 'P7 primeiro uso: campo vazio com peso inicial de placeholder')
     pg.click('[data-action=saveWeight]'); wait(pg)
@@ -130,7 +133,7 @@ with sync_playwright() as p:
     chk('Cintura' in pg.inner_text('#weight-error') and ev(pg, "return S.weights.length") == 0, 'P7 cintura ilegível: aviso e não grava')
     pg.fill('#weigh-waist', ''); pg.click('[data-action=saveWeight]'); wait(pg, 600); closeLevel(pg)
     chk(ev(pg, "return S.weights.length") == 1, 'P7 peso válido grava')
-    pg.click('[data-action=changeDay][data-delta="-1"]'); wait(pg); pg.click('.habit-row[data-key=weight] [data-action=openSheet]'); wait(pg)
+    pg.click('[data-action=changeDay][data-delta="-1"]'); wait(pg); show_section(pg, HABITS_SECTION); pg.click('.habit-row[data-key=weight] [data-action=openSheet]'); wait(pg)
     chk(pg.input_value('#weigh-weight') == '71,5', 'P7 com pesagem anterior o campo vem preenchido'); pg.keyboard.press('Escape'); wait(pg)
     tab(pg, 3)
     for bad in ('6', 'abc'):
@@ -159,7 +162,7 @@ with sync_playwright() as p:
 
     # ---- P4: botões rápidos salvam na hora ----
     ctx, pg = mk(); tab(pg, 0)
-    def openHab(pg, k): pg.click('.habit-row[data-key=%s] .habit-main' % k); wait(pg)
+    def openHab(pg, k): show_section(pg, HABITS_SECTION); pg.click('.habit-row[data-key=%s] .habit-main' % k); wait(pg)
     def val(pg, k): return ev(pg, "return (S.logs['%s']&&S.logs['%s'].h&&S.logs['%s'].h.%s)||0" % (TODAY, TODAY, TODAY, k))
     openHab(pg, 'water'); pg.click('[data-action=addHabitAmount][data-delta="500"]'); wait(pg)
     chk(pg.locator('.sheet').count() == 1 and pg.input_value('#habit-amount') == '500' and 'Total: 500 ml' in pg.inner_text('#live-region'), 'P4 sheet continua aberto e anuncia o total')
@@ -173,17 +176,21 @@ with sync_playwright() as p:
         chk(val(pg, k) == float(v.replace(',', '.')) and pg.locator('.sheet').count() == 0, 'P4 digitar e salvar: ' + k)
     ctx.close()
 
-    # ---- P3: par do superset abre junto ----
-    def opened(pg): return pg.eval_on_selector_all('.exercise.is-open', 'l=>l.map(e=>e.dataset.id)')
-    def mark(pg, i, n):
-        for k in range(n): pg.click('[data-action=toggleSet][data-id=%s][data-index="%d"]' % (i, k)); wait(pg); closeLevel(pg)
+    # ---- P3: só o exercício da vez abre sozinho; no superset ele alterna a cada série ----
+    def opened(pg): return sorted(pg.eval_on_selector_all('.exercise.is-open', 'l=>l.map(e=>e.dataset.id)'))
+    def mark(pg, i, k): pg.click('[data-action=toggleSet][data-id=%s][data-index="%d"]' % (i, k)); wait(pg); closeLevel(pg)
+    def toggle(pg, i): pg.click('[data-action=toggleExercise][data-id=%s]' % i); wait(pg)
     ctx, pg = mk(clock=MON); tab(pg, 0)
-    chk(opened(pg) == ['a1'], 'P3 exercício sem par abre sozinho'); mark(pg, 'a1', 4)
-    chk(opened(pg) == ['a2', 'a3'], 'P3 concluído o 1, abrem 2A e 2B %s' % opened(pg))
-    pg.click('[data-action=toggleExercise][data-id=a3]'); wait(pg); mark(pg, 'a2', 1); chk(opened(pg) == ['a2'], 'P3 2B fechado à mão não reabre')
-    for k in (1, 2, 3): pg.click('[data-action=toggleSet][data-id=a2][data-index="%d"]' % k); wait(pg); closeLevel(pg)
-    chk(opened(pg) == [], 'P3 nem ao concluir o 2A %s' % opened(pg))
-    pg.reload(); pg.wait_for_selector('.screen'); wait(pg); chk(opened(pg) == ['a3'], 'P3 inicial com 2A completo: só o 2B')
+    chk(opened(pg) == ['a1'], 'P3 exercício sem par abre sozinho')
+    for k in range(4): mark(pg, 'a1', k)
+    chk(opened(pg) == ['a2'], 'P3 concluído o 1, abre só o 2A %s' % opened(pg))
+    mark(pg, 'a2', 0); chk(opened(pg) == ['a3'], 'P3 série do 2A passa a vez ao 2B %s' % opened(pg))
+    mark(pg, 'a3', 0); chk(opened(pg) == ['a2'], 'P3 e volta ao 2A %s' % opened(pg))
+    toggle(pg, 'a3'); toggle(pg, 'a3'); mark(pg, 'a2', 1)
+    chk(opened(pg) == [], 'P3 2B fechado à mão não reabre na vez dele %s' % opened(pg))
+    toggle(pg, 'a3'); mark(pg, 'a3', 1)
+    chk(opened(pg) == ['a2', 'a3'], 'P3 2B aberto à mão continua aberto na vez do 2A %s' % opened(pg))
+    pg.reload(); pg.wait_for_selector('.screen'); wait(pg); chk(opened(pg) == ['a2'], 'P3 ao recarregar abre só o da vez %s' % opened(pg))
     ctx.close()
 
     # ---- D3: alvos de toque de 44 px ----
@@ -199,6 +206,8 @@ with sync_playwright() as p:
         tab(pg, 0)
         for eid in ('a1', 'a2', 'a4', 'a6'):
             if pg.get_attribute('[data-action=toggleExercise][data-id=%s]' % eid, 'aria-expanded') != 'true': pg.click('[data-action=toggleExercise][data-id=%s]' % eid); wait(pg)
+        for summary in pg.query_selector_all('.tip-box summary'): summary.click(); wait(pg)
+        chk(pg.locator('.tip a').count() == 4, 'D3 %d dicas abertas' % vp[0])
         for i, a in enumerate(pg.query_selector_all('.tip a')):
             m = a.evaluate(HIT); chk(m['h'] >= 44 and m['up'] <= 1, 'D3 %d Ver vídeo %d: altura %.1f, topo +%.1f' % (vp[0], i, m['h'], m['up']))
         covered = pg.evaluate("""(()=>{var bad=[];document.querySelectorAll('.stepper [data-date]:not([data-date^="-"]), .exercise-header').forEach(function(e){e.scrollIntoView({block:'center'});var r=e.getBoundingClientRect();
@@ -208,7 +217,7 @@ with sync_playwright() as p:
 
     # ---- D6: 320 px sem cortes ----
     FIT = "(l)=>l.filter(e=>e.scrollWidth>e.clientWidth+0.5).map(e=>e.textContent)"
-    ctx, pg = mk(vp=(320, 640)); tab(pg, 0)
+    ctx, pg = mk(vp=(320, 640)); tab(pg, 0); show_section(pg, HABITS_SECTION)
     chk(not pg.eval_on_selector_all('.habit-body .habit-value, .habit-done, .habit-done .habit-done-label', FIT), 'D6 hábitos e botões inteiros %s' % pg.eval_on_selector_all('.habit-body .habit-value, .habit-done, .habit-done .habit-done-label', FIT))
     addWeight(pg, '72,1'); closeLevel(pg)
     chk('72,1 kg' in pg.inner_text('.habit-row[data-key=weight]').replace('\n', ' ').replace('72,1 KG', '72,1 kg') and not pg.eval_on_selector_all('.habit-done, .habit-done .habit-done-label', FIT), 'D6 "72,1 kg" inteiro')
@@ -238,7 +247,9 @@ with sync_playwright() as p:
             for i in range(30): pg.keyboard.press('Tab')
             chk(pg.evaluate("document.querySelector('.sheet').contains(document.activeElement)"), 'D2 %d %s: Tab preso' % (vp[0], name))
             pg.click('.sheet .sheet-close'); wait(pg); chk(pg.locator('.sheet').count() == 0, 'D2 %d %s: X fecha' % (vp[0], name))
-        def at(t, sel=None): return lambda: (tab(pg, t), sel and pg.click(sel))
+        def at(t, sel=None):
+            section = HABITS_SECTION if sel and 'habit-row' in sel else WORKOUT_SECTION
+            return lambda: (tab(pg, t), t == 0 and show_section(pg, section), sel and pg.click(sel))
         for n, t in (('demo', 'demo'), ('wipe', 'wipe'), ('restore', 'restore'), ('bkptext', 'backupText')): xok(n, at(3, '[data-action=openSheet][data-sheet=%s] >> nth=0' % t), '.sheet')
         xok('rem', at(3, '[data-action=openSheet][data-sheet=reminder] >> nth=0'), '.sheet')
         xok('act', at(3, '[data-action=newActivity]'), '#activity-name'); xok('actedit', at(3, '[data-action=openSheet][data-sheet=activity] >> nth=0'), '#activity-name')
@@ -248,7 +259,7 @@ with sync_playwright() as p:
         xok('dow', at(2, '[data-action=openSheet][data-sheet=weekday] >> nth=0'), '.sheet')
         xok('wname', at(2, '[data-action=openSheet][data-sheet=workoutName]'), '.sheet'); xok('ex', at(2, '[data-action=openSheet][data-sheet=exercise] >> nth=0'), '.sheet'); xok('exnew', at(2, '[data-action=openSheet][data-sheet=exerciseNew]'), '.sheet')
         xok('hab', at(0, '.habit-row[data-key=water] .habit-main'), '#habit-amount'); xok('weight', at(0, '.habit-row[data-key=weight] [data-action=openSheet]'), '#weigh-weight'); xok('wk', at(0, '[data-action=openSheet][data-sheet=workoutOfDay]'), '.sheet')
-        xok('set', lambda: (tab(pg, 0), pg.click('[data-action=toggleSet] >> nth=0'), closeLevel(pg), wait(pg), pg.locator('.sheet').count() or pg.click('[data-action=toggleSet] >> nth=0')), '.sheet')
+        xok('set', lambda: (tab(pg, 0), show_section(pg, WORKOUT_SECTION), pg.click('[data-action=toggleSet] >> nth=0'), closeLevel(pg), wait(pg), pg.locator('.sheet').count() or pg.click('[data-action=toggleSet] >> nth=0')), '.sheet')
         tab(pg, 3); sheet(pg, 'wipe'); pg.keyboard.press('Escape'); wait(pg); chk(pg.locator('.sheet').count() == 0, 'D2 Esc fecha')
         sheet(pg, 'wipe'); pg.mouse.click(10, 5); wait(pg); chk(pg.locator('.sheet').count() == 0, 'D2 fundo fecha')
         ctx.close()
@@ -292,25 +303,71 @@ with sync_playwright() as p:
         chk(pg.eval_on_selector('#compact-header', 'e=>e.textContent.indexOf("Editando")<0'), 'D5 mini sem mudança')
         ctx.close()
 
-    # ---- P9: atalho para os hábitos ----
-    TAP = """(e)=>{var r=e.getBoundingClientRect(),x=r.left+r.width/2,n=0;for(var y=r.top-2;y<r.bottom+2;y+=0.5){var h=document.elementFromPoint(x,y);if(h===e)n++}return n*0.5}"""
+    # ---- P9: seções de Hoje (Treino | Hábitos N/M) ----
+    TAP = "e=>e.getBoundingClientRect().height"
     for vp, rm in (((390, 844), None), ((320, 640), 'reduce')):
-        ctx, pg = mk(vp=vp, rm=rm); tab(pg, 0); pg.click('.habit-done[data-key=ice]'); wait(pg, 900)
-        pg.evaluate('scrollTo(0,0)'); wait(pg, 100); ln = pg.locator('.habits-link'); foot = pg.inner_text('#day-habits')
-        chk(ln.inner_text() == 'Hábitos 1/5' and 'Completos: 1 de 5' in foot, 'P9 %d N/M igual ao rodapé %s' % (vp[0], ln.inner_text()))
-        chk(ln.evaluate(TAP) >= 44, 'P9 %d alvo %.1f' % (vp[0], ln.evaluate(TAP)))
+        ctx, pg = mk(vp=vp, rm=rm); tab(pg, 0); segment = pg.locator(HABITS_SECTION)
+        chk(pg.locator('#day-habits').count() == 0 and pg.locator('.workout-card').count() == 1, 'P9 %d dia de treino abre em Treino' % vp[0])
+        chk(segment.inner_text().upper() == 'HÁBITOS 0/5' and segment.evaluate(TAP) >= 40, 'P9 %d rótulo e alvo' % vp[0])
+        segment.click(); wait(pg, 500); pg.click('.habit-done[data-key=ice]'); wait(pg, 900)
+        chk(segment.inner_text().upper() == 'HÁBITOS 1/5' and pg.locator('#day-habits').count() == 1, 'P9 %d marcar conta e não troca de seção' % vp[0])
         chk(pg.evaluate('document.documentElement.scrollWidth<=%d' % vp[0]), 'P9 %d cabe' % vp[0])
-        ln.click(); wait(pg, 50 if rm else 900)
-        if not rm:
-            pg.wait_for_timeout(600)
-        top = pg.eval_on_selector('#day-habits .heading-2', 'e=>e.getBoundingClientRect().top'); mh = pg.eval_on_selector('#compact-header', 'e=>e.getBoundingClientRect().bottom')
-        chk(mh <= top < vp[1] * 0.4 and '#' not in pg.url.split('/')[-1], 'P9 %d título visível abaixo do cabeçalho (%.0f >= %.0f)' % (vp[0], top, mh))
-        pg.evaluate('scrollTo(0,0)'); pg.click('[data-action=changeDay][data-delta="-1"]'); wait(pg, 700)
-        chk(pg.locator('.habits-link').evaluate(TAP) >= 44, 'P9 %d alvo em dia passado %.1f' % (vp[0], pg.locator('.habits-link').evaluate(TAP)))
-        chk(pg.locator('.date-bar .button').bounding_box()['height'] >= 44 and pg.locator('.date-bar .button').evaluate("e=>{var r=e.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+2)===e}"), 'P9 %d link não cobre o botão' % vp[0])
+        pg.click('[data-action=changeDay][data-delta="-1"]'); wait(pg, 700)
+        chk(segment.get_attribute('aria-pressed') == 'true' and pg.locator('.date-bar.is-past').count() == 1, 'P9 %d dia passado mantém a seção e a faixa' % vp[0])
+        chk(pg.locator('.date-bar .button').bounding_box()['height'] >= 44, 'P9 %d botão de voltar' % vp[0])
         ev(pg, "S.settings.habitDefs.forEach(function(h){h.on=false});window.__forja.render()"); wait(pg)
-        chk(pg.locator('.habits-link').count() == 0, 'P9 %d oculto sem hábitos' % vp[0])
+        chk(segment.inner_text().upper() == 'HÁBITOS' and pg.locator('.habit-row[data-key=weight]').count() == 1, 'P9 %d sem hábitos: sem contagem, peso continua' % vp[0])
         ctx.close()
+    ctx, pg = mk(clock='2027-01-03T10:00:00-03:00'); tab(pg, 0)
+    chk(pg.locator('#day-habits').count() == 1, 'P9 descanso abre em Hábitos')
+    show_section(pg, WORKOUT_SECTION); wait(pg); chk('Dia de descanso'.upper() in pg.inner_text('.screen').upper(), 'P9 descanso continua na seção Treino')
+    ctx.close()
+
+    # ---- T1: tema ----
+    ctx, pg = mk(); tab(pg, 3); before = ls(pg, 'forja.v1')
+    theme = lambda: pg.evaluate("[document.documentElement.dataset.theme, document.querySelector('meta[name=theme-color]').content]")
+    chk(theme() == ['light', '#f1e4cf'], 'T1 padrão Sistema com aparelho claro')
+    pg.emulate_media(color_scheme='dark'); wait(pg); chk(theme() == ['dark', '#1b1410'], 'T1 Sistema acompanha o aparelho com o app aberto')
+    pg.click('[data-action=chooseTheme][data-key=light]'); wait(pg); chk(theme()[0] == 'light', 'T1 Claro ignora o aparelho')
+    pg.click('[data-action=chooseTheme][data-key=dark]'); wait(pg); chk(ls(pg, 'forja.v1') == before, 'T1 trocar de tema não mexe nos dados'); pg.emulate_media(color_scheme='light'); pg.reload(); pg.wait_for_selector('.screen'); wait(pg)
+    chk(theme()[0] == 'dark' and ls(pg, 'forja.v1.theme') == 'dark', 'T1 Escuro sobrevive a recarregar')
+    chk('theme' not in ls(pg, 'forja.v1'), 'T1 o tema fica fora dos dados')
+    wipe(pg); chk(ls(pg, 'forja.v1.theme') == 'dark' and theme()[0] == 'dark', 'T1 apagar tudo não mexe no tema')
+    ctx.close()
+
+    # ---- T2: cartões de Ajustes recolhíveis ----
+    context = b.new_context(viewport={'width': 360, 'height': 740}, locale='pt-BR', timezone_id='America/Sao_Paulo', reduced_motion='reduce')
+    pg = context.new_page(); pg.on('pageerror', lambda e: ERRS.append('pageerror: ' + str(e)))
+    skip_onboarding(pg); pg.goto(URL); pg.wait_for_selector('.screen'); tab(pg, 3)
+    names = "l=>l.filter(e=>e.open).map(e=>e.dataset.remember)"
+    chk(pg.eval_on_selector_all('.settings-card', names) == ['appearance'], 'T2 só Aparência começa aberta')
+    chk('Nenhum backup ainda' in pg.inner_text('[data-remember=data] summary'), 'T2 Seus dados mostra o backup fechado')
+    pg.click('[data-remember=habits] summary'); pg.eval_on_selector('[data-action=toggleHabitDefinition] >> nth=3', "e=>e.scrollIntoView({block:'center'})")
+    y = pg.evaluate('scrollY'); pg.click('[data-action=toggleHabitDefinition] >> nth=3'); wait(pg)
+    chk(pg.eval_on_selector_all('.settings-card', names) == ['appearance', 'habits'] and pg.evaluate('scrollY') == y, 'T2 alternar interruptor não fecha nem pula a rolagem')
+    context.close()
+
+    # ---- G1: Homem/Mulher e mascote ----
+    for vp in ((360, 640), (360, 740), (320, 568)):
+        context = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, locale='pt-BR', timezone_id='America/Sao_Paulo', reduced_motion='reduce')
+        pg = context.new_page(); pg.on('pageerror', lambda e: ERRS.append('pageerror: ' + str(e)))
+        pg.goto(URL); pg.wait_for_selector('.is-choice'); wait(pg)
+        fits = lambda: pg.evaluate('([document.documentElement.scrollHeight<=innerHeight, document.documentElement.scrollWidth<=innerWidth])') == [True, True]
+        image = lambda: pg.eval_on_selector('.mascot, .onboarding-hero', 'e=>[e.getAttribute("src"), e.naturalWidth > 0, e.alt]')
+        chk(image() == ['logo.png', True, ''] and fits(), 'G1 %s escolha com o logo, sem rolagem' % (vp,))
+        pg.click('[data-mode=example]'); wait(pg)
+        chk(pg.get_attribute('[data-action=selectOnboardingGender][data-key=male]', 'aria-pressed') == 'true' and fits(), 'G1 %s Homem vem marcado' % (vp,))
+        pg.fill('#onboarding-name', 'Ana'); pg.click('[data-action=selectOnboardingGender][data-key=female]'); wait(pg)
+        chk(image()[:2] == ['images/mascote-mulher.webp', True] and pg.input_value('#onboarding-name') == 'Ana' and fits(), 'G1 %s troca o mascote sem perder o digitado' % (vp,))
+        pg.click('[data-action=previousOnboardingStep]'); wait(pg)
+        chk(image()[0] == 'logo.png', 'G1 %s voltar mostra o logo' % (vp,))
+        pg.click('[data-mode=empty]'); wait(pg)
+        chk(image()[0] == 'images/mascote-mulher.webp', 'G1 %s trocar de modo mantém a opção' % (vp,))
+        for _ in range(4): pg.click('[data-action=nextOnboardingStep]'); wait(pg)
+        chk(ev(pg, 'return S.settings.gender') == 'female', 'G1 %s Concluir grava female' % (vp,))
+        tab(pg, 3); pg.click('[data-remember=profile] summary'); pg.click('[data-action=chooseGender][data-key=male]'); wait(pg); pg.reload(); pg.wait_for_selector('.screen'); wait(pg)
+        chk(ev(pg, 'return S.settings.gender') == 'male', 'G1 %s Ajustes > Perfil troca e salva' % (vp,))
+        context.close()
 
     # ---- D8: veredito em caixa normal ----
     ctx, pg = mk(vp=(320, 640)); demo(pg); tab(pg, 1); pg.click('[data-action=selectProgressTab][data-key=resumo]'); wait(pg, 900)

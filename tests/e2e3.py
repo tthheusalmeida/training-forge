@@ -3,7 +3,7 @@ CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 TMP = tempfile.gettempdir()
 import json
 from playwright.sync_api import sync_playwright
-from seed import skip_onboarding
+from seed import skip_onboarding, open_settings_cards, show_section, HABITS_SECTION, WORKOUT_SECTION
 URL='http://127.0.0.1:8126/'
 ok=lambda c,m: print(('OK  ' if c else 'FAIL'),m)
 with sync_playwright() as p:
@@ -15,7 +15,7 @@ with sync_playwright() as p:
         pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text and 'fonts.g' not in m.text else None)
         if clock: pg.clock.install(time=clock)
         if init: pg.add_init_script(init)
-        skip_onboarding(pg)
+        skip_onboarding(pg); open_settings_cards(pg)
         return ctx,pg,errs
     # C3 corrompido
     ctx,pg,errs=newpage("if(!sessionStorage.s){localStorage.setItem('forja.v1','{broken');sessionStorage.s=1}")
@@ -27,7 +27,7 @@ with sync_playwright() as p:
     ok(not errs,'sem erros '+str(errs)); ctx.close()
     # C4 import inválido + C5 prev + backup
     ctx,pg,errs=newpage(); pg.goto(URL); pg.wait_for_selector('.screen')
-    pg.click('.habit-done[data-key=ice]')
+    show_section(pg, HABITS_SECTION); pg.click('.habit-done[data-key=ice]')
     pg.click('.tab-bar button >> nth=3')
     open(os.path.join(TMP,'bad.json'),'w').write('{"a":1}'); open(os.path.join(TMP,'bad2.json'),'w').write('{"settings":{},"plan":{"A":{"ex":[]}},"logs":{"2026-12-30":null}}')
     pg.set_input_files('#import-file',os.path.join(TMP,'bad.json')); pg.wait_for_selector('.sheet')
@@ -54,12 +54,12 @@ with sync_playwright() as p:
     pg.click('.tab-bar button >> nth=1'); pg.click('[data-action=selectProgressTab][data-key=rotina]'); pg.click('[data-action=selectProgressMode][data-mode=mes]'); pg.click('[data-action=changeMonth][aria-label="Próximo mês"]')
     ok(pg.is_disabled('.calendar .calendar-day >> nth=3'),'dias futuros desabilitados')
     pg.click('.tab-bar button >> nth=0')
-    pg.click('[data-action=openSheet][data-sheet=habit][data-key=steps]'); pg.fill('#habit-amount','8.500'); pg.click('[data-action=saveHabit]')
+    show_section(pg, HABITS_SECTION); pg.click('[data-action=openSheet][data-sheet=habit][data-key=steps]'); pg.fill('#habit-amount','8.500'); pg.click('[data-action=saveHabit]')
     ok(pg.evaluate("Object.values(window.__forja.state.logs)[0].h.steps")==8500,'8.500 = 8500')
     pg.click('[data-action=openSheet][data-sheet=habit][data-key=sleep]'); pg.fill('#habit-amount','7,5'); pg.click('[data-action=saveHabit]')
     ok(pg.evaluate("Object.values(window.__forja.state.logs)[0].h.sleep")==7.5,'7,5 = 7.5')
     # sheet: foco/inert/Esc
-    pg.click('[data-action=openSheet][data-sheet=workoutOfDay]'); 
+    show_section(pg, WORKOUT_SECTION); pg.click('[data-action=openSheet][data-sheet=workoutOfDay]'); 
     ok(pg.evaluate("document.getElementById('app').hasAttribute('inert')"),'fundo inert')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     ok(not pg.evaluate("document.getElementById('app').hasAttribute('inert')"),'inert removido')

@@ -4,7 +4,7 @@ CHROME = os.environ.get('FORJA_CHROME', '/usr/bin/google-chrome')
 TMP = tempfile.gettempdir()
 import json, os, re, subprocess, sys
 from playwright.sync_api import sync_playwright
-from seed import skip_onboarding
+from seed import skip_onboarding, open_settings_cards, start_on_habits, show_section, HABITS_SECTION, WORKOUT_SECTION
 
 URL = 'http://127.0.0.1:8126/'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,7 +29,7 @@ with sync_playwright() as p:
         pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and not any(i in m.text for i in IGN) else None)
         if clock: pg.clock.install(time=clock)
         if init: pg.add_init_script(init)
-        skip_onboarding(pg)
+        skip_onboarding(pg); open_settings_cards(pg); start_on_habits(pg)
         pg.goto(URL); pg.wait_for_selector('.screen'); pg.wait_for_timeout(300)
         return ctx, pg, errs
 
@@ -190,12 +190,12 @@ with sync_playwright() as p:
     tab(pg, 0)
     rows = pg.eval_on_selector_all('.habit-row', 'els=>els.map(e=>e.dataset.key)')
     chk(10, 'steps' not in rows and 'ice' not in rows and all(k in rows for k in ('water', 'protein', 'sleep')), 'Hoje sem Passos/Banho gelado: %s' % rows)
-    chk(10, 'de 3' in pg.inner_text('.card >> nth=1'), 'rodapé "de 3"')
+    chk(10, '0/3' in pg.inner_text(HABITS_SECTION) or '3/3' in pg.inner_text(HABITS_SECTION), 'seção Hábitos conta 3: ' + pg.inner_text(HABITS_SECTION))
     for k in ('water', 'protein', 'sleep'): pg.click('.habit-done[data-key=%s]' % k); pg.wait_for_timeout(120)
-    chk(10, 'bônus +100' in pg.inner_text('.card >> nth=1'), 'bônus exige os 3')
+    chk(10, 'bônus +100' in pg.inner_text('#day-habits'), 'bônus exige os 3')
     pg.click('[data-action=changeDay][data-delta="-1"]'); pg.wait_for_timeout(200)
-    ft = pg.inner_text('.card >> nth=1')
-    chk(10, '5 de 5' in ft and 'bônus +100' in ft, 'dia passado mantém 5 de 5 (snap.act)')
+    ft = pg.inner_text(HABITS_SECTION) + pg.inner_text('#day-habits')
+    chk(10, '5/5' in ft and 'bônus +100' in ft, 'dia passado mantém 5/5 (snap.act)')
     pg.click('[data-action=goToday]'); pg.wait_for_timeout(200)
     tab(pg, 3); pg.click('[data-action=newHabitDefinition]'); pg.wait_for_selector('#habit-name'); pg.fill('#habit-name', 'Creatina'); pg.click('[data-action=saveHabitDefinition]'); pg.wait_for_timeout(300)
     hid = st(pg, "S.settings.habitDefs.filter(h=>h.type==='bool')[0].id")
@@ -215,6 +215,7 @@ with sync_playwright() as p:
 
     # C12
     ctx, pg, errs = newpage()
+    show_section(pg, WORKOUT_SECTION)
     chk(12, 'Início às 06h00' in pg.inner_text('.start-time'), 'Corrida do dia mostra horário: ' + pg.inner_text('.start-time'))
     tab(pg, 3); pg.click('[data-action=openSheet][data-sheet=reminder][data-id=run]'); pg.wait_for_selector('#reminder-time')
     chk(12, pg.locator('#reminder-lead').count() == 1 and pg.locator('[data-action=toggleReminderDay]').count() == 0, 'sheet da corrida: horário e aviso, sem seletor de dias')
@@ -231,11 +232,13 @@ with sync_playwright() as p:
     chk(12, 'forja-run@' not in t2 and 'forja-train@' in t2, '.ics sem evento de corrida')
     texts = []
     for i in (0, 1, 2, 3): tab(pg, i); texts.append(txt(pg))
+    tab(pg, 0); show_section(pg, WORKOUT_SECTION); texts.append(txt(pg)); show_section(pg, HABITS_SECTION)
     chk(12, not any(re.search(r'corrida', x, re.I) for x in texts), 'nenhum texto "corrida" nas 4 abas sem dias R')
     ctx.close()
 
     # C13 (segunda)
     ctx, pg, errs = newpage(clock=MON)
+    show_section(pg, WORKOUT_SECTION)
     chk(13, 'Início às 06h00' in pg.inner_text('.start-time'), 'Treino do dia mostra horário')
     t3 = events(ics(pg))['forja-train@forja.local']
     chk(13, 'BYDAY=MO,WE,FR' in t3 and 'T060000' in t3 and 'TRIGGER:-PT20M' in t3, 'ics train só A/B/C')
