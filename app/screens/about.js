@@ -7,6 +7,7 @@
   var formatNumber = window.ForjaComponents.formatNumber;
   var rankBadge = window.ForjaComponents.rankBadge;
   var tableHtml = window.ForjaComponents.tableHtml;
+  var collapsibleCard = window.ForjaComponents.collapsibleCard;
   var smallHead = window.ForjaScreens.smallHead;
   var totalNow = window.ForjaScreens.totalNow;
 
@@ -14,19 +15,9 @@
     return '<p class="small">' + text + '</p>';
   }
 
-  /* title e content já são HTML escrito aqui (ou escapado por quem chama). */
+  /* content já é HTML escrito aqui (ou escapado por quem chama). */
   function aboutCard(key, title, content, isOpen) {
-    return (
-      '<details class="card about-card" data-about="' +
-      key +
-      '"' +
-      (isOpen ? ' open' : '') +
-      '><summary><h2 class="heading-2">' +
-      title +
-      '</h2></summary>' +
-      content +
-      '</details>'
-    );
+    return collapsibleCard(title, content, { attribute: 'data-about', key: key, isOpen: isOpen });
   }
 
   function currentRankCard() {
@@ -106,7 +97,6 @@
         '<ul class="about-list">' +
         items +
         '</ul>',
-      true,
     );
   }
 
@@ -121,7 +111,6 @@
         paragraph(
           'Um dia vazio só vale como descanso se você tiver algum compromisso na semana (treino na agenda ou atividade que conta para a sequência) ou se marcar o próprio dia como Descanso. Sem nada agendado, um dia vazio encerra a sequência.',
         ),
-      true,
     );
   }
 
@@ -158,7 +147,9 @@
       'Quando subir a carga',
       paragraph(
         'A meta de cada série começa no mínimo de repetições do exercício e sobe 1 por treino até o máximo. Quando todas as séries fecham o máximo, o app sugere <b>+2,5 kg</b> sobre a carga de trabalho (a maior carga das séries concluídas).',
-      ) + paragraph('Exercícios por tempo, como prancha, progridem em segundos.'),
+      ) +
+        paragraph('Exercícios por tempo, como prancha, progridem em segundos.') +
+        paragraph('Toque numa série para marcar. Toque numa série feita para ajustar repetições e carga.'),
     );
   }
 

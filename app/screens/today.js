@@ -16,13 +16,14 @@
   var activityIcon = window.ForjaComponents.activityIcon;
   var habitIcon = window.ForjaComponents.habitIcon;
   var renderIcon = window.ForjaComponents.renderIcon;
+  var segmentedTabs = window.ForjaComponents.segmentedTabs;
   var timeLine = window.ForjaScreens.timeLine;
 
   /* ---------- HOJE ---------- */
-  function renderExerciseBlock(exercise, planKey) {
+  function renderExerciseBlock(exercise, planKey, turnId) {
     var today = Forja.exerciseToday(context.appState, exercise, context.date);
     var isOpen = context.openOverrides[context.date + exercise.id];
-    if (isOpen === undefined) isOpen = false;
+    if (isOpen === undefined) isOpen = exercise.id === turnId;
     var group =
       context.appState.plan[planKey].ex.filter(function (other) {
         return other.g && other.g === exercise.g;
@@ -69,7 +70,7 @@
           .join(' · ');
         var lastLoad = Forja.workLoad(today.last);
         html +=
-          '<div class="small" style="margin-top:4px">Última vez (' +
+          '<div class="small last-session">Última vez (' +
           shortDate(today.last.d) +
           '): ' +
           (exercise.kind === 'kg'
@@ -107,21 +108,21 @@
           (exercise.kind === 'tempo' ? ' S' : ' REPS') +
           '</span><span class="set-xp">+' +
           Forja.XP.set +
-          ' XP</span></button><div class="set-status">' +
+          ' XP</span></button><div class="set-status screen-reader-only">' +
           (completedSet ? 'FEITA' : index === today.active ? 'ATIVA' : 'PENDENTE') +
           '</div></div>';
       }
       html += '</div>';
       if (today.suggestion) {
         html +=
-          '<div style="margin-top:12px"><button class="button" data-action="applySuggestion" data-id="' +
+          '<div class="suggestion"><button class="button" data-action="applySuggestion" data-id="' +
           exercise.id +
           '">' +
           renderIcon('bolt', 20, '#fff', 2, '#fff') +
           (exercise.kind === 'kg'
             ? 'Subir carga para ' + formatNumber(today.suggestion.load) + ' kg'
             : 'Lastro de +' + formatNumber(today.suggestion.load) + ' kg') +
-          ' →</button><div class="small" style="margin-top:8px">Você fechou ' +
+          ' →</button><div class="small">Você fechou ' +
           exercise.max +
           ' repetições em todas as séries da última vez.</div></div>';
       }
@@ -143,12 +144,17 @@
           (exercise.step || 2.5) +
           '" aria-label="Aumentar">+</button></div></div>';
       }
+      var tipKey = 'tip-' + context.date + exercise.id;
       html +=
-        '<div class="tip">' +
+        '<details class="tip-box" data-remember="' +
+        escapeHtml(tipKey) +
+        '"' +
+        (context.openSections[tipKey] ? ' open' : '') +
+        '><summary>Dica e vídeo</summary><div class="tip">' +
         escapeHtml(exercise.tip) +
         ' <a href="' +
         Forja.videoSearchUrl(exercise.q || exercise.n + ' execução') +
-        '" target="_blank" rel="noopener">Ver vídeo</a></div>';
+        '" target="_blank" rel="noopener">Ver vídeo</a></div></details>';
     }
     return html + '</div>';
   }
@@ -156,7 +162,7 @@
     var log = context.appState.logs[context.date] || {},
       run = log.run || {};
     return (
-      '<div class="card"><div class="row" style="align-items:flex-start;gap:8px">' +
+      '<div class="card today-card"><div class="row" style="align-items:flex-start;gap:8px">' +
       renderIcon('flame', 22) +
       '<h2 class="heading-2 grow">Corrida do dia • semana\u00a0' +
       Forja.runWeek(context.appState, context.date) +
@@ -214,20 +220,21 @@
         extra
       );
     if (key && context.appState.plan[key] && key !== 'R') {
-      var workout = context.appState.plan[key];
+      var workout = context.appState.plan[key],
+        doneSets = Forja.doneSetsOfPlan(context.appState, context.date, key),
+        totalSets = Forja.plannedSets(context.appState, key);
       var html =
-        '<div class="card"><div class="row" style="gap:8px;align-items:flex-start">' +
+        '<div class="card today-card workout-card"><div class="row workout-head">' +
         renderIcon('swords', 22) +
         '<div class="grow"><h2 class="heading-2">' +
         escapeHtml(workout.name) +
         '</h2><div class="small">' +
         escapeHtml(workout.sub) +
-        '</div></div></div>' +
-        timeLine('train');
-      var doneSets = Forja.doneSetsOfPlan(context.appState, context.date, key),
-        totalSets = Forja.plannedSets(context.appState, key);
-      html +=
-        '<div class="row space-between small" style="margin:8px 0 12px"><span>' +
+        '</div>' +
+        timeLine('train') +
+        '</div><button class="icon-button" data-action="openSheet" data-sheet="workoutOfDay" aria-label="Trocar treino do dia" title="Trocar treino do dia">' +
+        renderIcon('swap', 22) +
+        '</button></div><div class="row space-between small workout-progress"><span>' +
         doneSets +
         ' de ' +
         totalSets +
@@ -235,35 +242,16 @@
         (breakdown.complete
           ? 'Treino completo: +' + Forja.XP.workout + ' XP'
           : 'Completar: +' + Forja.XP.workout + ' XP') +
-        '</span></div><div class="bar small-size" style="margin-bottom:12px"><i data-bar-key="wk" class="' +
+        '</span></div><div class="bar small-size"><i data-bar-key="wk" class="' +
         (doneSets ? '' : 'is-zero') +
         '" style="width:' +
         (totalSets ? (doneSets / totalSets) * 100 : 0).toFixed(0) +
-        '%"></i></div>';
-      var firstOpen = null;
+        '%"></i></div><div class="exercise-list">';
+      var turnId = Forja.exerciseOfTurn(context.appState, key, context.date);
       workout.ex.forEach(function (exercise) {
-        if (firstOpen === null && Forja.exerciseToday(context.appState, exercise, context.date).done < exercise.sets)
-          firstOpen = exercise.id;
+        html += renderExerciseBlock(exercise, key, turnId);
       });
-      var first = workout.ex.filter(function (exercise) {
-        return exercise.id === firstOpen;
-      })[0];
-      workout.ex.forEach(function (exercise) {
-        /* o próximo exercício abre junto com o par do superset; o que foi fechado à mão fica fechado */
-        var pair =
-          first &&
-          first.g &&
-          exercise.g === first.g &&
-          Forja.exerciseToday(context.appState, exercise, context.date).done < exercise.sets;
-        if (context.openOverrides[context.date + exercise.id] === undefined && (exercise.id === firstOpen || pair))
-          context.openOverrides[context.date + exercise.id] = true;
-        html += renderExerciseBlock(exercise, key);
-      });
-      html +=
-        '<div class="small" style="margin-top:8px">Toque numa série para marcar. Toque numa série feita para ajustar repetições e carga.</div>' +
-        swapButton +
-        '</div>';
-      return html + extra;
+      return html + '</div></div>' + extra;
     }
     if (key === 'R') return renderRunCard(swapButton);
     return (
@@ -348,7 +336,7 @@
         '</div>'
       );
     }
-    var html = '<div class="card" id="day-habits"><h2 class="heading-2" style="margin-bottom:4px">Hábitos do dia</h2>';
+    var html = '<div class="card today-card" id="day-habits"><h2 class="screen-reader-only">Hábitos do dia</h2>';
     function percentOfTarget(value, target) {
       return Math.min(100, (value / target) * 100);
     }
@@ -361,7 +349,7 @@
           name: 'Água',
           subtitle: formatNumber((values.water || 0) / 1000) + ' L / ' + formatNumber(goals.water) + ' L',
           percent: percentOfTarget(values.water || 0, goals.water * 1000),
-          color: '#1f7f8e',
+          color: 'var(--teal)',
           icon: habitIcon('water'),
           tapSheet: 'habit',
         };
@@ -371,7 +359,7 @@
           name: 'Proteína',
           subtitle: formatNumber(values.protein || 0, 0) + ' g / ' + formatNumber(goals.protein, 0) + ' g',
           percent: percentOfTarget(values.protein || 0, goals.protein),
-          color: '#3f8f4f',
+          color: 'var(--green)',
           icon: habitIcon('protein'),
           tapSheet: 'habit',
         };
@@ -381,7 +369,7 @@
           name: 'Sono',
           subtitle: formatNumber(values.sleep || 0) + ' h / ' + formatNumber(goals.sleep) + ' h',
           percent: percentOfTarget(values.sleep || 0, goals.sleep),
-          color: '#6f5bd0',
+          color: 'var(--violet)',
           icon: habitIcon('sleep'),
           tapSheet: 'habit',
         };
@@ -391,7 +379,7 @@
           name: 'Passos',
           subtitle: formatNumber(values.steps || 0, 0) + ' / ' + formatNumber(goals.steps, 0),
           percent: percentOfTarget(values.steps || 0, goals.steps),
-          color: '#e0a91f',
+          color: 'var(--gold)',
           icon: habitIcon('steps'),
           tapSheet: 'habit',
         };
@@ -449,14 +437,11 @@
         '<p class="small" style="margin:12px 0 8px">Nenhum hábito ligado.</p><button class="button ghost small-size" style="width:100%" data-action="nav" data-view="ajustes">Escolher hábitos em Ajustes</button></div>'
       );
     html +=
-      '<div class="small" style="margin-top:12px">Concluir marca a meta inteira. Toque no hábito para lançar um valor parcial. Completos: ' +
-      breakdown.habits.length +
-      ' de ' +
-      breakdown.habitTotal +
-      (breakdown.allHabits
-        ? ' • bônus +' + XP_VALUES.allHabits + ' XP'
-        : ' • todos juntos dão +' + XP_VALUES.allHabits + ' XP') +
-      '</div></div>';
+      '<div class="small habits-foot">Toque no hábito para lançar parcial · ' +
+      (breakdown.allHabits ? 'bônus' : 'todos:') +
+      ' +' +
+      XP_VALUES.allHabits +
+      ' XP</div></div>';
     return html;
   }
   function backupNotice(xpMap) {
@@ -478,20 +463,29 @@
       '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="button ghost small-size grow" data-action="exportBackup">Exportar agora</button><button class="button ghost small-size grow" data-action="snoozeBackupNotice">Lembrar em 7 dias</button></div></div>'
     );
   }
-  function habitsLink() {
+  /* Seção escolhida à mão; sem escolha, Treino, ou Hábitos quando o dia não tem treino. */
+  function todaySection() {
+    if (context.todaySection) return context.todaySection;
+    return Forja.workoutFor(context.appState, context.date) || extraRun() ? 'workout' : 'habits';
+  }
+  function sectionTabs(section) {
     var breakdown = Forja.dayBreakdown(context.appState, context.date);
-    return breakdown.habitTotal
-      ? ' • <a href="#" class="habits-link" data-action="goHabits">Hábitos ' +
-          breakdown.habits.length +
-          '/' +
-          breakdown.habitTotal +
-          '</a>'
-      : '';
+    return segmentedTabs(
+      [
+        ['workout', 'Treino'],
+        [
+          'habits',
+          'Hábitos' + (breakdown.habitTotal ? ' ' + breakdown.habits.length + '/' + breakdown.habitTotal : ''),
+        ],
+      ],
+      { current: section, action: 'selectTodaySection', className: 'today-sections', groupLabel: 'Seções do dia' },
+    );
   }
   function viewToday() {
     var xpMap = Forja.xpByDate(context.appState),
-      isToday = context.date === today();
-    var html = '<div class="screen">';
+      isToday = context.date === today(),
+      section = todaySection();
+    var html = '<div class="screen today">';
     html +=
       '<div class="date-bar' +
       (isToday ? '' : ' is-past') +
@@ -502,9 +496,7 @@
       dayLabel(context.date) +
       '<div class="small" style="font-family:var(--body-font);text-transform:none;font-weight:400">+' +
       formatNumber(Forja.dayBreakdown(context.appState, context.date).total, 0) +
-      ' XP no dia' +
-      habitsLink() +
-      '</div>' +
+      ' XP no dia</div>' +
       (isToday
         ? ''
         : '<div class="past-label">Editando dia anterior</div><button class="button small-size" data-action="goToday">Voltar para hoje</button>') +
@@ -516,13 +508,14 @@
     if (context.appState.settings.demo)
       html +=
         '<div class="note-box is-demo">Dados de exemplo. O que você marcar aqui não é guardado.<button class="button ghost small-size" style="margin-top:8px;width:100%" data-action="exitDemo">Voltar aos meus dados</button></div>';
-    html += workoutCard() + backupNotice(xpMap) + renderHabitsCard();
     if (context.corrupt)
       html +=
         '<div class="note-box" role="alert">Seus dados salvos não puderam ser lidos. Guardamos uma cópia do texto original neste aparelho (baixe em Ajustes, Seus dados). Você pode importar um backup ou começar do zero; nada é apagado até você registrar algo novo.</div>';
     if (context.memoryOnly)
       html +=
         '<div class="note-box">Este navegador não permite guardar dados. O que você registrar vale só até fechar a página.</div>';
+    html += sectionTabs(section) + backupNotice(xpMap);
+    html += section === 'habits' ? renderHabitsCard() : workoutCard();
     return html + '</div>';
   }
 

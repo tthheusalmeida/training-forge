@@ -1,8 +1,9 @@
 /* Forja: funciona sem internet depois da primeira visita. */
-var CACHE = 'forja-v16';
+var CACHE = 'forja-v17';
 var CORE = [
   './',
   'index.html',
+  'components/theme.js',
   'styles.css',
   'core.js',
   'components/splash.js',
@@ -39,6 +40,8 @@ var CORE = [
   'favicon-16.png',
   'favicon-32.png',
   'logo.png',
+  'images/mascote-homem.webp',
+  'images/mascote-mulher.webp',
   'fonts/anton-latin-400-normal.woff2',
   'fonts/barlow-condensed-latin-500-normal.woff2',
   'fonts/barlow-condensed-latin-600-normal.woff2',
@@ -54,11 +57,12 @@ var CORE = [
    Uma versão nova só entra quando TODOS os arquivos essenciais foram baixados; assim nunca se misturam
    app.js de uma versão com core.js de outra. Ao publicar uma atualização, mude o número em CACHE.
    Depois de ativar, o app se recarrega sozinho quando é seguro (veja tryUpdate em app.js). */
-var APP_FILES = CORE.filter(function (url) {
-  return url.indexOf('fonts/') !== 0;
+/* fontes e ilustrações enfeitam o app: se uma falhar, a instalação continua */
+var OPTIONAL_FILES = CORE.filter(function (url) {
+  return url.indexOf('fonts/') === 0 || url.indexOf('images/') === 0;
 });
-var FONT_FILES = CORE.filter(function (url) {
-  return url.indexOf('fonts/') === 0;
+var APP_FILES = CORE.filter(function (url) {
+  return OPTIONAL_FILES.indexOf(url) < 0;
 });
 
 self.addEventListener('install', function (event) {
@@ -71,10 +75,10 @@ self.addEventListener('install', function (event) {
         };
         return cache.addAll(APP_FILES.map(fresh)).then(function () {
           return Promise.all(
-            FONT_FILES.map(function (url) {
+            OPTIONAL_FILES.map(function (url) {
               return cache.add(fresh(url)).catch(function () {});
             }),
-          ); // fonte que falhar não cancela a instalação
+          ); // fonte ou imagem que falhar não cancela a instalação
         });
       })
       .then(function () {

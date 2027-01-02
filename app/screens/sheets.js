@@ -78,8 +78,6 @@
         (activity.days.indexOf(weekday) >= 0) +
         '" aria-label="' +
         WEEKDAY_NAMES[weekday] +
-        '" style="' +
-        (activity.days.indexOf(weekday) >= 0 ? 'background:var(--yellow)' : '') +
         '">' +
         WEEKDAY_SHORT_NAMES[weekday] +
         '</button>'
